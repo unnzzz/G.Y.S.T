@@ -5,7 +5,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import "./style.css";
-import { pics, decor } from "./art";
+import { pics, tiltCards } from "./art";
 import {
   createIcons,
   ArrowRight,
@@ -53,11 +53,9 @@ const tag = (s) => '<div class="tag">' + icon("sparkles") + s + "</div>";
 const types = ["Easy win", "Stretch", "Wild card"],
   minutes = [5, 15, 10];
 function landing() {
-  const card = (i, color) =>
-    `<button class="card ${color}" data-act="sample:${i}"><i>✦</i>${pics[i]}<b class="serif">${types[i]}</b><span>${icon("clock-3")}${minutes[i]} min</span><i>✦</i></button>`;
   return `<div class="intro" id="home"><header>${brand}<nav><a href="#how">How it works</a><a href="#quests">Quests</a><a href="#faq">FAQ</a></nav>${btn("Open app " + icon("arrow-up-right"), "start", "btn small")}</header>
 <div class="hero"><div>${tag("Your daily luck engine")}<h1>Make your<br>own <em>luck.<svg viewBox="0 0 230 20"><path d="M4 16Q84 -4 225 9Q114 4 45 17" fill="none" stroke="#f46554" stroke-width="5" stroke-linecap="round"/></svg></em></h1>
-<p>GYST deals you three personal quests a day to meet more people, find opportunities, and get closer to your goals.</p><div class="row">${btn("Get started " + arrow, "start", "btn")}<a class="link" href="#how">${icon("circle-play")} How it works</a></div></div><div class="scene">${decor}${card(1, "blue")}${card(2, "purple")}${card(0, "yellow")}</div></div></div>
+<p>GYST deals you three personal quests a day to meet more people, find opportunities, and get closer to your goals.</p><div class="row">${btn("Get started " + arrow, "start", "btn")}<a class="link" href="#how">${icon("circle-play")} How it works</a></div></div><div class="bloom"><canvas tabindex="0" role="img" aria-label="Iridescent clover. Drag or press the arrow keys to rotate."></canvas><button type="button" aria-label="Spin the clover">↻ &nbsp;Spin</button></div></div></div>
 <section class="wrap center" id="how">${tag("How it works")}<h2>Small moves. Bigger chances.</h2><div class="grid">${["Set a goal", "Play your cards", "See what grows"].map((s, i) => `<div><div class="step">0${i + 1}</div><h3>${s}</h3><p>${["Tell GYST what you want to do and how much time you have each day.", "Choose an easy win, a stretch, or a wild card. Open a draft or put time on your calendar.", "Record what happened in your luck ledger. Your wins help shape future deals."][i]}</p></div>`).join("")}</div>
 <div id="quests">${tag("Try a sample deal")}<h2>Want to direct a film?</h2>${tiles(samples, true)}</div>${btn("Deal my cards " + arrow, "start", "btn")}</section>
 <section class="wrap center" id="faq"><h2>Good questions</h2>${[
@@ -388,7 +386,7 @@ function app() {
       " complete" +
       tiles(cards) +
       (!cards.some((c) => c.daily)
-        ? `<div class="panel">${tag("Daily question")}<h3>${question}</h3><p>Turn your answer into a bonus quest.</p>${btn("Answer " + arrow, "answer", "btn small")}</div>`
+        ? `<div class="panel prompt"><div class="aura" aria-hidden="true"></div>${tag("Daily question")}<h3>${question}</h3><p>Turn your answer into a bonus quest.</p>${btn("Answer " + arrow, "answer", "btn small")}</div>`
         : "") +
       btn("Explore live jobs " + arrow, "jobs", "btn small") +
       " " +
@@ -462,9 +460,18 @@ function refreshDay() {
 }
 document.addEventListener("visibilitychange", refreshDay);
 setInterval(refreshDay, 60000);
+let cleanup;
 function render() {
+  cleanup?.();
+
   main.innerHTML = location.hash === "#app" && d.profile ? app() : landing();
   icons();
+  tiltCards(main);
+  const el = main.querySelector(".bloom");
+  if (el)
+    import("./bloom").then(({ bloom }) => {
+      if (el.isConnected) cleanup = bloom(el);
+    });
 }
 function add(x) {
   x.id = uid();
