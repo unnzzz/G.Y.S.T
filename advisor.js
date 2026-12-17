@@ -1,5 +1,5 @@
 import { service } from "./community";
-import { dictation } from "./onboarding";
+import { dictation, companion } from "./onboarding";
 export function advisor({ data, cards, show, esc, checkin, add, view }) {
   const p = data.profile;
   const history = data.log.filter((l) => l.goal === p.goal);
@@ -33,8 +33,8 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
           history.length
             ? "You’ve logged " +
               history.length +
-              " actions toward this goal. No linked wins yet. Pick an action in your ledger when something comes back."
-            : "Nothing logged toward this goal yet. Finish one small quest and we’ll have a starting point.",
+              " actions toward this ambition. No linked wins yet. Pick an action in your ledger when something comes back."
+            : "Nothing logged toward this ambition yet. Finish one small quest and we’ll have a starting point.",
           "Open ledger",
           "page:Ledger",
         ];
@@ -119,7 +119,7 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
     return [
       (known
         ? ""
-        : "I can help with your deal, contacts, check-ins and wins. For this goal, I’d suggest the following. ") +
+        : "I can help with your deal, contacts, check-ins and wins. For today, I’d suggest the following. ") +
         c.title +
         " · " +
         c.min +
@@ -141,6 +141,7 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
     current.innerHTML =
       (question ? '<p class="question">' + esc(question) + "</p>" : "") +
       "<p>" +
+      companion +
       esc(text) +
       "</p>" +
       (label
@@ -178,7 +179,7 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
     .then((s) => {
       if (s.ai && current.isConnected)
         form.querySelector(".opt").innerHTML =
-          '<label class="consent"><input type="checkbox" name="ai"> Ask AI for advice. Send this question, goal, focus and quest titles to OpenAI through the server.</label>';
+          '<label class="consent"><input type="checkbox" name="ai"> Ask AI for advice. Send this question, ambition, focus and quest titles to OpenAI through the server.</label>';
     })
     .catch(() => {});
   let revision = 0;

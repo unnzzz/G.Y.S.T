@@ -412,46 +412,57 @@ dialog .say textarea {
 .companion {
   position: relative;
   display: block;
-  width: 82px;
-  aspect-ratio: 1;
+  width: 88px;
+  aspect-ratio: 104/114;
   flex: none;
-  border-radius: 52% 48% 46% 54% / 56% 55% 45% 44%;
-  box-shadow:
-    inset -3px -6px 7px #654ae24a,
-    inset 1px 1px 3px #fffffff0,
-    0 9px 22px -8px #845fe48a;
-  background:
-    radial-gradient(ellipse 40% 28% at 34% 15%, #ffffffe0, transparent),
-    radial-gradient(ellipse at 62% 79%, #ffa5cd, transparent 52%),
-    radial-gradient(ellipse at 25% 55%, #d3ffca, transparent 56%),
-    linear-gradient(160deg, #aee4ff, #bba1ff 72%, #dcbaf7);
+  background: url("/clover.svg") center/contain no-repeat;
+  filter: drop-shadow(0 5px 6px #7650c623);
   animation: bob 4s ease-in-out infinite;
+  transform-origin: 50% 64%;
+  rotate: -6deg;
 }
 .companion .eyes {
   display: flex;
-  width: 40%;
   justify-content: space-between;
   position: absolute;
-  top: 39%;
-  left: 30%;
-  height: 14%;
+  width: 37%;
+  left: 31.5%;
+  height: 12.5%;
+  top: 33%;
   transition: transform 0.36s var(--curve);
 }
 .eyes i {
-  width: 17%;
+  width: 22%;
   border-radius: 100%;
-  background: #2c213b;
+  background:
+    radial-gradient(circle at 36% 25%, white 0 10%, transparent 14%), #292039;
   animation: blink 5.2s ease-in-out infinite;
 }
 .smile {
   position: absolute;
-  top: 52%;
-  left: 42%;
-  width: 16%;
+  top: 47%;
+  left: 41.5%;
+  width: 17%;
   height: 9%;
-  border-radius: 0 0 15px 15px;
-  border: 2px solid #2c213b;
-  border-top: 0;
+  border-radius: 12% 12% 70% 70% / 12% 12% 100% 100%;
+  background:
+    radial-gradient(ellipse at 50% 105%, #ff8e98 0 44%, transparent 49%),
+    #2c213b;
+  transition: scale 0.26s var(--curve);
+}
+.buddy:is(:hover, :focus-visible) .smile {
+  scale: 1.15 1.28;
+}
+.buddy .companion {
+  transition: rotate 0.55s var(--curve);
+}
+.buddy:is(:hover, :focus-visible) .companion {
+  rotate: 6deg;
+}
+.chat .companion {
+  float: left;
+  width: 46px;
+  margin: 1px 14px 4px 0;
 }
 @keyframes blink {
   0%,
@@ -531,8 +542,20 @@ dialog .say textarea {
   .say textarea {
     height: 105px;
   }
+  .briefing {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 10px 12px;
+    align-items: center;
+  }
   .briefing .companion {
-    display: none;
+    width: 48px;
+  }
+  .briefActions {
+    grid-column: 1/-1;
+  }
+  .briefing p {
+    font-size: 14px;
   }
 }
 .sparkle {

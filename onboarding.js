@@ -102,7 +102,7 @@ export function dictation(root) {
   return stop;
 }
 const labels = [
-  "Your goals",
+  "Your ambitions",
   "Experience",
   "Focus",
   "Daily pace",
@@ -133,6 +133,17 @@ function delight(buddy) {
     ],
     { duration: 495, easing: "ease-out" },
   );
+  buddy
+    .querySelector(".companion")
+    .animate(
+      [
+        { rotate: "-6deg" },
+        { rotate: "14deg", offset: 0.45 },
+        { rotate: "-10deg", offset: 0.78 },
+        { rotate: "-6deg" },
+      ],
+      { duration: 560, easing: "ease-in-out" },
+    );
   const eye = buddy.querySelector(".eyes i:last-child");
   eye.animate([{ scale: "1 1" }, { scale: "1 .12" }, { scale: "1 1" }], {
     duration: 320,
@@ -189,13 +200,13 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
           "What would you love<br>to <em>make happen?</em>",
           "Hi, I’m Clover. Tell me what you’re after. I’ll find three ways to improve your odds.",
         ) +
-        `<div class="say"><textarea aria-label="Your goals" name="goal" maxlength="480" rows="3" placeholder="I’d love to…">${safe(entry)}</textarea><button type="button" aria-label="Dictate goals" class="speak">${icon("mic")}</button></div><div class="voiceHint">One goal per line, or pick a few below.</div><div class="ideas">${ideas.map((t) => `<button type="button" data-idea="${t}">${icon("plus")}${t}</button>`).join("")}</div>` +
+        `<div class="say"><textarea aria-label="Your ambitions" name="goal" maxlength="480" rows="3" placeholder="I’d love to…">${safe(entry)}</textarea><button type="button" aria-label="Dictate ambitions" class="speak">${icon("mic")}</button></div><div class="voiceHint">One ambition per line, or pick a few below.</div><div class="ideas">${ideas.map((t) => `<button type="button" data-idea="${t}">${icon("plus")}${t}</button>`).join("")}</div>` +
         next("Let’s go");
     } else if (index === -1) {
       html =
         heading(
           "Which one comes <em>first?</em>",
-          "I’ll save the others. We’ll focus today’s three quests on one goal so you don’t have to do everything at once.",
+          "Pick one ambition for today’s quests. I’ll keep the others for later.",
         ) + goals.map((g, i) => option(g, i, g === selected)).join("");
     } else if (index === 1) {
       html =
@@ -204,7 +215,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
             ? "What sounds <em>interesting?</em>"
             : "Where are you <em>starting?</em>",
           info.key === "explore"
-            ? "You can explore without committing to a big goal. Pick what feels interesting today."
+            ? "No big commitment. Pick something you’re curious about today."
             : "Let’s build on what you’ve done. Your focus is “" +
                 safe(selected) +
                 "”.",
@@ -409,7 +420,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
           !entry
             ? words
             : entry.includes("\n")
-              ? "More than one goal? Good. You can keep them all and pick a focus."
+              ? "Big plans! Keep them all and pick a focus for today."
               : domain(entry).key === "explore"
                 ? "No pressure. Let’s try something and see what sticks."
                 : "Got it. We’ll find a concrete first step together.",
@@ -472,7 +483,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
         }
         goals = splitGoals(entry);
         if (goals.length > 6) {
-          error.textContent = "Pick up to six goals to focus on for now.";
+          error.textContent = "Choose up to six ambitions for now.";
           return;
         }
         if (!goals.length) {

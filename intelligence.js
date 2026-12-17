@@ -54,7 +54,7 @@ const fields = [
     "money",
     /financ|money|income|debt|earn|savings?|save more|budget|freelanc/i,
     "Money",
-    "a money goal",
+    "a financial priority",
     "a trusted peer",
     "a weekly budget",
     "a free financial workshop",
@@ -114,7 +114,7 @@ const fields = [
     "general",
     /./,
     "Personal",
-    "your goal",
+    "your ambition",
     "someone a step ahead",
     "a small experiment",
     "an introductory workshop",
@@ -488,7 +488,7 @@ export function plan(p, d, date) {
       0,
       "Ask " + (d.people.at(-1)?.name || peer) + " for a lead",
       "Ask",
-      "My current goal is “" +
+      "I’m working toward “" +
         context +
         "”. Could you point me to a useful resource for “" +
         focus +
@@ -594,7 +594,7 @@ export function plan(p, d, date) {
       0,
       "Pair a habit with a cue",
       "Plan",
-      "Choose one small, comfortable action tied to your goal. Finish “After I ___, I will ___.” Put the cue somewhere visible.",
+      "Choose one small, comfortable action tied to your ambition. Finish “After I ___, I will ___.” Put the cue somewhere visible.",
       goalWhy,
       null,
       4,

@@ -129,12 +129,12 @@ function landing() {
   return `<div class="intro" id="home"><header>${brand}<nav><a href="#how">How it works</a><a href="#quests">Try a quest</a><a href="#faq">FAQ</a></nav>${btn("Open app " + icon("arrow-up-right"), "start", "btn small")}</header>
  <div class="hero"><div class="introText"><div class="eyebrow">${icon("sparkles")} Get Your Sht Together</div><h1>Make your<br>own <em>luck.</em></h1>
  <p>GYST is your personal luck maximizer. Get three small quests a day to meet new people, find opportunities, and follow through.</p>
- <div class="row">${btn((d.profile ? "My daily deal" : "Get started") + " " + arrow, "start", "btn")}<a class="textLink" href="#quests">Try a quest ${icon("arrow-down")}</a></div></div>
+ <div class="row">${btn((d.profile ? "My daily deal" : "Get started") + " " + arrow, "start", "btn")}${d.profile ? btn("Replay onboarding", "edit", "textLink") : '<a class="textLink" href="#quests">Try a quest ' + icon("arrow-down") + "</a>"}</div></div>
  <div class="bloom"><canvas tabindex="0" role="img" aria-label="Iridescent flower. Drag or press the arrow keys to rotate."></canvas>
  <div class="flower-tools"><button class="spin" title="Spin the flower" aria-label="Spin the flower">${icon("rotate-cw")}</button><button class="pause" title="Pause motion" aria-label="Pause motion">${icon("pause")}</button></div></div></div></div>
  <section class="wrap" id="how"><div class="center">${tag("The psychology of luck")}<h2>What can you <em>influence?</em></h2><p class="lede">Chance, timing, and access all play a part. You can’t guarantee a break, but you can create more chances to notice one and act on it.</p></div>
  <div class="lesson"><div class="steps">${["Connect", "Act", "Reflect"].map((name, i) => `<button data-act="step:${i}" aria-pressed="${step === i}"><small>0${i + 1}</small>${name}</button>`).join("")}</div><div id="story" aria-live="polite">${story()}</div></div></section>
- <section id="quests" class="wrap center">${tag("Try a sample deal")}<h2>Pick a goal. <em>See your quests.</em></h2><div class="switcher">${exampleButtons()}</div><div id="sampleCards">${tiles(sampleDeals[example], true)}</div>${btn("Deal my cards " + arrow, "fromSample", "btn")}</section>
+ <section id="quests" class="wrap center">${tag("Try a sample deal")}<h2>Pick an ambition. <em>See your quests.</em></h2><div class="switcher">${exampleButtons()}</div><div id="sampleCards">${tiles(sampleDeals[example], true)}</div>${btn("Deal my cards " + arrow, "fromSample", "btn")}</section>
  <section class="wrap" id="faq"><h2>Good questions</h2>${[
    [
      "What does GYST stand for?",
@@ -527,7 +527,7 @@ function checkin(prefill = "") {
 }
 function today(cards, p) {
   const n = cards.filter(done).length;
-  return `<div class="dealHeading"><div>${tag(new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}<h2>${n === cards.length ? "All done for today" : "Your daily deal"}</h2><button class="goal" data-act="edit" aria-label="Edit goal">${esc(p.goal)} ${icon("arrow-up-right")}</button></div>
+  return `<div class="dealHeading"><div>${tag(new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}<h2>${n === cards.length ? "All done for today" : "Your daily deal"}</h2><button class="goal" data-act="edit" aria-label="Edit ambition">${esc(p.goal)} ${icon("arrow-up-right")}</button></div>
  <div class="progress">${n} of ${cards.length} complete<div class="track">${cards.map((x) => `<i class="${done(x) ? "filled" : ""}"></i>`).join("")}</div></div></div>`;
 }
 function emptyPage(type, title, why, label, action) {
@@ -1270,7 +1270,7 @@ document.onclick = async (e) => {
         "<p>" +
           esc([p.name, p.city].filter(Boolean).join(" · ") || p.goal) +
           '</p><p>Plans and logs stay on this device. The optional matching directory stores your skills and profile link separately. Change your focus without losing your ledger.</p><div class="row">' +
-          btn("Edit goals", "edit", "btn small") +
+          btn("Replay onboarding", "edit", "btn small") +
           btn("Check in", "checkin") +
           btn("Export data", "export") +
           btn("Delete all data", "delete") +
@@ -1309,5 +1309,12 @@ onhashchange = () => {
   document.getElementById(location.hash.slice(1))?.scrollIntoView();
   if (["#home", "#app"].includes(location.hash)) scrollTo(0, 0);
 };
-if (Capacitor.isNativePlatform() && d.profile) location.hash = "app";
+const launchURL = new URL(location.href);
+if (launchURL.searchParams.get("onboarding") === "1") {
+  launchURL.searchParams.delete("onboarding");
+  launchURL.hash = "onboarding";
+  history.replaceState(null, "", launchURL);
+}
+if (Capacitor.isNativePlatform() && d.profile && !location.hash)
+  location.hash = "app";
 render();
