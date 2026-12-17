@@ -1016,7 +1016,7 @@ html {
   transition: transform 0.6s;
 }
 .bloom canvas:not(.loaded) {
-  background: url(/bloom.webp) center/contain no-repeat;
+  background: url(/flower.webp) center/contain no-repeat;
 }
 .bloom button {
   box-shadow: none;
@@ -1213,4 +1213,30 @@ html {
     rotate: 0deg;
   }
 }
-.bloom canvas { inset: 0; }
+.bloom canvas {
+  inset: 0;
+}
+.bloom canvas.loaded {
+  filter: none;
+}
+.intro {
+  background:
+    radial-gradient(ellipse 42% 62% at 76% 58%, #f9eaf3, transparent), #f9f8f5;
+}
+.hero {
+  padding-bottom: 0;
+}
+.bloom {
+  align-self: end;
+}
+.bloom button {
+  bottom: 6%;
+}
+@media (max-width: 820px) {
+  .hero {
+    padding-bottom: 0;
+  }
+  .bloom {
+    align-self: center;
+  }
+}

@@ -16,7 +16,7 @@ try {
   const capture = () => c.screenshot();
   const a = await capture();
   assert(a.equals(await capture()));
-  await p.getByLabel("Spin the clover").tap();
+  await p.getByLabel("Spin the flower").tap();
   const after = await capture();
   assert(!a.equals(after));
   await c.press("ArrowRight");
