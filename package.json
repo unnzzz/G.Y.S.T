@@ -1,0 +1,40 @@
+{
+  "name": "g.y.s.t",
+  "version": "1.0.0",
+  "description": "Get Your Sht Together",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "ios": "vite build && cap sync ios"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unnzzz/G.Y.S.T.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/unnzzz/G.Y.S.T/issues"
+  },
+  "homepage": "https://github.com/unnzzz/G.Y.S.T#readme",
+  "dependencies": {
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/share": "^9.0.2",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "lucide": "^1.94.0",
+    "playwright": "^1.66.0",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}
