@@ -2,22 +2,28 @@ import { network, sourcePicker, samplePerson } from "./network";
 const uid = () =>
   crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(4)).join("-");
 import "@fontsource-variable/dm-sans";
-import "@fontsource-variable/fraunces";
+
 import "@fontsource-variable/fraunces/wght-italic.css";
 import "./style.css";
-import { pics, tiltCards } from "./art";
+import { artwork, reduced, tiltCards, celebrate } from "./art";
 import {
   createIcons,
   ArrowRight,
   ArrowUpRight,
   ArrowDown,
-  CirclePlay,
+  Copy,
+  RotateCw,
+  Pause,
+  Play,
+  Users,
+  LayoutGrid,
+  BookOpen,
+  CalendarDays,
+  ChevronLeft,
   Sparkles,
   Clock3,
   X,
   Settings,
-  Sun,
-  Flower2,
   Check,
   Plus,
 } from "lucide";
@@ -32,13 +38,20 @@ const icons = () =>
       ArrowRight,
       ArrowUpRight,
       ArrowDown,
-      CirclePlay,
+      Copy,
+      RotateCw,
+      Pause,
+      Play,
+      Users,
+      LayoutGrid,
+      BookOpen,
+      CalendarDays,
+      ChevronLeft,
       Sparkles,
       Clock3,
       X,
       Settings,
-      Sun,
-      Flower2,
+
       Check,
       Plus,
     },
@@ -48,35 +61,105 @@ const icon = (n) => '<i data-lucide="' + n + '"></i>',
 const btn = (label, action, cls = "") =>
   `<button class="${cls}" data-act="${action}">${label}</button>`;
 const brand =
-  '<a href="#home" class="brand"><img src="/logo.svg" alt="">GYST</a>';
-const tag = (s) => '<div class="tag">' + icon("sparkles") + s + "</div>";
+  '<a href="#home" class="brand" aria-label="GYST home"><img src="/logo.svg?v=2" alt=""><span>GYST</span></a>';
+const tag = (s) => '<div class="tag">' + s + "</div>";
 const types = ["Easy win", "Stretch", "Wild card"],
   minutes = [5, 15, 10];
+const examples = [
+  [
+    "Direct a film",
+    "Meet collaborators",
+    "One person from your old class now edits documentaries.",
+    "If it’s Tuesday at lunch, I’ll send a two-line note about my short film.",
+    "A classmate introduces you to a sound designer. Record the introduction next to the note that started it.",
+  ],
+  [
+    "Find a new job",
+    "Explore a role",
+    "A former coworker moved into a field you’re curious about.",
+    "After my morning coffee, I’ll ask what their team looks for in a new hire.",
+    "They point you to an opening. Record the lead so you can see which conversations helped.",
+  ],
+  [
+    "Make friends",
+    "Find a community",
+    "The local library hosts a monthly book club.",
+    "When the next meeting ends, I’ll ask someone what they’re reading next.",
+    "You swap recommendations and make plans to meet again. Log the conversation and the book club that led to it.",
+  ],
+];
+let example = 0,
+  step = 0;
+const science = [
+  [
+    "Expand your circle",
+    "People outside your usual circle often hear different news. In a large LinkedIn study, moderately weak ties helped people find jobs. GYST prompts you to reconnect or try a new group.",
+    "Weak ties and job mobility · Science",
+    "https://doi.org/10.1126/science.abl4476",
+  ],
+  [
+    "Make it easy to act",
+    "It’s easy to let a good intention slip. An if–then plan links a cue to a specific action, which can make follow-through more likely. GYST gives you a draft, a next step, or a calendar reminder.",
+    "If–then planning · American Psychologist",
+    "https://doi.org/10.1037/0003-066X.54.7.493",
+  ],
+  [
+    "Notice what helps",
+    "A useful reply might arrive weeks later. Your luck ledger links the result to the action you took. GYST uses the wins and check-ins you record to prioritize similar quests. A pattern is a clue, not proof of cause.",
+  ],
+];
+function story() {
+  const [title, why, label, url] = science[step];
+  return `<div class="story-copy"><h3>${title}</h3><p>${why}</p>${url ? `<a class="source" target="_blank" rel="noopener" href="${url}">${label} ${icon("arrow-up-right")}</a>` : ""}</div><div class="example c${step}">${tag("Example · " + examples[example][0])}<h3>${examples[example][step + 2]}</h3>${btn(step === 2 ? "Try a quest " + arrow : "Next step " + arrow, step === 2 ? "demo" : "step:" + (step + 1), "textLink")}</div>`;
+}
+function exampleButtons() {
+  return examples
+    .map(
+      ([name], i) =>
+        `<button data-act="example:${i}" aria-pressed="${example === i}">${name}</button>`,
+    )
+    .join("");
+}
 function landing() {
-  return `<div class="intro" id="home"><header>${brand}<nav><a href="#how">How it works</a><a href="#quests">Quests</a><a href="#faq">FAQ</a></nav>${btn("Open app " + icon("arrow-up-right"), "start", "btn small")}</header>
-<div class="hero"><div>${tag("Your daily luck engine")}<h1>Make your<br>own <em>luck.<svg viewBox="0 0 230 20"><path d="M4 16Q84 -4 225 9Q114 4 45 17" fill="none" stroke="#f46554" stroke-width="5" stroke-linecap="round"/></svg></em></h1>
-<p>GYST deals you three personal quests a day to meet more people, find opportunities, and get closer to your goals.</p><div class="row">${btn("Get started " + arrow, "start", "btn")}<a class="link" href="#how">${icon("circle-play")} How it works</a></div></div><div class="bloom"><canvas tabindex="0" role="img" aria-label="Iridescent flower. Drag or press the arrow keys to rotate."></canvas><button type="button" aria-label="Spin the flower">↻ &nbsp;Spin</button></div></div></div>
-<section class="wrap center" id="how">${tag("How it works")}<h2>Small moves. Bigger chances.</h2><div class="grid">${["Set a goal", "Play your cards", "See what grows"].map((s, i) => `<div><div class="step">0${i + 1}</div><h3>${s}</h3><p>${["Tell GYST what you want to do and how much time you have each day.", "Choose an easy win, a stretch, or a wild card. Open a draft or put time on your calendar.", "Record what happened in your luck ledger. Your wins help shape future deals."][i]}</p></div>`).join("")}</div>
-<div id="quests">${tag("Try a sample deal")}<h2>Want to direct a film?</h2>${tiles(samples, true)}</div>${btn("Deal my cards " + arrow, "start", "btn")}</section>
-<section class="wrap center" id="faq"><h2>Good questions</h2>${[
-    ["Is GYST free?", "Yes. You can start without an account."],
-    [
-      "Does GYST send messages for me?",
-      "You review every draft and send it yourself from your mail app.",
-    ],
-    [
-      "Where does my data live?",
-      "Your profile, plans and ledger stay on this device in local storage. Export or delete them in Settings. Clearing browser data removes them. We never sell data or use it for ads. Only opening live jobs requests listings from Remotive.",
-    ],
-    [
-      "Can I use GYST on my phone?",
-      "Yes. Open the web app on your phone or add it to your Home Screen from Safari. Data stays separate on each device.",
-    ],
-  ]
-    .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
-    .join(
-      "",
-    )}</section><footer>${brand}<a href="#home">Back to top ↑</a></footer>`;
+  return `<div class="intro" id="home"><header>${brand}<nav><a href="#how">How it works</a><a href="#quests">Try a quest</a><a href="#faq">FAQ</a></nav>${btn("Open app " + icon("arrow-up-right"), "start", "btn small")}</header>
+ <div class="hero"><div class="introText"><div class="eyebrow">${icon("sparkles")} Get Your Sht Together</div><h1>Make your<br>own <em>luck.</em></h1>
+ <p>GYST is your personal luck maximizer. Get three small quests a day to meet new people, find opportunities, and follow through.</p>
+ <div class="row">${btn((d.profile ? "My daily deal" : "Get started") + " " + arrow, "start", "btn")}<a class="textLink" href="#quests">Try a quest ${icon("arrow-down")}</a></div></div>
+ <div class="bloom"><canvas tabindex="0" role="img" aria-label="Iridescent flower. Drag or press the arrow keys to rotate."></canvas>
+ <div class="flower-tools"><button class="spin" title="Spin the flower" aria-label="Spin the flower">${icon("rotate-cw")}</button><button class="pause" title="Pause motion" aria-label="Pause motion">${icon("pause")}</button></div></div></div></div>
+ <section class="wrap" id="how"><div class="center">${tag("The psychology of luck")}<h2>What can you <em>influence?</em></h2><p class="lede">Chance, timing, and access all play a part. You can’t guarantee a break, but you can create more chances to notice one and act on it.</p></div>
+ <div class="lesson"><div class="steps">${["Connect", "Act", "Reflect"].map((name, i) => `<button data-act="step:${i}" aria-pressed="${step === i}"><small>0${i + 1}</small>${name}</button>`).join("")}</div><div id="story" aria-live="polite">${story()}</div></div></section>
+ <section id="quests" class="wrap center">${tag("Try a sample deal")}<h2>Pick a goal. <em>See your quests.</em></h2><div class="switcher">${exampleButtons()}</div><div id="sampleCards">${tiles(sampleDeals[example], true)}</div>${btn("Deal my cards " + arrow, "fromSample", "btn")}</section>
+ <section class="wrap" id="faq"><h2>Good questions</h2>${[
+   [
+     "What does GYST stand for?",
+     "Get Your Sht Together. Choose one goal and a daily time budget. GYST gives you an easy win, a stretch, and a wild card. Pick whichever fits your day.",
+   ],
+   [
+     "Does GYST really make me luckier?",
+     "Nobody can promise an outcome. GYST helps you take more of the actions that can lead to one. You can see which efforts led to conversations, introductions, or offers in your ledger. A quiet week is never a personal failure.",
+   ],
+   ["Is GYST free?", "Yes. You can start without an account."],
+   [
+     "Does GYST send messages for me?",
+     "No. You review each draft and send it yourself from your mail app.",
+   ],
+   [
+     "Where does my data live?",
+     "Your plans, connections, and ledger stay on this device. You can export or delete them in Settings. Clearing your browser data removes them. External links open the services you choose, and the jobs feed loads from Remotive on request.",
+   ],
+   [
+     "Can I use GYST on my phone?",
+     "Yes. Open GYST in your phone’s browser or add it to your Home Screen from Safari. Data stays separate on each device.",
+   ],
+ ]
+   .map(
+     ([q, a]) =>
+       `<details><summary>${q}${icon("plus")}</summary><p>${a}</p></details>`,
+   )
+   .join(
+     "",
+   )}</section><footer>${brand}<a href="#home">Back to top ↑</a></footer>`;
 }
 const esc = (v) =>
   String(v ?? "")
@@ -134,6 +217,56 @@ const samples = [
     "Ask",
   ),
 ];
+const sampleDeals = [
+  samples,
+  [
+    q(
+      0,
+      "Reach out to a former coworker",
+      "A recent hire knows what the interview was really like.",
+      "I’m exploring a move into your field. What’s one thing your team looks for in new hires?",
+      "Ask",
+    ),
+    q(
+      1,
+      "Compare two job openings",
+      "Repeated requirements can point you toward a useful skill.",
+      "Highlight one skill in both job descriptions. Find a project where you’ve used it and update one résumé bullet.",
+      "Apply",
+    ),
+    q(
+      2,
+      "Show your work in public",
+      "A short example gives people something specific to respond to.",
+      "Share one problem you solved and one decision you’d make differently. Ask how others would approach it.",
+      "Show",
+    ),
+  ],
+  [
+    q(
+      0,
+      "Find a nearby book club",
+      "Seeing the same group regularly gives conversations time to grow.",
+      "Check the library calendar and save the next meeting. Pick one question about the book.",
+      "Explore",
+    ),
+    q(
+      1,
+      "Invite a neighbor for a walk",
+      "A short walk gives you time to talk without a big commitment.",
+      "I’m taking a walk around the neighborhood this weekend. Want to join me for a coffee on the way?",
+      "Ask",
+    ),
+    q(
+      2,
+      "Try a class outside your routine",
+      "A new room can introduce you to people you rarely cross paths with.",
+      "Choose a beginner class you can get to easily and sign up. When you arrive, ask someone what brought them there.",
+      "Show up",
+    ),
+  ],
+];
+
 const profile = () => d.profile || {},
   age = (t) => Math.floor((Date.parse(day()) - Date.parse(t)) / 86400000);
 function deal() {
@@ -194,7 +327,8 @@ function deal() {
       "Ask",
     ),
   ];
-  if (/film|direct|cinema/i.test(g)) pool.unshift(...samples);
+  if (/film|direct|cinema/i.test(g))
+    pool.unshift(...samples.map((x) => ({ ...x })));
   if (sector === "Love")
     pool = types.map((_, i) =>
       q(
@@ -271,13 +405,13 @@ function tiles(cards, sample = false) {
   return (
     '<div class="grid">' +
     cards
-      .map((x, j) =>
-        btn(
-          `<div class="tag">${types[x.i]} · ${x.min || minutes[x.i]} min</div>${pics[x.i]}<h3>${esc(x.title)}</h3><strong>${!sample && done(x) ? "✓ In ledger" : "View quest " + arrow}</strong>`,
-          (sample ? "sample:" : "quest:") + j,
-          "tile " + (!sample && done(x) ? "mint" : "c" + x.i),
-        ),
-      )
+      .map((x, j) => {
+        const complete = !sample && done(x);
+        return `<button data-act="${sample ? "sample" : "quest"}:${j}" class="tile c${x.i}${complete ? " complete" : ""}" style="--order:${Math.min(j, 4)}">
+ <span class="meta"><b>${types[x.i]}</b><span>${complete ? icon("check") + " Done" : icon("clock-3") + " " + (x.min || minutes[x.i]) + " min"}</span></span>
+ ${artwork(x.i)}<span class="cardTitle">${esc(x.title)}</span>
+ <strong>${complete ? "Log a win" : "View quest"} ${icon("arrow-up-right")}</strong></button>`;
+      })
       .join("") +
     "</div>"
   );
@@ -287,9 +421,11 @@ const field = (l, k, v = "", type = "text") =>
 const select = (l, k, opts, v) =>
   `<label>${l}<select name="${k}">${opts.map((o) => `<option ${o == v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
 function show(title, content, label, fn) {
+  modal.className = "";
+  modal.onkeydown = null;
   modal.innerHTML =
     btn(icon("x"), "close", "close") +
-    "<h3>" +
+    '<h3 id="dialog-title">' +
     esc(title) +
     "</h3><form>" +
     content +
@@ -304,56 +440,114 @@ function show(title, content, label, fn) {
     modal.close();
     fn(v);
   };
+  modal.querySelector(".close").setAttribute("aria-label", "Close");
   modal.showModal();
   modal.scrollTop = 0;
   icons();
 }
-function setup() {
-  let p = profile();
+const notice = document.querySelector("#notice");
+let timer;
+function feedback(text, undo) {
+  clearTimeout(timer);
+  notice.replaceChildren(document.createTextNode(text));
+  if (undo) {
+    const button = document.createElement("button");
+    button.textContent = "Undo";
+    button.onclick = () => {
+      undo();
+      notice.replaceChildren();
+    };
+    notice.append(button);
+  }
+  timer = setTimeout(() => notice.replaceChildren(), undo ? 8500 : 3200);
+}
+function choices(label, name, items, value) {
+  return `<fieldset><legend>${label}</legend><div class="choices">${items.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${String(v) === String(value) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>`;
+}
+let draft;
+function setup(p = profile()) {
   show(
     "What’s your big goal?",
-    field("Your name", "name", p.name) +
+    '<p class="hint">1 of 2 · Your daily setup</p>' +
+      field("Goal", "goal", p.goal).replace(
+        "<input",
+        '<input placeholder="Become a film director"',
+      ) +
       select(
-        "Life sector",
+        "Life area",
         "sector",
         ["Career", "Creativity", "Friends", "Health", "Money", "Home", "Love"],
         p.sector,
       ) +
-      field("Goal · e.g. Become a film director", "goal", p.goal) +
+      '<div class="pair">' +
+      field("Your name", "name", p.name) +
       field("City", "city", p.city) +
-      select("Minutes per day", "time", [15, 30, 60], p.time || 30) +
-      select(
-        "Comfort with outreach · 1 low to 3 high",
+      "</div>" +
+      choices(
+        "Time per day",
+        "time",
+        [
+          [15, "15 min"],
+          [30, "30 min"],
+          [60, "60 min"],
+        ],
+        p.time || 30,
+      ) +
+      choices(
+        "How comfortable is reaching out?",
         "comfort",
-        [1, 2, 3],
+        [
+          [1, "A little"],
+          [2, "Somewhat"],
+          [3, "Very"],
+        ],
         p.comfort || 2,
       ),
     "Next " + arrow,
     (v) => {
+      draft = v;
       const targets = /film|cinema/i.test(v.goal)
         ? "Build a film crew\nFind film festivals\nMeet a producer\nFinish a short film"
         : "Find a local community\nPractice a core skill\nComplete a small project\nLearn from an expert";
       show(
         "Pick your targets",
-        field(
-          "Edit your stepping stones, one per line",
-          "targets",
-          p.goal === v.goal ? p.targets : targets,
-          "area",
-        ),
+        '<p class="hint">2 of 2 · ' +
+          esc(v.goal) +
+          "</p>" +
+          (d.profile
+            ? '<p class="hint">Changing your settings replaces today’s deal. Your ledger stays intact.</p>'
+            : "") +
+          field(
+            "Edit your stepping stones, one per line",
+            "targets",
+            p.goal === v.goal && p.targets ? p.targets : targets,
+            "area",
+          ) +
+          btn(icon("chevron-left") + " Back", "backSetup", "back"),
         "Deal my cards",
         (t) => {
+          const changed =
+            Object.keys(v).some((k) => profile()[k] !== v[k]) ||
+            profile().targets !== t.targets;
           d.profile = { ...v, ...t };
-          delete d.plans[day()];
+          if (changed) delete d.plans[day()];
           page = "Today";
           save();
-          location.hash = "app";
-          render();
-          scrollTo(0, 0);
+          if (location.hash === "#app") render();
+          else location.hash = "app";
+          window.scrollTo({ top: 0, behavior: "instant" });
         },
       );
     },
   );
+}
+function today(cards, p) {
+  const n = cards.filter(done).length;
+  return `<div class="dealHeading"><div>${tag(new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}<h2>${n === cards.length ? "All done for today" : "Your daily deal"}</h2><button class="goal" data-act="edit" aria-label="Edit goal">${esc(p.goal)} ${icon("arrow-up-right")}</button></div>
+ <div class="progress">${n} of ${cards.length} complete<div class="track">${cards.map((x) => `<i class="${done(x) ? "filled" : ""}"></i>`).join("")}</div></div></div>`;
+}
+function emptyPage(type, title, why, label, action) {
+  return `<div class="empty c${type}"><div><h3>${title}</h3><p>${why}</p>${btn(label + " " + arrow, action, "textLink")}</div></div>`;
 }
 function app() {
   let p = profile(),
@@ -370,23 +564,10 @@ function app() {
   let content = "";
   if (page === "Today")
     content =
-      tag(
-        new Date().toLocaleDateString("en-US", {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-        }),
-      ) +
-      "<h2>Your daily deal</h2>" +
-      esc(p.goal) +
-      " · " +
-      cards.filter(done).length +
-      "/" +
-      cards.length +
-      " complete" +
+      today(cards, p) +
       tiles(cards) +
       (!cards.some((c) => c.daily)
-        ? `<div class="panel prompt"><div class="aura" aria-hidden="true"></div>${tag("Daily question")}<h3>${question}</h3><p>Turn your answer into a bonus quest.</p>${btn("Answer " + arrow, "answer", "btn small")}</div>`
+        ? `<div class="panel prompt">${tag("Daily question")}<h3>${question}</h3><p>Turn your answer into a bonus quest.</p>${btn("Answer " + arrow, "answer", "btn small")}</div>`
         : "") +
       btn("Explore live jobs " + arrow, "jobs", "btn small") +
       " " +
@@ -418,15 +599,30 @@ function app() {
         ? d.log
             .map(
               (l, i) =>
-                `<article class="panel"><small>${l.date} · ${esc(l.channel)} · ${esc(l.mood)}</small><h3>${esc(l.title)}</h3><p>${esc(l.goal)}</p>${l.wins.map((w) => "<p>🌱 " + w.date + " · " + esc(w.text) + "</p>").join("")}${btn("＋ Log a win", "win:" + i)}</article>`,
+                `<article class="panel"><small>${l.date} · ${esc(l.channel)} · ${esc(l.mood)}</small><h3>${esc(l.title)}</h3><p>${esc(l.goal)}</p>${l.wins.map((w) => "<p>✦ " + w.date + " · " + esc(w.text) + "</p>").join("")}${btn("＋ Log a win", "win:" + i)}</article>`,
             )
             .join("")
-        : "<p>Check off a quest to plant your first seed.</p>");
+        : emptyPage(
+            0,
+            "Your first seed",
+            "Complete a quest to start your ledger. When a reply or an opportunity arrives, link it to the action that helped.",
+            "Choose a quest",
+            "page:Today",
+          ));
   if (page === "Board")
     content =
       tag("Vision board") +
       "<h2>Dreams into action</h2><p>Pin a wish and plan what you’ll do when something gets in the way.</p>" +
       btn("＋ Pin a dream", "pin", "btn") +
+      (!d.pins.length
+        ? emptyPage(
+            2,
+            "From a wish to a plan",
+            "Try “Finish a short film.” If you get stuck choosing a scene, commit to sketching the first three shots.",
+            "Try this example",
+            "filmPin",
+          )
+        : "") +
       d.pins
         .map(
           (pin, i) =>
@@ -449,7 +645,7 @@ function app() {
             `<div class="panel"><h3>${esc(a.name)}</h3><p>${esc(a.place)} · ${esc(a.note)}</p><small>Met ${a.date} · ${[30, 10, 3].find((n) => age(a.date) >= n) ? "Check in on this connection" : "Next review in " + (3 - age(a.date)) + " days"}</small><p>${btn("Update notes", "person:" + i)}</p></div>`,
         )
         .join("");
-  return `<header>${brand}<nav>${["Today", "Ledger", "Board", "People"].map((n) => btn(n, "page:" + n, n === page ? "active" : "")).join("")}</nav><button aria-label="Settings" data-act="settings">${icon("settings")}</button></header><section class="wrap app">${content}</section>`;
+  return `<header class="top">${brand}<nav>${["Today", "Ledger", "Board", "People"].map((n, i) => `<button data-act="page:${n}" ${n === page ? 'aria-current="page"' : ""}>${icon(["calendar-days", "book-open", "layout-grid", "users"][i])}${n}</button>`).join("")}</nav><button aria-label="Settings" data-act="settings">${icon("settings")}</button></header><section class="wrap app">${content}</section>`;
 }
 let shownDay = day();
 function refreshDay() {
@@ -462,11 +658,20 @@ document.addEventListener("visibilitychange", refreshDay);
 setInterval(refreshDay, 60000);
 let cleanup;
 function render() {
+  const oldPage = main.querySelector(".app")?.dataset.page;
   cleanup?.();
 
   main.innerHTML = location.hash === "#app" && d.profile ? app() : landing();
   icons();
   tiltCards(main);
+  const section = main.querySelector(".app");
+  if (section) {
+    section.dataset.page = page;
+    if (oldPage !== page) {
+      section.classList.add("arrive");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
   const el = main.querySelector(".bloom");
   if (el)
     import("./bloom").then(({ bloom }) => {
@@ -479,13 +684,37 @@ function add(x) {
   page = "Today";
   save();
   render();
+  const added = main.querySelector(".grid .tile:last-child");
+  added?.focus({ preventScroll: true });
+  added?.scrollIntoView({
+    block: "center",
+    behavior: reduced.matches ? "instant" : "smooth",
+  });
+  feedback("Quest added to today");
 }
 function log(x) {
   show(
     "How did it go?",
     field("Action", "title", x.title) +
-      select("How did it feel?", "mood", ["Good", "Okay", "Hard"]) +
-      select("Met someone?", "met", ["No", "Yes"]),
+      choices(
+        "How did it feel?",
+        "mood",
+        [
+          ["Good", "Good"],
+          ["Okay", "Okay"],
+          ["Hard", "Hard"],
+        ],
+        "Good",
+      ) +
+      choices(
+        "Met someone?",
+        "met",
+        [
+          ["No", "No"],
+          ["Yes", "Yes"],
+        ],
+        "No",
+      ),
     "Plant a seed",
     (v) => {
       d.log.unshift({
@@ -498,6 +727,17 @@ function log(x) {
       save();
       render();
       if (v.met === "Yes") person();
+      else {
+        const card = main.querySelectorAll(".tile")[deal().indexOf(x)];
+        card?.focus({ preventScroll: true });
+        celebrate(card);
+        feedback("Saved to your ledger", () => {
+          if (done(x)?.wins.length) return;
+          d.log = d.log.filter((l) => l.id !== x.id);
+          save();
+          render();
+        });
+      }
     },
   );
 }
@@ -515,6 +755,7 @@ function person(i) {
       if (v.via === "self") delete v.via;
       if (a.name) d.people[i] = v;
       else d.people.push(v);
+      feedback(a.name ? "Connection updated" : "Added to your network");
       save();
       render();
     },
@@ -524,12 +765,76 @@ const openUrl = (url) =>
   Capacitor.isNativePlatform()
     ? Browser.open({ url })
     : window.open(url, "_blank", "noopener");
+function openFromCard(card, x, sample) {
+  const rect = card.getBoundingClientRect();
+  view(x, sample);
+  if (reduced.matches) return;
+  const target = modal.getBoundingClientRect();
+  const dx = rect.left + rect.width / 2 - (target.left + target.width / 2);
+  const dy = rect.top + rect.height / 2 - (target.top + target.height / 2);
+  modal.animate(
+    [
+      {
+        opacity: 0.35,
+        transform: `translate(${dx * 0.45}px,${dy * 0.45}px) scale(.74)`,
+      },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 400, easing: "cubic-bezier(.16,.92,.26,1)" },
+  );
+}
 function view(x, sample = false) {
   current = x;
+  const list = sample ? sampleDeals[example] : deal();
+  const saved = !sample && done(x);
+  const index = list.indexOf(x);
+  const canWrite = ["Give", "Ask"].includes(x.channel);
   show(
     x.title,
-    `<p>${tag(x.channel)}</p><p>${esc(x.why)}</p><div class="panel">${esc(x.prep)}</div><div class="row">${sample ? btn("Get my own deal", "start", "btn") : done(x) ? btn("Log a win", "win:" + d.log.indexOf(done(x)), "btn") : (x.url ? btn("Open opportunity ↗", "visit", "btn small") : "") + (["Ask", "Give"].includes(x.channel) ? btn("Draft email", "email", "btn small") : "") + btn("Google Calendar ↗", "calendar", "btn small") + btn("Mark done ✓", "done", "btn")}</div>`,
+    `<div class="cover c${x.i}">${artwork(x.i)}<span>${types[x.i]} · ${x.min || minutes[x.i]} min</span></div>
+<p>${esc(x.why)}</p><section class="prep"><div class="row">${tag(canWrite ? "Your draft" : "Your next step")}${btn(icon("copy") + " Copy", "copy", "copy")}</div><p>${esc(x.prep)}</p></section>
+<div class="row actions">${sample ? btn("Get my own deal", "fromSample", "btn") : saved ? btn("Log a win", "win:" + d.log.indexOf(saved), "btn") : (x.url ? btn("Open opportunity " + icon("arrow-up-right"), "visit", "btn small") : "") + (canWrite ? btn("Draft email", "email", "btn small") : "") + btn("Google Calendar " + icon("arrow-up-right"), "calendar", "btn small") + btn("Mark done ✓", "done", "btn")}</div>
+<div class="move">${btn(icon("chevron-left") + " Previous", "turn:-1")}<small>${index + 1} of ${list.length}</small>${btn("Next " + arrow, "turn:1")}</div>`,
   );
+  modal.classList.add("preview");
+
+  modal.querySelector("h3").before(modal.querySelector(".cover"));
+  let swipe;
+  const cover = modal.querySelector(".cover");
+  cover.onpointerdown = (e) => {
+    cover.setPointerCapture(e.pointerId);
+    swipe = e.clientX;
+  };
+  cover.onpointermove = (e) => {
+    if (swipe !== undefined && !reduced.matches)
+      cover.querySelector(".sculpture").style.translate =
+        (e.clientX - swipe) * 0.45 + "px 0";
+  };
+  cover.onlostpointercapture = () => {
+    swipe = undefined;
+    cover.querySelector(".sculpture").style.translate = "";
+  };
+  cover.onpointerup = (e) => {
+    const dx = e.clientX - swipe;
+    if (Math.abs(dx) > 50)
+      modal
+        .querySelector(
+          dx < 0 ? ".move button:last-child" : ".move button:first-child",
+        )
+        .click();
+  };
+  modal.onkeydown = (e) => {
+    if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
+      e.preventDefault();
+      modal
+        .querySelector(
+          e.key === "ArrowRight"
+            ? ".move button:last-child"
+            : ".move button:first-child",
+        )
+        .click();
+    }
+  };
 }
 function download(name, data) {
   if (Capacitor.isNativePlatform())
@@ -597,25 +902,110 @@ document.onclick = async (e) => {
   let action = e.target.closest("[data-act]")?.dataset.act;
   if (!action) return;
   e.preventDefault();
-  modal.close();
+  if (!["copy", "visit", "calendar"].includes(action)) modal.close();
   let [k, i] = action.split(":"),
     p = profile(),
     x = current;
   switch (k) {
+    case "backSetup":
+      setup({ ...draft, targets: modal.querySelector("textarea").value });
+      break;
+    case "step":
+      step = Number(i);
+      document
+        .querySelectorAll(".steps button")
+        .forEach((b, n) => b.setAttribute("aria-pressed", n === step));
+      document.querySelector("#story").innerHTML = story();
+      icons();
+      if (!e.target.closest(".steps"))
+        document
+          .querySelector(".steps [aria-pressed=true]")
+          .focus({ preventScroll: true });
+      break;
+    case "demo":
+      location.hash = "quests";
+      break;
+    case "example":
+      example = Number(i);
+      document
+        .querySelectorAll(".switcher button")
+        .forEach((b, n) => b.setAttribute("aria-pressed", n === example));
+      document.querySelector("#sampleCards").innerHTML = tiles(
+        sampleDeals[example],
+        true,
+      );
+      document.querySelector("#story").innerHTML = story();
+      icons();
+      tiltCards(main);
+      break;
+    case "turn": {
+      const sample = sampleDeals[example].includes(x),
+        list = sample ? sampleDeals[example] : deal();
+      view(
+        list[(list.indexOf(x) + Number(i) + list.length) % list.length],
+        sample,
+      );
+      modal.classList.add("paging");
+      if (!reduced.matches) {
+        for (const block of modal.querySelectorAll(".cover,h3,.prep,form>p")) {
+          block.animate(
+            [
+              { opacity: 0.35, translate: Number(i) * 36 + "px 0" },
+              { opacity: 1, translate: "0 0" },
+            ],
+            { duration: 320, easing: "cubic-bezier(.18,.85,.24,1)" },
+          );
+        }
+      }
+      modal
+        .querySelector(
+          i === "1" ? ".move button:last-child" : ".move button:first-child",
+        )
+        .focus({ preventScroll: true });
+      break;
+    }
+    case "copy": {
+      const button = modal.querySelector(".copy");
+      try {
+        await navigator.clipboard.writeText(x.prep);
+        button.textContent = "Copied ✓";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(modal.querySelector(".prep p"));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        button.textContent = "Text selected";
+      }
+      break;
+    }
+
+    case "fromSample":
+      if (!d.profile)
+        return setup({
+          goal: examples[example][0],
+          sector: ["Creativity", "Career", "Friends"][example],
+        });
+      location.hash = "app";
+      break;
     case "start":
       if (!d.profile) return setup();
       location.hash = "app";
       scrollTo(0, 0);
       break;
     case "page":
-      page = i;
-      render();
+      if (page !== i) {
+        page = i;
+        render();
+        main
+          .querySelector("[aria-current=page]")
+          .focus({ preventScroll: true });
+      } else window.scrollTo(0, 0);
       break;
     case "sample":
-      view(samples[i], true);
+      openFromCard(e.target.closest(".tile"), sampleDeals[example][i], true);
       break;
     case "quest":
-      view(deal()[i]);
+      openFromCard(e.target.closest(".tile"), deal()[i], false);
       break;
     case "done":
       log(x);
@@ -677,7 +1067,10 @@ document.onclick = async (e) => {
     case "answer":
       show(
         "Daily question",
-        field("Your answer", "answer"),
+        "<p>" +
+          esc(main.querySelector(".prompt h3").textContent) +
+          "</p>" +
+          field("Your answer", "answer"),
         "Create quest",
         (v) =>
           add({
@@ -710,6 +1103,7 @@ document.onclick = async (e) => {
           save();
           page = "Ledger";
           render();
+          feedback("Win linked to your action");
         },
       );
       break;
@@ -719,13 +1113,27 @@ document.onclick = async (e) => {
     case "person":
       person(i);
       break;
-    case "pin":
+    case "filmPin":
+    case "pin": {
+      const film = k === "filmPin";
       show(
         "Pin a dream",
-        field("Wish", "wish") +
-          field("Best outcome", "outcome") +
-          field("If this obstacle comes up…", "obstacle") +
-          field("Then I will…", "plan") +
+        field("Wish", "wish", film ? "Finish a short film" : "") +
+          field(
+            "Best outcome",
+            "outcome",
+            film ? "Screen my film with friends" : "",
+          ) +
+          field(
+            "If this obstacle comes up…",
+            "obstacle",
+            film ? "I get stuck choosing a scene" : "",
+          ) +
+          field(
+            "Then I will…",
+            "plan",
+            film ? "Sketch the first three shots" : "",
+          ) +
           '<label>Optional photo<input type="file" name="photo" accept="image/*"></label>',
         "Pin it",
         async (v) => {
@@ -748,6 +1156,7 @@ document.onclick = async (e) => {
         },
       );
       break;
+    }
     case "use": {
       let a = d.pins[i];
       add({ ...q(1, a.wish, a.outcome, a.plan, "Vision"), pin: +i });
@@ -814,7 +1223,8 @@ document.onclick = async (e) => {
 };
 onhashchange = () => {
   modal.close();
-  render();
+  if (location.hash === "#app" || !main.querySelector(".intro")) render();
+  if (location.hash !== "#app") notice.replaceChildren();
   document.getElementById(location.hash.slice(1))?.scrollIntoView();
   if (["#home", "#app"].includes(location.hash)) scrollTo(0, 0);
 };

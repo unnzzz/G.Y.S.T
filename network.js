@@ -78,7 +78,7 @@ export function network(people, esc) {
     const action =
       id < 0 ? "" : `data-act="${demo ? "samplePerson" : "person"}:${id}"`;
     nodes.push(
-      `<${id < 0 ? "div" : "button"} ${action} class="node" style="left:${x}px;top:${y}px" title="${esc(name)}"><b class="${id < 0 ? "root" : "c" + (id % 3)}">${id < 0 ? '<img width="30" src="/logo.svg" alt="">' : esc(initials)}</b><span>${esc(name)}</span></${id < 0 ? "div" : "button"}>`,
+      `<${id < 0 ? "div" : "button"} ${action} class="node" style="left:${x}px;top:${y}px" title="${esc(name)}"><b class="${id < 0 ? "root" : "c" + (id % 3)}">${id < 0 ? '<img width="30" src="/logo.svg?v=2" alt="">' : esc(initials)}</b><span>${esc(name)}</span></${id < 0 ? "div" : "button"}>`,
     );
     return { x, y };
   }

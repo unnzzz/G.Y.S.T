@@ -1,3 +1,4 @@
+import { createIcons, Pause, Play } from "lucide";
 import {
   Scene,
   OrthographicCamera,
@@ -9,7 +10,9 @@ import {
   ShaderMaterial,
   SphereGeometry,
   MeshBasicMaterial,
-  CylinderGeometry,
+  TubeGeometry,
+  QuadraticBezierCurve3,
+  Vector3,
 } from "three";
 
 // Each petal curves from its base as the bloom opens. UV coordinates keep the color attached to the moving surface.
@@ -34,11 +37,12 @@ uniform float layer;
 void main(){
  float u=abs(st.x*2.-1.);
  float t=st.y+.055*sin(seed+st.x*4.)-.07*u*u;
- vec3 c=mix(vec3(.16,.04,.58),vec3(.82,.35,.98),smoothstep(.06,.4,t));
- c=mix(c,vec3(1.,.78,.87),smoothstep(.27,.57,t));
- c=mix(c,mix(vec3(1.,.91,.6),vec3(.46,.82,1.),layer),smoothstep(.4,.74,t));
- c=mix(c,mix(vec3(.29,.62,1.),vec3(1.,.35,.26),layer),smoothstep(.69,1.,t+u*.11));
+ vec3 c=mix(vec3(.56,.18,.87),vec3(.84,.49,.99),smoothstep(.06,.4,t));
+ c=mix(c,vec3(1.,.83,.92),smoothstep(.27,.57,t));
+ c=mix(c,mix(vec3( .88,1.,.78),vec3(.64,.86,1.),layer),smoothstep(.4,.74,t));
+ c=mix(c,mix(vec3(.43,.61,1.),vec3(1.,.46,.38),layer),smoothstep(.69,1.,t+u*.11));
  c=mix(c,vec3(1.,.24,.67),.3*pow(u,4.));
+ c=mix(vec3(1.,1.,.93),c,smoothstep(.03,.3,t));
  float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
  gl_FragColor=vec4(c+.045*(grain-.5),.71+.18*u*u);
 }`;
@@ -46,10 +50,24 @@ export function bloom(el) {
   const canvas = el.querySelector("canvas"),
     reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
+  const pause = el.querySelector(".pause");
+  let paused = reduce.matches;
+  function updatePause() {
+    const title = paused ? "Play motion" : "Pause motion";
+    pause.title = title;
+    pause.setAttribute("aria-label", title);
+    pause.innerHTML = paused
+      ? '<i data-lucide="play"></i>'
+      : '<i data-lucide="pause"></i>';
+    createIcons({ icons: { Pause, Play } });
+  }
+  updatePause();
   if (!gl) {
+    pause.hidden = true;
     let a = 0;
     const turn = () => {
-      canvas.style.transform = "rotate(" + (a += 45) + "deg)";
+      a += 1;
+      canvas.style.transform = a % 2 ? "scaleX(-1)" : "none";
     };
     el.querySelector("button").onclick = turn;
     canvas.onclick = turn;
@@ -96,14 +114,24 @@ export function bloom(el) {
     }
   }
   const stem = new Mesh(
-    new CylinderGeometry(0.056, 0.034, 4, 16),
-    new MeshBasicMaterial({ color: 0x64832b }),
+    new TubeGeometry(
+      new QuadraticBezierCurve3(
+        new Vector3(0, 2, 0),
+        new Vector3(-0.14, 0, 0),
+        new Vector3(0.5, -2, 0),
+      ),
+      32,
+      0.042,
+      10,
+      false,
+    ),
+    new MeshBasicMaterial({ color: 0x86b586 }),
   );
-  stem.position.set(-0.09, -2, -0.09);
-  stem.rotation.z = -0.045;
+  stem.position.set(0, -2, -0.09);
+
   scene.add(stem);
-  const orb = new SphereGeometry(0.054, 16, 12),
-    pollen = new MeshBasicMaterial({ color: 0xff722c });
+  const orb = new SphereGeometry(0.034, 16, 12),
+    pollen = new MeshBasicMaterial({ color: 0xffb344 });
   for (let i = 0; i < 9; i++) {
     const dot = new Mesh(orb, pollen);
     dot.position.set(
@@ -115,7 +143,22 @@ export function bloom(el) {
     pollen.transparent = true;
     flower.add(dot);
   }
+  pause.onclick = () => {
+    paused = !paused;
+    updatePause();
+    request();
+  };
+  const onMotion = () => {
+    paused = reduce.matches;
+    updatePause();
+    request();
+  };
+  reduce.addEventListener("change", onMotion);
   let drag,
+    lean = 0,
+    hover = 0,
+    hoverY = 0,
+    leanY = 0,
     angle = 0,
     rotation = 0,
     tilt = 0,
@@ -124,7 +167,7 @@ export function bloom(el) {
     t = 0,
     last = 0;
   const resize = new ResizeObserver(() => {
-    const w = Math.min(el.clientWidth * Math.min(devicePixelRatio, 2), 1400);
+    const w = Math.min(el.clientWidth * Math.min(devicePixelRatio, 1.75), 1100);
     renderer.setSize(w, (w * 4.76) / 5.7, false);
     request();
   });
@@ -136,16 +179,19 @@ export function bloom(el) {
     if (!visible) return;
     const dt = Math.min(40, now - last);
     last = now;
-    if (!reduce.matches && !drag) t += dt * 0.00065;
+    if (!paused && !drag) t += dt * 0.00048;
+    const ease = 1 - Math.exp(-dt * 0.009);
+    lean += (hover - lean) * ease;
+    leanY += (hoverY - leanY) * ease;
     rotation +=
       (angle - rotation) * (reduce.matches ? 1 : 1 - Math.exp(-dt * 0.012));
     const phase = 0.5 - 0.5 * Math.cos(t);
     flower.rotation.set(
-      -0.24 - 1.06 * phase + tilt,
-      0.17 * Math.cos(t),
+      -0.22 - 0.84 * phase + tilt + leanY,
+      0.12 * Math.cos(t) + lean,
       rotation + 0.2 * t,
     );
-    flower.position.y = -0.45 * phase;
+    flower.position.y = -0.28 * phase;
     stem.position.y = flower.position.y - 2;
     for (const { leaf, layer, i } of petals) {
       leaf.material.uniforms.curl.value =
@@ -153,7 +199,7 @@ export function bloom(el) {
     }
     renderer.render(scene, cam);
     canvas.classList.add("loaded");
-    if (!reduce.matches || Math.abs(rotation - angle) > 0.001) request();
+    if (!paused || Math.abs(rotation - angle) > 0.001) request();
   }
   resize.observe(el);
   const observer = new IntersectionObserver(([entry]) => {
@@ -166,10 +212,19 @@ export function bloom(el) {
     drag = [e.clientX, e.clientY, angle];
   };
   canvas.onpointermove = (e) => {
-    if (!drag) return;
+    if (!drag) {
+      if (!paused && e.pointerType === "mouse") {
+        hover = (e.offsetX / el.clientWidth - 0.5) * 0.7;
+        hoverY = (e.offsetY / el.clientHeight - 0.5) * 0.45;
+      }
+      return;
+    }
     angle = drag[2] + ((e.clientX - drag[0]) * 6) / el.clientWidth;
     tilt = ((e.clientY - drag[1]) * 2) / el.clientHeight;
     request();
+  };
+  canvas.onpointerleave = () => {
+    hover = hoverY = 0;
   };
   canvas.onlostpointercapture = () => {
     drag = null;
@@ -188,6 +243,7 @@ export function bloom(el) {
     request();
   };
   return () => {
+    reduce.removeEventListener("change", onMotion);
     observer.disconnect();
     resize.disconnect();
     cancelAnimationFrame(frame);

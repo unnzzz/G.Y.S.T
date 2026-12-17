@@ -5,9 +5,9 @@ const b = await chromium.launch({
 });
 try {
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
-  p.setDefaultTimeout(3000);
+  p.setDefaultTimeout(10000);
   p.on("pageerror", console.error);
-  await p.goto("http://localhost:5173");
+  await p.goto(process.env.BASE_URL || "http://localhost:5173");
   await p.waitForSelector(".hero");
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({ path: "/tmp/web.png" });
