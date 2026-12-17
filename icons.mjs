@@ -7,7 +7,7 @@ for (const size of [1024, 2732, 180]) {
     .png()
     .toBuffer();
   const png = await sharp({
-    create: { width: size, height: size, channels: 3, background: "#ffda68" },
+    create: { width: size, height: size, channels: 3, background: "#fafaf7" },
   })
     .composite([{ input: logo }])
     .removeAlpha()

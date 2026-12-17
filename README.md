@@ -19,3 +19,7 @@ On macOS with Xcode installed, run `npm ci`, `npm run ios` and `npx cap open ios
 - Remotive is the sole live data API. Jobs load on demand and can be added to the deal. Availability and listing terms need checking before production. Events and open calls use external search links or manual entries. There is no verified local feed, inbox access, social import or automatic outreach.
 - Google Calendar opens an editable event with quest details. The mail link opens a draft for review. The app counts draft openings, not confirmed sends. Users must verify recipients and sign with their real name.
 - The iOS target bundles the same app via Capacitor. The native build requires macOS. No distribution certificates or store credentials are included.
+
+## Network graph
+
+Open People to see an example before adding contacts. Each contact can be a direct connection or have one introducer. Select a node to edit it. Links are entered manually and saved locally.

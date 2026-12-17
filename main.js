@@ -1,10 +1,11 @@
+import { network, sourcePicker, samplePerson } from "./network";
 const uid = () =>
   crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(4)).join("-");
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import "./style.css";
-import { pics, decor, landscape } from "./art";
+import { pics, decor } from "./art";
 import {
   createIcons,
   ArrowRight,
@@ -56,8 +57,8 @@ function landing() {
     `<button class="card ${color}" data-act="sample:${i}"><i>✦</i>${pics[i]}<b class="serif">${types[i]}</b><span>${icon("clock-3")}${minutes[i]} min</span><i>✦</i></button>`;
   return `<div class="intro" id="home"><header>${brand}<nav><a href="#how">How it works</a><a href="#quests">Quests</a><a href="#faq">FAQ</a></nav>${btn("Open app " + icon("arrow-up-right"), "start", "btn small")}</header>
 <div class="hero"><div>${tag("Your daily luck engine")}<h1>Make your<br>own <em>luck.<svg viewBox="0 0 230 20"><path d="M4 16Q84 -4 225 9Q114 4 45 17" fill="none" stroke="#f46554" stroke-width="5" stroke-linecap="round"/></svg></em></h1>
-<p>GYST deals you three personal quests a day to meet more people, find opportunities, and get closer to your goals.</p><div class="row">${btn("Get started " + arrow, "start", "btn")}<a class="link" href="#how">${icon("circle-play")} How it works</a></div></div><div class="scene">${decor}${card(1, "blue")}${card(2, "purple")}${card(0, "yellow")}</div></div><div class="land">${landscape()}</div></div>
-<section class="wrap center" id="how">${tag("How it works")}<h2>Small moves. Bigger chances.</h2><div class="grid">${["Set a goal", "Play your cards", "See what grows"].map((s, i) => `<div><img width="62" src="/logo.svg" alt="" style="transform:rotate(${i * 25 - 25}deg)"><h3>${s}</h3><p>${["Tell GYST what you want to do and how much time you have each day.", "Choose an easy win, a stretch, or a wild card. Open a draft or put time on your calendar.", "Record what happened in your luck ledger. Your wins help shape future deals."][i]}</p></div>`).join("")}</div>
+<p>GYST deals you three personal quests a day to meet more people, find opportunities, and get closer to your goals.</p><div class="row">${btn("Get started " + arrow, "start", "btn")}<a class="link" href="#how">${icon("circle-play")} How it works</a></div></div><div class="scene">${decor}${card(1, "blue")}${card(2, "purple")}${card(0, "yellow")}</div></div></div>
+<section class="wrap center" id="how">${tag("How it works")}<h2>Small moves. Bigger chances.</h2><div class="grid">${["Set a goal", "Play your cards", "See what grows"].map((s, i) => `<div><div class="step">0${i + 1}</div><h3>${s}</h3><p>${["Tell GYST what you want to do and how much time you have each day.", "Choose an easy win, a stretch, or a wild card. Open a draft or put time on your calendar.", "Record what happened in your luck ledger. Your wins help shape future deals."][i]}</p></div>`).join("")}</div>
 <div id="quests">${tag("Try a sample deal")}<h2>Want to direct a film?</h2>${tiles(samples, true)}</div>${btn("Deal my cards " + arrow, "start", "btn")}</section>
 <section class="wrap center" id="faq"><h2>Good questions</h2>${[
     ["Is GYST free?", "Yes. You can start without an account."],
@@ -440,9 +441,10 @@ function app() {
         .join("");
   if (page === "People")
     content =
-      tag("Your circle") +
-      "<h2>People</h2><p>Keep track of where you met and what you talked about.</p>" +
+      tag("People") +
+      "<h2>Your network</h2><p>Follow the lines from left to right to see who introduced you.</p>" +
       btn("＋ Add someone", "person", "btn") +
+      network(d.people, esc) +
       d.people
         .map(
           (a, i) =>
@@ -498,10 +500,12 @@ function person(i) {
     "Your connection",
     field("Name", "name", a.name) +
       field("Where you met", "place", a.place) +
+      sourcePicker(d.people, i, esc) +
       field("Something to remember", "note", a.note) +
       field("Date met", "date", a.date || day(), "date"),
     "Save",
     (v) => {
+      if (v.via === "self") delete v.via;
       if (a.name) d.people[i] = v;
       else d.people.push(v);
       save();
@@ -701,6 +705,9 @@ document.onclick = async (e) => {
           render();
         },
       );
+      break;
+    case "samplePerson":
+      samplePerson(i, show);
       break;
     case "person":
       person(i);

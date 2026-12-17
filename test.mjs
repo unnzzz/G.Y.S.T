@@ -40,6 +40,26 @@ try {
   await fill("answer", "Jaws");
   await click("Create quest");
   await p.getByText("Explore Jaws").waitFor();
+  await click("People");
+  await p.locator(".node button, button.node").first().click();
+  await p.keyboard.press("Escape");
+  for (const name of ["Mel", "Sid"]) {
+    await click("＋ Add someone");
+    await fill("name", name);
+    await fill("place", "Studio");
+    await fill("note", "Editor");
+    if (name === "Sid") await p.locator("[name=via]").selectOption("0");
+    await click("Save");
+  }
+  await p.reload();
+  await click("People");
+  await p.locator(".tree [data-act='person:1']").click();
+  if ((await p.locator("[name=via]").inputValue()) !== "0")
+    throw Error("Introduction lost");
+  await p.keyboard.press("Escape");
+  await p.locator(".tree [data-act='person:0']").click();
+  if ((await p.locator("[name=via] option").count()) !== 1)
+    throw Error("Cycle allowed");
   console.log("Passed");
 } finally {
   await b.close();
