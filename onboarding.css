@@ -1,0 +1,581 @@
+.onboard {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 45% 75% at 0 5%, #dfd2fd99, transparent),
+    radial-gradient(ellipse 46% 74% at 100% 92%, #ffdbbf99, transparent),
+    #fcfbf9;
+  padding: clamp(14px, 3vh, 32px) 20px 36px;
+}
+.obHead,
+.identity,
+.ideas,
+.chips,
+.custom,
+.summary,
+.private,
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.obHead {
+  max-width: 740px;
+  margin: auto;
+  justify-content: space-between;
+}
+.obHead button,
+.speak,
+.custom button {
+  background: #ffffffad;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+}
+.obProgress {
+  display: flex;
+  gap: 6px;
+  width: min(50%, 310px);
+}
+.obProgress i {
+  background: #e7e4e9;
+  flex: 1;
+  height: 5px;
+  border-radius: 8px;
+}
+.obProgress .lit {
+  background: #463757;
+}
+.obProgress .lit:last-of-type {
+  animation: fillTrack 0.5s var(--curve);
+}
+.obForm {
+  width: min(100%, 550px);
+  margin: clamp(18px, 5vh, 56px) auto 0;
+  animation: arrive 0.45s var(--curve);
+  overflow-wrap: anywhere;
+}
+.obForm.reverse {
+  animation-name: reverseStep;
+}
+.obForm h1 {
+  font-size: clamp(38px, 4.6vw, 64px);
+  letter-spacing: -0.07em;
+  line-height: 1.04;
+  margin: 22px 0 15px;
+  outline: none;
+}
+.obForm h1 em {
+  font-size: 1em;
+}
+.obForm .lead {
+  font-size: 18px;
+  margin: 0 0 25px;
+}
+.identity {
+  font-size: 15px;
+  font-weight: 630;
+  color: #60556c;
+}
+.identity i {
+  margin: 0 4px;
+}
+.compass {
+  width: 44px;
+  filter: drop-shadow(1px 5px 10px #7e58e422);
+  animation: floatIn 0.7s var(--curve);
+}
+.say {
+  position: relative;
+}
+.say textarea {
+  height: 125px;
+  resize: vertical;
+  padding: 19px 58px 19px 20px;
+  font-size: 19px;
+  line-height: 1.45;
+  background: #ffffffc7;
+  border-radius: 22px;
+  box-shadow: 0 10px 32px #4b266409;
+  border-color: #d3c9e1;
+}
+.speak {
+  position: absolute;
+  bottom: 20px;
+  right: 13px;
+  background: #eee8fb;
+  border: none;
+}
+.speak[aria-pressed="true"] {
+  background: #f9cbb9;
+  box-shadow: 0 0 0 6px #faddce77;
+}
+.voiceHint,
+.private {
+  font-size: 13px;
+  color: #6a6174;
+}
+.ideas {
+  flex-wrap: wrap;
+  margin: 15px 0 8px;
+  gap: 8px;
+}
+.ideas button,
+.chips button,
+.summary {
+  background: #fff9;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 10px 15px;
+  font-weight: 550;
+  font-size: 15px;
+}
+.ideas svg {
+  margin-right: 5px;
+  width: 15px;
+  transition: rotate 0.3s;
+}
+.ideas [aria-pressed="true"] svg {
+  rotate: 45deg;
+}
+.obForm [aria-pressed="true"]:not(.speak) {
+  background: #e9dfff;
+  border-color: #b893fa;
+  box-shadow: none;
+}
+.obForm button:hover:not(.btn) {
+  border-color: #9a7ede;
+}
+.proceed {
+  width: 100%;
+  margin-top: 20px;
+}
+.private {
+  justify-content: center;
+  margin-top: 18px;
+}
+.pick {
+  border: 1px solid var(--line);
+  background: #ffffffd6;
+  padding: 17px 20px;
+  border-radius: 20px;
+  margin-bottom: 10px;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  animation: rise 0.45s var(--curve) backwards;
+}
+.pick:nth-of-type(2) {
+  animation-delay: 0.04s;
+}
+.pick:nth-of-type(3) {
+  animation-delay: 0.08s;
+}
+.pick:nth-of-type(4) {
+  animation-delay: 0.12s;
+}
+.pick .lucide {
+  color: #7f6c91;
+  transition: translate 0.4s var(--curve);
+}
+.pick:hover svg {
+  translate: 3px;
+}
+.custom input {
+  margin: 0;
+  border-radius: 18px;
+  padding: 15px 20px;
+}
+.custom button {
+  flex: none;
+  background: #292439;
+  color: white;
+}
+.obForm > h3 {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  margin: 26px 0 10px;
+}
+.chips {
+  gap: 6px;
+}
+.chips button {
+  flex: 1;
+  padding: 12px 3px;
+}
+.obForm .pair {
+  margin-top: 23px;
+}
+.revealCard {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  padding: 24px;
+  margin-bottom: 20px;
+  animation: deal 0.65s var(--curve);
+}
+.revealCard h3 {
+  max-width: 75%;
+  margin: 14px 0;
+}
+.revealCard img {
+  float: right;
+  width: 24%;
+  margin: -10px -6px 10px 10px;
+}
+.revealCard p {
+  margin: 0;
+  color: inherit;
+}
+.reason {
+  font-size: 16px;
+  color: var(--sub);
+}
+.summary {
+  margin-top: 15px;
+  text-align: left;
+  font-size: 14px;
+}
+.obForm [role="alert"] {
+  color: #993050;
+  font-size: 14px;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+@keyframes reverseStep {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+}
+@keyframes floatIn {
+  from {
+    transform: scale(0.86) rotate(-14deg);
+  }
+}
+@media (max-width: 620px) {
+  .onboard {
+    padding: 14px 6% 32px;
+  }
+  .obForm {
+    margin-top: 24px;
+  }
+  .obForm .lead {
+    font-size: 16px;
+    margin-bottom: 20px;
+  }
+  .ideas button {
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .chips button {
+    font-size: 14px;
+  }
+  .obForm h1 {
+    margin-top: 17px;
+  }
+  .compass {
+    width: 37px;
+  }
+  .pair label {
+    font-size: 13px;
+  }
+  .obForm .pair {
+    flex-wrap: wrap;
+  }
+  .obForm .pair label {
+    min-width: 135px;
+  }
+}
+.briefing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid #ded6f0;
+  border-radius: 22px;
+  margin-top: 26px;
+  padding: 17px 20px;
+  background: linear-gradient(115deg, #f0e8ff, #fff7ee);
+}
+.briefing p {
+  margin: 3px 0 0;
+  font-size: 15px;
+}
+.briefing .btn {
+  flex: none;
+}
+label.consent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+label.consent input {
+  width: 21px;
+  min-height: 21px;
+}
+.app > .btn + .btn {
+  margin-left: 10px;
+}
+@media (max-width: 560px) {
+  .briefing {
+    align-items: start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .app > .btn + .btn {
+    margin: 10px 0 0;
+  }
+}
+.briefActions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: none;
+}
+.chat {
+  margin-bottom: 16px;
+}
+.chat p {
+  background: #ede9ff;
+  padding: 13px 17px;
+  border-radius: 20px 20px 20px 5px;
+  color: inherit;
+  margin: 8px 0;
+}
+.chat p.question {
+  background: #f5efea;
+  border-radius: 18px 18px 4px 18px;
+  margin-left: 28px;
+}
+.chat + .ideas button {
+  font-size: 14px;
+}
+dialog .say textarea {
+  font-size: 16px;
+  height: 94px;
+}
+.journey {
+  width: min(62%, 382px);
+}
+.trackLabel {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 680;
+  margin-bottom: 7px;
+}
+.trackLabel span {
+  font-weight: 500;
+  color: #736a7e;
+  font-variant-numeric: tabular-nums;
+}
+.meter {
+  height: 9px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ebe6ed;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(
+    110deg,
+    #9f80ed,
+    #ab8cf5 40%,
+    #e489b4 78%,
+    #ffb082
+  );
+  border-radius: 10px;
+  transform-origin: left;
+  transform: scaleX(var(--to));
+  animation: progress 0.56s var(--curve);
+}
+@keyframes progress {
+  from {
+    transform: scaleX(var(--from));
+  }
+}
+.buddy {
+  flex: none;
+}
+.identity {
+  gap: 21px;
+  margin-bottom: 26px;
+}
+.companion {
+  position: relative;
+  display: block;
+  width: 82px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 52% 48% 46% 54% / 56% 55% 45% 44%;
+  box-shadow:
+    inset -3px -6px 7px #654ae24a,
+    inset 1px 1px 3px #fffffff0,
+    0 9px 22px -8px #845fe48a;
+  background:
+    radial-gradient(ellipse 40% 28% at 34% 15%, #ffffffe0, transparent),
+    radial-gradient(ellipse at 62% 79%, #ffa5cd, transparent 52%),
+    radial-gradient(ellipse at 25% 55%, #d3ffca, transparent 56%),
+    linear-gradient(160deg, #aee4ff, #bba1ff 72%, #dcbaf7);
+  animation: bob 4s ease-in-out infinite;
+}
+.companion .eyes {
+  display: flex;
+  width: 40%;
+  justify-content: space-between;
+  position: absolute;
+  top: 39%;
+  left: 30%;
+  height: 14%;
+  transition: transform 0.36s var(--curve);
+}
+.eyes i {
+  width: 17%;
+  border-radius: 100%;
+  background: #2c213b;
+  animation: blink 5.2s ease-in-out infinite;
+}
+.smile {
+  position: absolute;
+  top: 52%;
+  left: 42%;
+  width: 16%;
+  height: 9%;
+  border-radius: 0 0 15px 15px;
+  border: 2px solid #2c213b;
+  border-top: 0;
+}
+@keyframes blink {
+  0%,
+  50%,
+  54%,
+  100% {
+    scale: 1;
+  }
+  52% {
+    scale: 1 0.07;
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5px;
+  }
+}
+.speech {
+  color: var(--ink);
+  position: relative;
+  background: #fffdfdd9;
+  border: 1px solid #e7e0eb;
+  border-radius: 21px 21px 21px 5px;
+  padding: 15px 19px;
+  font-weight: 510;
+  font-size: 17px;
+  line-height: 1.4;
+  margin: 0;
+  box-shadow: 0 5px 14px #21183504;
+}
+.obForm h1 {
+  margin-bottom: 24px;
+}
+.ideas [aria-pressed="true"] {
+  animation: confirm 0.34s var(--curve);
+}
+@keyframes confirm {
+  0% {
+    scale: 0.9;
+  }
+  60% {
+    scale: 1.03;
+  }
+}
+.obForm .pick {
+  box-shadow: 0 3px 0 #2813480f;
+}
+.pick:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.briefing .companion {
+  width: 52px;
+}
+.briefing > div:first-of-type {
+  flex: 1;
+}
+@media (max-width: 620px) {
+  .identity {
+    margin-bottom: 20px;
+    gap: 13px;
+  }
+  .companion {
+    width: 63px;
+  }
+  .speech {
+    font-size: 15px;
+    padding: 12px 14px;
+  }
+  .obForm h1 {
+    margin-bottom: 18px;
+  }
+  .say textarea {
+    height: 105px;
+  }
+  .briefing .companion {
+    display: none;
+  }
+}
+.sparkle {
+  position: absolute;
+  top: 28%;
+  right: 15%;
+  width: 7px;
+  height: 11px;
+  opacity: 0;
+  border-radius: 4px;
+  pointer-events: none;
+}
+@media (max-height: 735px) {
+  .onboard {
+    padding-top: 10px;
+  }
+  .obForm {
+    margin-top: 14px;
+  }
+  .obForm h1 {
+    font-size: clamp(34px, 5vw, 50px);
+    margin: 13px 0;
+  }
+  .identity {
+    margin-bottom: 14px;
+  }
+  .obForm .speech {
+    font-size: 14px;
+    padding: 10px 13px;
+  }
+  .companion {
+    width: 55px;
+  }
+  .obForm .say textarea {
+    height: 86px;
+  }
+  .obForm .ideas {
+    margin-top: 10px;
+  }
+  .obForm .proceed {
+    margin-top: 12px;
+  }
+  .obForm .private {
+    margin-top: 12px;
+  }
+}

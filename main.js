@@ -1,3 +1,7 @@
+import { advisor } from "./advisor";
+import { onboard, dictation, companion } from "./onboarding";
+import { plan, domain } from "./intelligence";
+import { community, service, leaveCommunity } from "./community";
 import { network, sourcePicker, samplePerson } from "./network";
 const uid = () =>
   crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(4)).join("-");
@@ -32,6 +36,7 @@ import { Share } from "@capacitor/share";
 import { Browser } from "@capacitor/browser";
 const main = document.querySelector("main"),
   modal = document.querySelector("dialog");
+modal.addEventListener("cancel", () => stopSpeech?.());
 const icons = () =>
   createIcons({
     icons: {
@@ -133,7 +138,7 @@ function landing() {
  <section class="wrap" id="faq"><h2>Good questions</h2>${[
    [
      "What does GYST stand for?",
-     "Get Your Sht Together. Choose one goal and a daily time budget. GYST gives you an easy win, a stretch, and a wild card. Pick whichever fits your day.",
+     "Get Your Sht Together. Tell Clover your ambitions, pick a focus and set a daily time budget. GYST gives you an easy win, a stretch, and a wild card. Pick whichever fits your day.",
    ],
    [
      "Does GYST really make me luckier?",
@@ -146,7 +151,7 @@ function landing() {
    ],
    [
      "Where does my data live?",
-     "Your plans, connections, and ledger stay on this device. You can export or delete them in Settings. Clearing your browser data removes them. External links open the services you choose, and the jobs feed loads from Remotive on request.",
+     "Your personal plan and ledger are stored on this device. Export or delete them in Settings. Voice input may use your browser’s speech service. If enabled, AI advice shares only the fields listed before you opt in. Joining the optional directory stores a skill pair and profile link on the server for up to 30 days. Leave before clearing browser storage to remove it early. The server checks Remotive for jobs periodically.",
    ],
    [
      "Can I use GYST on my phone?",
@@ -271,131 +276,13 @@ const profile = () => d.profile || {},
   age = (t) => Math.floor((Date.parse(day()) - Date.parse(t)) / 86400000);
 function deal() {
   if (d.plans[day()]) return d.plans[day()];
-  const { goal: g, city, time, comfort, sector, targets } = profile(),
-    name = d.people.at(-1)?.name || "an old friend",
-    target =
-      targets.split("\n").filter(Boolean)[
-        Math.abs(Date.parse(day()) / 86400000) %
-          targets.split("\n").filter(Boolean).length
-      ] || g;
-  let pool = [
-    q(
-      0,
-      "Ask " + name + " for a lead",
-      "A familiar face can introduce you to a new circle.",
-      `I’m working on this goal — ${g}. Do you know anyone with experience who might be open to a quick chat?`,
-      "Ask",
-    ),
-    q(
-      0,
-      "Share one small milestone",
-      "A visible update lets people know where to help.",
-      `Write two lines about your progress toward “${g}”. End with one thing you need for “${target}”. Share with your circle.`,
-      "Show",
-    ),
-    q(
-      1,
-      "Find a gathering in " + city,
-      "A recurring group gives you another chance to connect.",
-      `Pick one event related to “${target}”. Check the date and travel time, then RSVP on the organizer’s page.`,
-      "Show up",
-      "https://www.eventbrite.com/d/" +
-        encodeURIComponent(city) +
-        "/" +
-        encodeURIComponent(target) +
-        "/",
-    ),
-    q(
-      1,
-      "Offer help to a peer",
-      "Giving useful feedback can start a lasting collaboration.",
-      `I’m working toward “${g}”. I have some time this week to help with a similar project. Would a second pair of eyes help?`,
-      "Give",
-    ),
-    q(
-      2,
-      "Try a different room",
-      "An unfamiliar setting can uncover unexpected ideas.",
-      `Visit a library in ${city}. Ask about one free class outside your field and note one idea for “${g}”.`,
-      "Explore",
-    ),
-    q(
-      2,
-      "Pitch a tiny collaboration",
-      "A small experiment is easier to say yes to.",
-      `I have a project idea around “${target}”. Would you be open to a 15-minute brainstorm this week?`,
-      "Ask",
-    ),
-  ];
-  if (/film|direct|cinema/i.test(g))
-    pool.unshift(...samples.map((x) => ({ ...x })));
-  if (sector === "Love")
-    pool = types.map((_, i) =>
-      q(
-        i,
-        [
-          "Find a local club",
-          "Try a group class",
-          "Join an unfamiliar activity",
-        ][i],
-        "Shared interests make conversation easier.",
-        `Choose a public group activity in ${city} and check its schedule.`,
-        "Explore",
-        "https://www.meetup.com/",
-      ),
-    );
-  const score = (x) =>
-    d.log.reduce(
-      (n, l) =>
-        n +
-        (l.channel === x.channel
-          ? l.wins.length * 3 +
-            (l.mood === "Good" ? 0.3 : l.mood === "Hard" ? -0.3 : 0)
-          : 0) -
-        (l.title === x.title && age(l.date) < 4 ? 4 : 0),
-      0,
-    ) + (x.channel === "Ask" ? +comfort - 2 : 0);
-  if (sector !== "Love") {
-    pool.push(
-      q(
-        0,
-        "Find a model for your next step",
-        "A concrete example can make your target easier to reach.",
-        "Look up one person who has achieved “" +
-          g +
-          "”. Save one early step from their story to try this week.",
-        "Explore",
-      ),
-      q(
-        1,
-        "Make a sample in public",
-        "Small examples make it easier for others to offer feedback.",
-        "Make a rough sketch, outline or short clip for “" +
-          target +
-          "”. Post it in a relevant community and ask for one improvement.",
-        "Show",
-      ),
-      q(
-        2,
-        "Find an open call",
-        "An application can put your work in front of a new audience.",
-        "Search for a competition or grant related to “" +
-          g +
-          "”. Verify eligibility and note the closing date on the official site.",
-        "Apply",
-        "https://www.google.com/search?q=" +
-          encodeURIComponent(g + " open call " + city),
-      ),
-    );
-  }
-  let cards = types.map(
-    (_, i) =>
-      pool.filter((x) => x.i === i).sort((a, b) => score(b) - score(a))[0],
-  );
-  cards.forEach((x, i) => {
-    x.id = uid();
-    x.min = Math.max(1, Math.round((minutes[i] * time) / 30));
-  });
+  const p = profile();
+  const field = domain(p.goal);
+  const cards = plan(
+    { ...p, stage: p.stage ?? 1, focus: p.focus || field.options[0] },
+    d,
+    day(),
+  ).map((x) => ({ ...x, id: uid() }));
   d.plans[day()] = cards;
   save();
   return cards;
@@ -421,6 +308,8 @@ const field = (l, k, v = "", type = "text") =>
 const select = (l, k, opts, v) =>
   `<label>${l}<select name="${k}">${opts.map((o) => `<option ${o == v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
 function show(title, content, label, fn) {
+  stopSpeech?.();
+  stopSpeech = null;
   modal.className = "";
   modal.onkeydown = null;
   modal.innerHTML =
@@ -464,82 +353,177 @@ function feedback(text, undo) {
 function choices(label, name, items, value) {
   return `<fieldset><legend>${label}</legend><div class="choices">${items.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${String(v) === String(value) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>`;
 }
-let draft;
-function setup(p = profile()) {
+let startGoal = "";
+function setup(seed = "") {
+  startGoal = seed;
+  if (location.hash === "#onboarding") render();
+  else location.hash = "onboarding";
+}
+function finish(p) {
+  const previous = profile();
+  const memo = (d.savedGoals ??= []);
+  const key = previous.goal;
+  if (key) {
+    const record = {
+      goal: key,
+      p: previous,
+      date: day(),
+      cards: d.plans[day()],
+    };
+    d.savedGoals = [record, ...memo.filter((x) => x.goal !== key)].filter((x) =>
+      p.goals.includes(x.goal),
+    );
+  }
+  const match = d.savedGoals.find((x) => x.goal === p.goal);
+  d.profile = p;
+  const same =
+    match &&
+    match.date === day() &&
+    ["stage", "focus", "comfort", "city", "time"].every(
+      (k) => String(match.p[k]) === String(p[k]),
+    );
+  if (same && match.cards) d.plans[day()] = match.cards;
+  else delete d.plans[day()];
+  save();
+  page = "Today";
+  startGoal = "";
+  location.replace("#app");
+}
+function tomorrow() {
+  const t = new Date(day() + "T12:00:00Z");
+  t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString().slice(0, 10);
+}
+function briefing(p, cards) {
+  const complete = cards.filter(done).length;
+  const short = d.lightDay === tomorrow();
+  const next = cards.find((x) => !done(x));
+  const msg = short
+    ? "Tomorrow is set to six minutes. You can change that here."
+    : d.lightDay === day()
+      ? "Today is a lighter day. One small step is enough."
+      : next
+        ? (complete ? "Nice start. " : "") +
+          (p.focus ? "Your priority is “" + p.focus + "”. " : "") +
+          "Try “" +
+          next.title +
+          "” first. It takes " +
+          next.min +
+          " min."
+        : "What came back? Tell me about a reply, an introduction, or something unexpected.";
+  return `<div class="briefing">${companion}<div><b>Clover ${p.name ? "for " + esc(p.name) : ""}</b><p>${esc(msg)}</p></div><div class="briefActions">${btn("Ask Clover", "advisor", "btn small")}${btn(short ? "Change pace" : "Check in " + arrow, short ? "restore" : "checkin", "textLink")}</div></div>`;
+}
+let stopSpeech;
+function checkin(prefill = "") {
   show(
-    "What’s your big goal?",
-    '<p class="hint">1 of 2 · Your daily setup</p>' +
-      field("Goal", "goal", p.goal).replace(
-        "<input",
-        '<input placeholder="Become a film director"',
-      ) +
-      select(
-        "Life area",
-        "sector",
-        ["Career", "Creativity", "Friends", "Health", "Money", "Home", "Love"],
-        p.sector,
-      ) +
-      '<div class="pair">' +
-      field("Your name", "name", p.name) +
-      field("City", "city", p.city) +
-      "</div>" +
-      choices(
-        "Time per day",
-        "time",
-        [
-          [15, "15 min"],
-          [30, "30 min"],
-          [60, "60 min"],
-        ],
-        p.time || 30,
-      ) +
-      choices(
-        "How comfortable is reaching out?",
-        "comfort",
-        [
-          [1, "A little"],
-          [2, "Somewhat"],
-          [3, "Very"],
-        ],
-        p.comfort || 2,
-      ),
-    "Next " + arrow,
-    (v) => {
-      draft = v;
-      const targets = /film|cinema/i.test(v.goal)
-        ? "Build a film crew\nFind film festivals\nMeet a producer\nFinish a short film"
-        : "Find a local community\nPractice a core skill\nComplete a small project\nLearn from an expert";
+    "What happened today?",
+    `<p>Tell me about a conversation, a win, or a rough day. You’ll choose what to keep.</p><div class="say"><textarea name="note" aria-label="Today’s update" required maxlength="640" placeholder="I met Sam at a screening. I promised to send a script."></textarea><button class="speak" type="button" aria-label="Dictate update">Talk</button></div><small class="voiceHint">Review before saving. Your check-in stays on this device.</small>`,
+    "Review with Clover",
+    ({ note }) => {
+      const personName = note.match(
+        /(?:met|spoke (?:with|to)|talked to|introduced to)\s+([A-Z][a-z'-]+)/i,
+      )?.[1];
+      const hard =
+        /rejected|exhaust|bad day|rough|stress|overwhelmed|hard day|tired|terrible|sad|burnt out|burned out|struggling/i.test(
+          note,
+        );
+      const action = note.match(
+        /(?:need to|promised to|should|have to|will|remember to)\s+([^.!?]+)/i,
+      )?.[1];
+      const next = personName
+        ? "Follow up with " + personName
+        : action || "Review today’s note";
       show(
-        "Pick your targets",
-        '<p class="hint">2 of 2 · ' +
-          esc(v.goal) +
-          "</p>" +
-          (d.profile
-            ? '<p class="hint">Changing your settings replaces today’s deal. Your ledger stays intact.</p>'
+        hard ? "Let’s take the pressure off." : "Here’s what I heard.",
+        field("Save as an action in your ledger", "title", note, "area") +
+          (personName
+            ? field("New connection", "who", personName) +
+              choices(
+                "Add this person to your network?",
+                "keep",
+                [
+                  ["no", "No"],
+                  ["yes", "Yes"],
+                ],
+                "no",
+              )
             : "") +
-          field(
-            "Edit your stepping stones, one per line",
-            "targets",
-            p.goal === v.goal && p.targets ? p.targets : targets,
-            "area",
+          field("Possible follow-up", "next", next) +
+          choices(
+            "Add this quest to today?",
+            "follow",
+            [
+              ["no", "No"],
+              ["yes", "Yes"],
+            ],
+            "no",
           ) +
-          btn(icon("chevron-left") + " Back", "backSetup", "back"),
-        "Deal my cards",
-        (t) => {
-          const changed =
-            Object.keys(v).some((k) => profile()[k] !== v[k]) ||
-            profile().targets !== t.targets;
-          d.profile = { ...v, ...t };
-          if (changed) delete d.plans[day()];
-          page = "Today";
+          choices(
+            hard
+              ? "Make tomorrow lighter, just for one day?"
+              : "Tomorrow’s pace",
+            "pace",
+            [
+              ["normal", "Keep my plan"],
+              ["light", "6 minutes"],
+            ],
+            d.lightDay === tomorrow() ? "light" : "normal",
+          ),
+        "Save check-in",
+        (v) => {
+          const seed = uid();
+          d.log.unshift({
+            id: seed,
+            title: v.title,
+            date: day(),
+            goal: profile().goal,
+            channel: "Check-in",
+            mood: "Reflection",
+            wins: [],
+          });
+          if (v.keep === "yes")
+            d.people.push({
+              name: v.who,
+              place: "Check-in",
+              note: v.title,
+              date: day(),
+              seed,
+            });
+          if (v.follow === "yes")
+            deal().push({
+              id: uid(),
+              seed,
+              i: 0,
+              title: v.next,
+              why: "From your check-in today.",
+              channel:
+                v.keep === "yes" && profile().sector !== "Love"
+                  ? "Ask"
+                  : "Plan",
+              prep:
+                v.keep === "yes" && profile().sector !== "Love"
+                  ? "Hi " +
+                    v.who +
+                    ", it was good meeting you. " +
+                    (action
+                      ? "I wanted to follow through on my promise to " +
+                        action +
+                        "."
+                      : "Would you like to continue our conversation?")
+                  : v.next,
+              min: 5,
+            });
+          if (v.pace === "light") d.lightDay = tomorrow();
+          else if (d.lightDay === tomorrow()) delete d.lightDay;
           save();
-          if (location.hash === "#app") render();
-          else location.hash = "app";
-          window.scrollTo({ top: 0, behavior: "instant" });
+          render();
+          feedback("Check-in saved");
         },
       );
     },
   );
+  modal.querySelector("textarea").value = prefill;
+  stopSpeech = dictation(modal);
 }
 function today(cards, p) {
   const n = cards.filter(done).length;
@@ -565,6 +549,7 @@ function app() {
   if (page === "Today")
     content =
       today(cards, p) +
+      briefing(p, cards) +
       tiles(cards) +
       (!cards.some((c) => c.daily)
         ? `<div class="panel prompt">${tag("Daily question")}<h3>${question}</h3><p>Turn your answer into a bonus quest.</p>${btn("Answer " + arrow, "answer", "btn small")}</div>`
@@ -599,7 +584,7 @@ function app() {
         ? d.log
             .map(
               (l, i) =>
-                `<article class="panel"><small>${l.date} · ${esc(l.channel)} · ${esc(l.mood)}</small><h3>${esc(l.title)}</h3><p>${esc(l.goal)}</p>${l.wins.map((w) => "<p>✦ " + w.date + " · " + esc(w.text) + "</p>").join("")}${btn("＋ Log a win", "win:" + i)}</article>`,
+                `<article class="panel"><small>${l.date} · ${esc(l.channel)} · ${esc(l.mood)}</small><h3>${esc(l.title)}</h3><p>${esc(l.goal)}</p>${l.seed && d.log.some((s) => s.id === l.seed) ? `<p>Started with “${esc(d.log.find((s) => s.id === l.seed).title)}”</p>` : ""}${l.wins.map((w) => "<p>✦ " + w.date + " · " + esc(w.text) + "</p>").join("")}${btn("＋ Log a win", "win:" + i)}</article>`,
             )
             .join("")
         : emptyPage(
@@ -638,6 +623,7 @@ function app() {
       tag("People") +
       "<h2>Your network</h2><p>Follow the lines from left to right to see who introduced you.</p>" +
       btn("＋ Add someone", "person", "btn") +
+      btn("Meet a collaborator", "connect", "btn small") +
       network(d.people, esc) +
       d.people
         .map(
@@ -660,6 +646,22 @@ let cleanup;
 function render() {
   const oldPage = main.querySelector(".app")?.dataset.page;
   cleanup?.();
+  cleanup = null;
+  if (location.hash === "#onboarding") {
+    notice.replaceChildren();
+    cleanup = onboard(main, {
+      existing: d.profile,
+      seed: startGoal,
+      data: d,
+      date: day(),
+      finish,
+      cancel: () => {
+        startGoal = "";
+        location.replace(d.profile ? "#app" : "#home");
+      },
+    });
+    return;
+  }
 
   main.innerHTML = location.hash === "#app" && d.profile ? app() : landing();
   icons();
@@ -672,6 +674,8 @@ function render() {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
   }
+  if (section && page === "Today" && domain(profile().goal).key === "work")
+    suggestJob(section);
   const el = main.querySelector(".bloom");
   if (el)
     import("./bloom").then(({ bloom }) => {
@@ -845,11 +849,53 @@ function download(name, data) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+async function suggestJob(section) {
+  const jobs = await service("/api/jobs").catch(() => []);
+  if (!section.isConnected || !Array.isArray(jobs)) return;
+  const words = profile()
+    .goal.toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(
+      (w) =>
+        w.length > 2 &&
+        ![
+          "new",
+          "job",
+          "get",
+          "find",
+          "work",
+          "the",
+          "want",
+          "career",
+          "for",
+          "and",
+        ].includes(w),
+    );
+  const item = jobs.find((j) =>
+    words.some((w) => j.title.toLowerCase().includes(w)),
+  );
+  if (!item) return;
+  const box = document.createElement("section");
+  box.className = "panel";
+  box.innerHTML =
+    "<small>Remotive · " +
+    esc(item.publication_date.slice(0, 10)) +
+    "</small><h3>" +
+    esc(item.title) +
+    " · " +
+    esc(item.company_name) +
+    "</h3><p>Check eligibility and availability before applying.</p><button>Open listing ↗</button>";
+  box.querySelector("button").onclick = () => openUrl(item.url);
+  section.querySelector(".grid").after(box);
+}
 async function radar() {
   show("Remote jobs", "<p>Loading jobs from Remotive…</p>");
   try {
     if (!jobs.length) {
-      let res = await fetch("https://remotive.com/api/remote-jobs");
+      const cache = await service("/api/jobs").catch(() => []);
+      let res = cache?.length
+        ? { json: () => ({ jobs: cache }) }
+        : await fetch("https://remotive.com/api/remote-jobs");
       jobs = (await res.json()).jobs
         .filter(
           (j) =>
@@ -902,13 +948,39 @@ document.onclick = async (e) => {
   let action = e.target.closest("[data-act]")?.dataset.act;
   if (!action) return;
   e.preventDefault();
-  if (!["copy", "visit", "calendar"].includes(action)) modal.close();
+  if (!["copy", "visit", "calendar"].includes(action)) {
+    stopSpeech?.();
+    modal.close();
+  }
   let [k, i] = action.split(":"),
     p = profile(),
     x = current;
   switch (k) {
-    case "backSetup":
-      setup({ ...draft, targets: modal.querySelector("textarea").value });
+    case "advisor":
+      advisor({ data: d, cards: deal(), show, esc, btn, checkin, add, view });
+      break;
+    case "checkin":
+      checkin();
+      break;
+    case "restore":
+      delete d.lightDay;
+      save();
+      render();
+      feedback("Usual pace restored");
+      break;
+    case "connect":
+      community({
+        show,
+        btn,
+        esc,
+        feedback,
+        person: d.profile,
+        savePerson: (a) => {
+          d.people.push({ ...a, date: day() });
+          save();
+          render();
+        },
+      });
       break;
     case "step":
       step = Number(i);
@@ -980,11 +1052,7 @@ document.onclick = async (e) => {
     }
 
     case "fromSample":
-      if (!d.profile)
-        return setup({
-          goal: examples[example][0],
-          sector: ["Creativity", "Career", "Friends"][example],
-        });
+      if (!d.profile) return setup(examples[example][0]);
       location.hash = "app";
       break;
     case "start":
@@ -1039,11 +1107,15 @@ document.onclick = async (e) => {
           field(
             "Message",
             "body",
-            "Hi,\n\n" + x.prep + "\n\nThanks,\n" + p.name,
+            "Hi,\n\n" + x.prep + "\n\nThanks,\n" + (p.name || "[Your name]"),
             "area",
           ),
         "Open mail app",
         (v) => {
+          if (v.body.includes("[Your name]")) {
+            alert("Add your name to the draft before sending.");
+            return;
+          }
           let addr = v.to.trim().toLowerCase();
           if (
             d.sent.some((a) => a.addr === addr) ||
@@ -1196,11 +1268,10 @@ document.onclick = async (e) => {
       show(
         "Settings",
         "<p>" +
-          esc(p.name) +
-          " · " +
-          esc(p.city) +
-          '</p><p>Saved on this device only. No sale or advertising use. Editing your goal replaces today’s cards. Your ledger stays intact.</p><div class="row">' +
-          btn("Edit goal", "edit", "btn small") +
+          esc([p.name, p.city].filter(Boolean).join(" · ") || p.goal) +
+          '</p><p>Plans and logs stay on this device. The optional matching directory stores your skills and profile link separately. Change your focus without losing your ledger.</p><div class="row">' +
+          btn("Edit goals", "edit", "btn small") +
+          btn("Check in", "checkin") +
           btn("Export data", "export") +
           btn("Delete all data", "delete") +
           "</div>",
@@ -1214,6 +1285,11 @@ document.onclick = async (e) => {
       break;
     case "delete":
       if (confirm("Permanently delete all GYST data on this device?")) {
+        if (!(await leaveCommunity())) {
+          feedback("Couldn’t remove community profile. Please retry online.");
+          return;
+        }
+        sessionStorage.removeItem("cloverSpeech");
         localStorage.removeItem("gyst");
         d = empty();
         location.hash = "home";
@@ -1222,8 +1298,13 @@ document.onclick = async (e) => {
   }
 };
 onhashchange = () => {
+  stopSpeech?.();
   modal.close();
-  if (location.hash === "#app" || !main.querySelector(".intro")) render();
+  if (
+    ["#app", "#onboarding"].includes(location.hash) ||
+    !main.querySelector(".intro")
+  )
+    render();
   if (location.hash !== "#app") notice.replaceChildren();
   document.getElementById(location.hash.slice(1))?.scrollIntoView();
   if (["#home", "#app"].includes(location.hash)) scrollTo(0, 0);

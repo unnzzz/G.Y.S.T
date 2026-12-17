@@ -16,10 +16,13 @@ try {
   const click = (t) => p.getByText(t, { exact: true }).last().click(),
     fill = (k, s) => p.locator("[name=" + k + "]").fill(s);
   await click("Get started");
-  await fill("name", "Test");
   await fill("goal", "Film director");
+  await click("Let’s go");
+  await click("I’ve directed a film");
+  await click("Build a crew");
+  await fill("name", "Test");
   await fill("city", "Ann Arbor");
-  await click("Next");
+  await click("Preview my plan");
   await click("Deal my cards");
   await click("View quest");
   await click("Mark done ✓");
