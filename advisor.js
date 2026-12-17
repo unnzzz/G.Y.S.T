@@ -61,18 +61,20 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
       ];
     }
     if (
-      /contact|introduc|network|collaborat|who can|people/i.test(text) &&
+      /contact|introduc|network|collaborat|who|reach out|people/i.test(text) &&
       p.sector !== "Love"
     ) {
-      const a = data.people.at(-1);
+      const ask = picked.find(
+        (x) => x.who && ["Ask", "Give", "Follow through"].includes(x.channel),
+      );
+      if (ask)
+        return [
+          ask.who + " · " + ask.where + ". " + ask.prep,
+          "Review quest",
+          () => view(ask),
+        ];
       return [
-        a
-          ? "You last added " +
-            a.name +
-            " from " +
-            a.place +
-            ". Check your notes before reaching out. You can also look for someone with a complementary skill."
-          : "Start by adding someone you already know, or opt into a skill match. Nobody sees your profile link until both of you agree.",
+        "Start by adding someone you already know, or opt into a skill match. Nobody sees your profile link until both of you agree.",
         "Review people",
         "page:People",
       ];
@@ -80,6 +82,16 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
     if (/draft|email|write|message/i.test(text) && p.sector !== "Love") {
       const x = picked.find((c) => ["Ask", "Give"].includes(c.channel));
       if (x) return [x.prep, "Review draft", () => view(x)];
+    }
+    if (/where|when|go |event|place|location|attend/i.test(text)) {
+      const x =
+        picked.find((a) => a.dates) || picked.find((a) => a.url) || next;
+      if (x)
+        return [
+          [x.where, x.when, x.steps?.[0]].filter(Boolean).join(" · "),
+          "View details",
+          () => view(x),
+        ];
     }
     const match = text.match(/(\d+)\s*min/i);
     let c = /push|bold|wild|challenge/i.test(text) ? picked.at(-1) : next;
@@ -124,7 +136,7 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
         " · " +
         c.min +
         " min. " +
-        c.why,
+        [c.where, c.steps?.[0] || c.why].filter(Boolean).join(" · "),
       "Open quest",
       () => view(c),
     ];
@@ -197,7 +209,9 @@ export function advisor({ data, cards, show, esc, checkin, add, view }) {
         question: text,
         goal: p.goal,
         focus: p.focus,
-        titles: picked.map((x) => x.title).slice(0, 3),
+        titles: picked
+          .map((x) => (x.contact || x.who ? x.channel : x.title))
+          .slice(0, 3),
       });
       if (alive && current.isConnected && revision === id)
         reply(text, response.text, label, fn);

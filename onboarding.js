@@ -273,6 +273,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
           p.comfort,
         ) +
         `<div class="pair"><label>First name · optional<input maxlength="60" name="name" autocomplete="given-name" placeholder="Your name" value="${safe(p.name)}"></label><label>City · optional<input maxlength="80" name="city" autocomplete="address-level2" placeholder="Local ideas" value="${safe(p.city)}"></label></div>` +
+        `<label class="travel">Where can you go?<select name="travel"><option value="local">Local and online</option><option value="online" ${p.travel === "online" ? "selected" : ""}>Online only</option></select></label>` +
         next("Preview my plan");
     } else {
       const targets = [...new Set([focus, ...info.options])].join("\n");
@@ -293,11 +294,13 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
           x.cards &&
           x.date === date &&
           x.p?.goal === profile.goal &&
-          ["stage", "focus", "comfort", "city", "time"].every(
+          ["stage", "focus", "comfort", "city", "time", "travel"].every(
             (k) => String(x.p[k]) === String(profile[k]),
           ),
       );
-      const first = prior?.cards[0] || plan(profile, data, date)[0];
+      const first =
+        (prior?.cards[0]?.version && prior.cards[0]) ||
+        plan(profile, data, date)[0];
       html =
         heading(
           "Here’s your <em>first move.</em>",
@@ -305,7 +308,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
             safe(selected) +
             "”. Try this one first.",
         ) +
-        `<div class="revealCard c0"><img src="/pearl.webp" alt=""><div class="tag">Easy win · ${first.min} min</div><h3>${safe(first.title)}</h3><p>${safe(first.prep)}</p></div>
+        `<div class="revealCard c0"><img src="/pearl.webp" alt=""><div class="tag">Easy win · ${first.min} min</div><h3>${safe(first.title)}</h3><small>${safe([first.who, first.where].filter(Boolean).join(" · "))}</small><p>${safe(first.prep)}</p></div>
  <div class="reason"><b>Why this one?</b> ${safe(first.why)}</div><button type="button" data-change class="summary">${icon("pencil")}${safe(focus)} · ${p.time} min a day</button>` +
         next(existing ? "Save my plan" : "Deal my cards");
     }
@@ -372,7 +375,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
             b.setAttribute("aria-pressed", lines.includes(b.dataset.idea)),
           );
       }
-      for (const k of ["name", "city"])
+      for (const k of ["name", "city", "travel"])
         if (form.elements[k]) p[k] = form.elements[k].value.trim();
       if (form.elements.stage) stage = Number(form.elements.stage.value);
     };

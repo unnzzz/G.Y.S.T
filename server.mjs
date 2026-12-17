@@ -1,3 +1,4 @@
+import { eventFeed } from "./feeds.mjs";
 // Single-instance beta server. Keep its private data directory outside dist.
 import http from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -91,6 +92,7 @@ function match(body) {
 db.exec(
   "CREATE TABLE IF NOT EXISTS feed (id INTEGER PRIMARY KEY, retrieved INTEGER, items TEXT)",
 );
+const events = eventFeed(db);
 const cache = db.prepare("SELECT * FROM feed WHERE id=1").get();
 let jobs =
   cache && Date.now() - cache.retrieved < 24 * 3600000
@@ -169,6 +171,7 @@ http
         return res.end();
       }
       if (pathname === "/api/status") return json({ community: true, ai });
+      if (pathname === "/api/events") return json(events());
       if (pathname === "/api/jobs")
         return json(Date.now() - received < 86400000 ? jobs : []);
       if (pathname === "/api/match" || (pathname === "/api/advice" && ai)) {

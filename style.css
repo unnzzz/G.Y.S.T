@@ -1349,3 +1349,179 @@ dialog.paging {
 .brand img {
   translate: 0 5%;
 }
+
+/* Quest detail and ready-to-use actions */
+:root {
+  --ink: #2e1f47;
+  --paper: #fff7e8;
+}
+.c0 {
+  --a: #ffd966;
+  --b: #ffad87;
+  --d: #ffe6a3;
+}
+.tile.complete {
+  --a: #8eddb8;
+  --d: #d1ffe3;
+  --b: #97dacf;
+}
+.tile {
+  border-radius: 24px;
+}
+.cardRoute {
+  display: block;
+  font:
+    550 14px/1.3 "DM Sans Variable",
+    sans-serif;
+  letter-spacing: -0.02em;
+  margin-top: 9px;
+}
+.preview {
+  background: #fffbf3;
+}
+.preview .cover {
+  margin-bottom: 16px;
+}
+.preview .cover .sculpture {
+  width: 95px;
+  margin: 6px;
+}
+.preview h3 {
+  font-size: clamp(24px, 5.5vw, 31px);
+}
+.questInfo {
+  font-size: 15px;
+  line-height: 1.35;
+  display: grid;
+  gap: 7px;
+}
+.questInfo div {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+}
+.questInfo b {
+  color: #694b86;
+  font-weight: 620;
+}
+.questLinks {
+  font-size: 14px;
+  color: #673895;
+  gap: 8px 14px;
+}
+.questLinks:not(:empty) {
+  margin-top: 10px;
+}
+.questLinks button {
+  padding: 5px 0;
+}
+.preview .doIt {
+  width: 100%;
+  background: #ff7667;
+  color: #271631;
+  margin: 15px 0 0;
+  padding: 12px;
+}
+.preview .doIt:hover {
+  background: #ff9488;
+}
+.preview form > p {
+  margin: 12px 0;
+}
+.stepHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0 4px;
+}
+.stepHead small {
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+.questSteps label {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  font:
+    500 15px/1.42 "DM Sans Variable",
+    sans-serif;
+  cursor: pointer;
+}
+.questSteps label + label {
+  border-top: 1px solid var(--line);
+}
+.questSteps input {
+  accent-color: #5a3187;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  padding: 0;
+  cursor: pointer;
+}
+.questSteps input:checked + span {
+  text-decoration: line-through;
+  color: #665e74;
+}
+.preview .prep {
+  background: #f3edf9;
+  margin: 10px 0;
+}
+.preview .prep p {
+  white-space: pre-line;
+}
+.preview .actions {
+  gap: 8px;
+}
+.preview .actions .small {
+  font-size: 14px;
+}
+.preview .close {
+  background: #fffaf2;
+}
+#radar article {
+  padding: 18px 0;
+}
+#radar article + article {
+  border-top: 1px solid var(--line);
+}
+#radar article h3 {
+  margin-top: 5px;
+  font-size: 23px;
+}
+#radar article p {
+  margin: 6px 0 12px;
+  font-size: 15px;
+}
+@media (max-width: 620px) {
+  .cardRoute {
+    font-size: 13px;
+  }
+  .preview {
+    max-height: 94dvh;
+  }
+  .preview .cover .sculpture {
+    width: 84px;
+  }
+}
+.questSteps input {
+  min-height: 20px;
+}
+.obForm .travel {
+  margin-top: 12px;
+}
+.questLinks button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.questLinks button svg {
+  width: 15px;
+  height: 15px;
+}
+.sampleNote {
+  font-size: 13px;
+  display: block;
+  margin-bottom: 10px;
+  color: var(--sub);
+}
