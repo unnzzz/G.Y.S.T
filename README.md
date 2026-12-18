@@ -51,3 +51,7 @@ The iOS Share extension writes pending items to the app group. The host reads th
 Each ambition has its own board. Add a photo, quote, link or wish, describe the desired outcome and obstacle, and set an if–then plan. Flip pins to see the plan. Rearrange with drag or the move buttons. Today rotates one pin into a morning prompt. Turn a pin into a quest or link an existing quest to the board. Log a win against the completed action to add evidence to the pin.
 
 Try one seven-day experiment in Today. Notice something unexpected, show work in progress, help a peer or take a long shot. The ledger tracks attempts separately from wins. Log a surprise to record an outside event and your response, with an optional follow-up quest. These are prompts for reflection. A linked outcome records the user’s own interpretation and cannot establish causation.
+
+## Standalone landing page
+
+Run `npm ci` and `node landing/build.mjs` on Node 24. Serve only the resulting `dist/landing/` at the root of a static HTTPS site. Rebuild this folder after running the separate full-app build, which clears dist. The landing entry shares the artwork and local quest planner with the beta. It excludes the service worker, contacts, private app routes, server, and runtime data. A guest can create three temporary quests and copy one without signing up. The demo stores no ambitions after reload. External links open only on visitor action.
