@@ -1,3 +1,13 @@
+import { listenForShares, shareForm } from "./inbox.js";
+import {
+  travelFields,
+  wireTravel,
+  radius,
+  origin,
+  travelKey,
+  matches,
+} from "./events.js";
+import "./features.css";
 import {
   opportunities,
   jobQuest,
@@ -30,6 +40,12 @@ import {
   LayoutGrid,
   BookOpen,
   CalendarDays,
+  Ticket,
+  MapPin,
+  Globe,
+  Inbox,
+  SlidersHorizontal,
+  Link2,
   ChevronLeft,
   Sparkles,
   Clock3,
@@ -58,6 +74,12 @@ const icons = () =>
       LayoutGrid,
       BookOpen,
       CalendarDays,
+      Ticket,
+      MapPin,
+      Globe,
+      Inbox,
+      SlidersHorizontal,
+      Link2,
       ChevronLeft,
       Sparkles,
       Clock3,
@@ -117,7 +139,9 @@ const science = [
   ],
   [
     "Notice what helps",
-    "A useful reply might arrive weeks later. Your luck ledger links the result to the action you took. GYST uses the wins and check-ins you record to prioritize similar quests. A pattern is a clue, not proof of cause.",
+    "When you’re focused on finishing a task, you can miss an unexpected lead. Try a week of looking for one surprising detail a day. Your ledger separates what happened by chance from what you did next, including wins that came later.",
+    "Keith Sawyer · The Science of Luck",
+    "https://keithsawyer.substack.com/p/the-science-of-luck",
   ],
 ];
 function story() {
@@ -158,7 +182,7 @@ function landing() {
    ],
    [
      "Where does my data live?",
-     "Your personal plan and ledger are stored on this device. Export or delete them in Settings. Voice input may use your browser’s speech service. If enabled, AI advice shares only the fields listed before you opt in. Joining the optional directory stores a skill pair and profile link on the server for up to 30 days. Leave before clearing browser storage to remove it early. The server checks Remotive and the University of Michigan events feed periodically.",
+     "Your personal plan and ledger are stored on this device. Export or delete them in Settings. Voice input may use your browser’s speech service. If enabled, AI advice shares only the fields listed before you opt in. Joining the optional directory stores a skill pair and profile link on the server for up to 30 days. Leave before clearing browser storage to remove it early. The server checks Remotive and five public university calendars. GYST filters listings on your device. Your saved location stays here.",
    ],
    [
      "Can I use GYST on my phone?",
@@ -191,6 +215,7 @@ let d = JSON.parse(localStorage.gyst || "null") || empty(),
 const save = () => {
   try {
     localStorage.gyst = JSON.stringify(d);
+    return true;
   } catch {
     alert(
       "Storage full. Export your ledger before leaving. Changes could not be saved.",
@@ -228,7 +253,126 @@ const sampleDeals = examples.map(([goal], i) => {
   );
 });
 let upcoming = [],
-  feedKey;
+  feedKey,
+  allEvents = [],
+  format = "all",
+  limit = 12;
+const stampFor = (p) =>
+  JSON.stringify([p.goal, p.focus, day(), ...travelKey(p)]);
+const modeLabel = (x) =>
+  x.mode === "virtual"
+    ? "Virtual"
+    : x.mode === "local"
+      ? "In person · " + (x.miles < 0.1 ? "<0.1" : x.miles.toFixed(1)) + " mi"
+      : "Remote job";
+const formatText = (p) =>
+  p.travel === "online"
+    ? "Virtual only"
+    : origin(p)
+      ? radius(p) +
+        " mi from " +
+        (p.origin ? "your saved location" : p.city) +
+        " + virtual"
+      : "Set location · " + radius(p) + " mi + virtual";
+function scope(p) {
+  return `<div class="scope">${btn(icon("map-pin") + esc(formatText(p)) + icon("sliders-horizontal"), "travel", "setting")}</div>`;
+}
+function eventPage(p) {
+  return `<div class="eventHeading"><div>${tag("Opportunity radar")}<h2>Events</h2><button class="goal" data-act="edit">${esc(p.goal)} ${icon("arrow-up-right")}</button></div>${scope(p)}</div>
+<div class="eventFilter" role="group" aria-label="Event format">${[
+    ["all", "All events"],
+    ["local", "In person"],
+    ["virtual", "Virtual"],
+  ]
+    .map(
+      ([v, t]) =>
+        `<button aria-pressed="${format === v}" data-act="filter:${v}">${t}</button>`,
+    )
+    .join("")}</div>
+<section id="radar" aria-live="polite">Finding events…</section>
+<div class="row">${btn("Save an event", "import:event", "btn small")}${btn("Refresh listings", "refresh", "textLink")}</div>`;
+}
+function travel() {
+  const p = profile();
+  let point = p.origin;
+  show(
+    "Event preferences",
+    `<label>City<input name="city" value="${esc(p.city)}" maxlength="80" placeholder="Ann Arbor"></label>` +
+      travelFields(p) +
+      '<button type="button" class="textLink gps">Use my location</button><p class="geoStatus" role="status"></p><small>Distances are approximate straight-line miles. Your saved location stays on this device. Check your route before leaving.</small>',
+    "Save preferences",
+    (v) => {
+      const cards = deal();
+      Object.assign(p, {
+        city: v.city.trim(),
+        miles: Number(v.miles) || radius(p),
+        travel: v.travel,
+        origin: v.travel === "online" ? undefined : point,
+      });
+      const choices = plan(p, d, day());
+      cards.slice(0, 3).forEach((x, i) => {
+        if (
+          !done(x) &&
+          !x.checked?.length &&
+          !x.openedMail &&
+          (x.event ||
+            x.channel === "Show up" ||
+            (x.channel === "Give" && (x.address || x.source === "AAFF")))
+        )
+          cards[i] = { ...choices[i], id: uid() };
+      });
+      format = "all";
+      feedKey = undefined;
+      save();
+      render();
+    },
+  );
+  const f = modal.querySelector("form"),
+    status = f.querySelector(".geoStatus"),
+    gps = f.querySelector(".gps");
+  wireTravel(f);
+  function report() {
+    status.textContent =
+      f.elements.travel.value === "online"
+        ? "Only virtual sessions will be suggested."
+        : point
+          ? "Using your approximate saved location. Edit your city to clear it."
+          : origin({ city: f.elements.city.value })
+            ? "Using the city center. Virtual sessions are always included."
+            : "Use your location for precise local filtering. Without a known starting point, you’ll see virtual events.";
+  }
+  f.elements.city.oninput = () => {
+    point = undefined;
+    report();
+  };
+  f.elements.travel.addEventListener("change", report);
+  report();
+  gps.onclick = () => {
+    if (!navigator.geolocation) {
+      status.textContent = "Location is unavailable. Enter a city instead.";
+      return;
+    }
+    gps.disabled = true;
+    status.textContent = "Finding your location…";
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        point = [coords.latitude, coords.longitude].map((n) =>
+          Number(n.toFixed(3)),
+        );
+        gps.disabled = false;
+        f.elements.travel.value = "local";
+        f.elements.travel.dispatchEvent(new Event("change"));
+      },
+      () => {
+        gps.disabled = false;
+        status.textContent =
+          "Location unavailable. Enter your city or choose virtual only.";
+      },
+      { timeout: 10000, maximumAge: 60000 },
+    );
+  };
+}
+
 const profile = () => d.profile || {},
   age = (t) => Math.floor((Date.parse(day()) - Date.parse(t)) / 86400000);
 function deal() {
@@ -320,7 +464,8 @@ function feedback(text, undo) {
 function choices(label, name, items, value) {
   return `<fieldset><legend>${label}</legend><div class="choices">${items.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${String(v) === String(value) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>`;
 }
-let startGoal = "";
+let startGoal = "",
+  pendingEvents = false;
 function setup(seed = "") {
   startGoal = seed;
   if (location.hash === "#onboarding") render();
@@ -346,13 +491,24 @@ function finish(p) {
   const same =
     match &&
     match.date === day() &&
-    ["stage", "focus", "comfort", "city", "time", "travel"].every(
+    ["stage", "focus", "comfort", "city", "time", "travel", "miles"].every(
       (k) => String(match.p[k]) === String(p[k]),
     );
   if (same && match.cards) d.plans[day()] = match.cards;
-  else delete d.plans[day()];
+  else if (match?.date === day() && match.cards) {
+    const cards = match.cards;
+    d.plans[day()] = plan(p, d, day())
+      .map((x, i) =>
+        done(cards[i]) || cards[i].checked?.length || cards[i].openedMail
+          ? cards[i]
+          : { ...x, id: uid() },
+      )
+      .concat(cards.slice(3));
+  } else delete d.plans[day()];
   save();
-  page = "Today";
+  format = "all";
+  page = pendingEvents ? "Events" : "Today";
+  pendingEvents = false;
   startGoal = "";
   location.replace("#app");
 }
@@ -510,6 +666,242 @@ function today(cards, p) {
 function emptyPage(type, title, why, label, action) {
   return `<div class="empty c${type}"><div><h3>${title}</h3><p>${why}</p>${btn(label + " " + arrow, action, "textLink")}</div></div>`;
 }
+function pinOrder() {
+  return d.pins
+    .map((a, i) => i)
+    .filter(
+      (i) =>
+        !d.pins[i].archived &&
+        (!d.pins[i].goal || d.pins[i].goal === profile().goal),
+    )
+    .sort((i, j) => (d.pins[i].order ?? i) - (d.pins[j].order ?? j));
+}
+function reorder(i, j) {
+  const order = pinOrder(),
+    at = order.indexOf(i),
+    to = order.indexOf(j);
+  if (at < 0 || to < 0) return;
+  order.splice(at, 1);
+  order.splice(to, 0, i);
+  order.forEach((index, rank) => (d.pins[index].order = rank));
+  save();
+  render();
+}
+function morning() {
+  const order = pinOrder();
+  if (!order.length) return "";
+  const i = order[Math.floor(Date.parse(day()) / 86400000) % order.length],
+    a = d.pins[i];
+  const index = deal().findIndex((c) => c.pin === i);
+  return `<div class="moment">${tag("30-second focus")}<h3>${esc(a.line || a.wish)}</h3><p>If ${esc(a.obstacle)}, then ${esc(a.plan)}.</p>${index < 0 ? btn("Make this a quest", "use:" + i, "textLink") : btn("View quest", "quest:" + index, "textLink")}${btn("View board", "page:Board", "textLink")}</div>`;
+}
+function starter(p) {
+  const sector = domain(p.goal).key;
+  const examples = {
+    film: [
+      "Finish a short film",
+      "Screen my film with friends",
+      "I get stuck choosing a scene",
+      "Sketch the first three shots",
+    ],
+    creative: [
+      "Show my work in progress",
+      "Get feedback on one detail",
+      "I keep polishing",
+      "Send a rough draft to one trusted peer",
+    ],
+    work: [
+      "Get an interview",
+      "Explain my strongest work clearly",
+      "I freeze when asked about results",
+      "Record a one-minute story about a project I finished",
+    ],
+    friends: [
+      "Find my regular crowd",
+      "Know two people by name",
+      "I feel awkward going alone",
+      "Ask the host which activity welcomes newcomers",
+    ],
+    love: [
+      "Find a group I like",
+      "Go back for a second session",
+      "I feel nervous",
+      "Ask the host how the first session works",
+    ],
+    money: [
+      "Make room in my budget",
+      "Know my weekly spending limit",
+      "I avoid looking at the totals",
+      "Start with the last three purchases",
+    ],
+    venture: [
+      "Test my idea",
+      "Understand one customer’s problem",
+      "I start building too early",
+      "Ask one potential customer how they handle it now",
+    ],
+    health: [
+      "Make time to practice",
+      "Keep one appointment with myself",
+      "My morning fills up",
+      "Reserve ten minutes after lunch",
+    ],
+  };
+  return (
+    examples[sector] || [
+      p.goal,
+      "Try one small experiment",
+      "I don’t know where to start",
+      "Spend ten minutes on " + (p.focus || "one beginner exercise"),
+    ]
+  );
+}
+function board() {
+  const order = pinOrder(),
+    example = starter(profile());
+  return (
+    `<div class="eventHeading"><div>${tag("Vision board")}<h2>Dreams into action</h2><p>${esc(profile().goal)}</p></div><div class="row">${btn("＋ Pin a dream", "pin", "btn")}${btn("Save a link", "import:pin", "btn small")}</div></div>` +
+    (order.length
+      ? "<p>Tap a pin to see its plan. Drag or use the arrows to rearrange.</p>"
+      : "") +
+    `<div class="canvasBoard">${
+      order.length
+        ? order
+            .map((i, n) => {
+              const a = d.pins[i],
+                logs = d.log.filter((l) => l.pin === i),
+                wins = logs.flatMap((l) => l.wins),
+                index = deal().findIndex((c) => c.pin === i);
+              return `<article class="visionPin" draggable="true" data-pin="${i}">
+ <button class="pinFace c${i % 3}" data-act="flip:${i}" aria-expanded="false"><span>${a.photo ? '<img alt="" src="' + esc(a.photo) + '">' : ""}<strong>${esc(a.wish)}</strong>${a.line ? "<p>" + esc(a.line) + "</p>" : ""}</span><span hidden><b>Best outcome</b><p>${esc(a.outcome)}</p><b>If ${esc(a.obstacle)}…</b><p>Then ${esc(a.plan)}.</p></span></button>
+ <div class="pinFoot"><small>${logs.length} action${logs.length === 1 ? "" : "s"} · ${wins.length} win${wins.length === 1 ? "" : "s"}</small> ${wins.length ? '<small class="stamp">✦ Manifested</small>' : ""}
+ ${wins.map((w) => "<p>✦ " + esc(w.text) + "</p>").join("")}
+ <div class="row">${index < 0 ? btn("Add to today", "use:" + i, "textLink") : btn("View quest", "quest:" + index, "textLink")}${a.url ? btn("Source " + icon("arrow-up-right"), "pinLink:" + i) : ""}${btn("Edit", "editPin:" + i)}${n ? '<button aria-label="Move earlier" data-act="earlier:' + i + '">←</button>' : ""}${n < order.length - 1 ? '<button aria-label="Move later" data-act="later:' + i + '">→</button>' : ""}</div></div></article>`;
+            })
+            .join("")
+        : `<article class="visionPin"><div class="pinFace c2">${tag("Imagine")}<strong>What would a great day look like?</strong></div><div class="pinFoot">${btn("Start with a photo", "pin", "textLink")}</div></article><article class="visionPin"><div class="pinFace c0">${tag("Example")}<strong>${esc(example[0])}</strong><small>If ${esc(example[2])}… ${esc(example[3])}.</small></div><div class="pinFoot">${btn("Try this example", "filmPin", "textLink")}</div></article><article class="visionPin"><div class="pinFace c1">${tag("Collect")}<strong>Keep the spark.</strong><small>Pin an article, event or portfolio and decide how you’ll use it.</small></div><div class="pinFoot">${btn("Pin a link", "import:pin", "textLink")}</div></article>`
+    }</div>`
+  );
+}
+function experiments() {
+  const x = d.experiments?.[profile().goal];
+  const actions = x ? d.log.filter((l) => l.experiment === x.id) : [],
+    count = actions.length,
+    ended = x && age(x.date) >= 7;
+  const status = ended
+    ? "You tried this " +
+      count +
+      " time" +
+      (count === 1 ? "" : "s") +
+      " and logged " +
+      actions.flatMap((a) => a.wins).length +
+      " wins. What would you keep doing, even on a quiet week?"
+    : x
+      ? count +
+        " action" +
+        (count === 1 ? "" : "s") +
+        " logged · " +
+        Math.max(0, 7 - age(x.date)) +
+        " days left"
+      : "Try a small habit for a week. Track what you did, even when nothing comes back.";
+  return `<div class="panel">${tag("Luck experiment")}<h3>${x ? esc(x.name) : "What did you almost miss?"}</h3><p>${status}</p><div class="row">${x && age(x.date) < 7 ? btn("Today’s experiment", "tryHabit", "btn small") : ""}${ended ? btn("Review ledger", "page:Ledger", "btn small") : ""}${btn(x ? "Choose another" : "Choose an experiment", "habit", "textLink")}${btn("Log a surprise", "notice", "textLink")}</div></div>`;
+}
+const habits = [
+  "Notice a possibility",
+  "Share something unfinished",
+  "Help a peer",
+  "Take a long shot",
+];
+function tryHabit() {
+  const p = profile(),
+    x = d.experiments[p.goal],
+    cards = deal(),
+    existing = cards.find((c) => c.experiment === x.id);
+  if (existing) return view(existing);
+  const idea = cards.find((c) => c.i === 2),
+    peer = cards.find((c) => c.contact);
+  const nudge = [
+    "Look for an invitation or poster you normally walk straight past.",
+    "Read one conversation in a group you rarely visit. What is someone struggling with?",
+    "Look at the credits of something you enjoyed. Which role is new to you?",
+    "Find a question a friend asked that you couldn’t answer at the time.",
+    "Open your calendar. What conversation left you curious this week?",
+    "Read the program for a nearby or online event. Look for a topic outside your usual interests.",
+    "Review your notes from this week. Which surprise would you like to follow up on?",
+  ][age(x.date) % 7];
+  const habit = [
+    {
+      where: "On your next break",
+      prep:
+        "I nearly missed ___. One way it connects to " + p.goal + " is ___.",
+      steps: [
+        nudge,
+        "Write one unexpected link to your ambition. Use Log a surprise to save it.",
+      ],
+    },
+    {
+      where: "Your workspace · latest draft",
+      prep:
+        "I’m trying to " +
+        p.goal +
+        ". Here’s the part I’m figuring out. What would you try next?",
+      steps: [
+        "Pick one detail you can safely share. Crop private details and use your own work.",
+        "Show the draft to one trusted peer or post it in a group that welcomes feedback.",
+      ],
+    },
+    {
+      where: peer?.where || "Your existing group chat",
+      who: peer?.contact,
+      url: peer?.url,
+      label: peer?.label,
+      prep: "I have ten minutes to spare. Is there anything I could review or help you test?",
+      steps: [
+        "Think of a peer who recently shared a project. Read their latest update.",
+        "Offer a small, concrete contribution. Ask before introducing anyone and expect nothing in return.",
+      ],
+    },
+    {
+      where: idea?.where || "Your saved opportunities",
+      url: idea?.url,
+      label: idea?.label,
+      prep: "What would I try if I were less worried about a no?",
+      steps: [
+        "Review today’s wild card. Write one reason you’re holding back.",
+        "Check real requirements. If you qualify, prepare one small piece of the application or proposal.",
+      ],
+    },
+  ][habits.indexOf(x.name)];
+  add({
+    ...habit,
+    experiment: x.id,
+    min: 5,
+    i: 2,
+    channel: ["Explore", "Show", "Give", "Apply"][habits.indexOf(x.name)],
+    title: x.name,
+    why:
+      "Day " +
+      (age(x.date) + 1) +
+      " of your seven-day experiment for “" +
+      p.goal +
+      "”.",
+    formOnly: true,
+  });
+}
+function reflection() {
+  const items = d.log.filter((l) => l.surprise && l.goal === profile().goal);
+  const attempts = d.log.filter(
+    (l) => l.goal === profile().goal && l.experiment,
+  );
+  return `<section class="panel">${tag("Chance and choice")}<h3>What you made of it</h3><p>${attempts.length} experiment actions · ${attempts.reduce((n, l) => n + l.wins.length, 0)} linked wins</p>${btn("Log a surprise", "notice", "textLink")} ${items
+    .slice(0, 3)
+    .map(
+      (l) =>
+        `<div class="practices"><section><div><b>What happened</b><p>${esc(l.surprise)}</p></div></section><section><div><b>What I did</b><p>${esc(l.title)}</p></div></section></div>`,
+    )
+    .join("")}</section>`;
+}
+
 function app() {
   let p = profile(),
     cards = deal(),
@@ -528,14 +920,18 @@ function app() {
     content =
       today(cards, p) +
       briefing(p, cards) +
+      morning() +
       tiles(cards) +
       '<section id="radar"></section>' +
       (!cards.some((c) => c.daily)
         ? `<div class="panel prompt">${tag("Daily question")}<h3>${question}</h3><p>Turn your answer into a bonus quest.</p>${btn("Answer " + arrow, "answer", "btn small")}</div>`
         : "") +
-      btn("Explore live jobs " + arrow, "jobs", "btn small") +
+      (domain(p.goal).key === "work"
+        ? btn("Explore live jobs " + arrow, "jobs", "btn small")
+        : "") +
       " " +
-      btn("Add an opportunity", "add", "btn small");
+      btn("Add an opportunity", "add", "btn small") +
+      experiments();
   if (page === "Today") {
     const due = d.people.filter((a) => [3, 10, 30].includes(age(a.date)));
     if (due.length)
@@ -547,7 +943,8 @@ function app() {
             (a) =>
               "<p>It’s been " +
               age(a.date) +
-              " days since you met " +
+              " days since you " +
+              (a.shared ? "saved " : "met ") +
               esc(a.name) +
               ". Review your notes and any replies.</p>",
           )
@@ -555,6 +952,7 @@ function app() {
         btn("Review people", "page:People") +
         "</div>";
   }
+  if (page === "Events") content = eventPage(p);
   if (page === "Ledger") {
     const yieldByChannel = {};
     for (const l of d.log)
@@ -565,11 +963,12 @@ function app() {
     content =
       tag("Last 7 days") +
       `<h2>Luck ledger</h2><p>${recent.length} seeds planted · ${wins.length} wins this week</p>${best ? `<p>Most wins to date · ${esc(best[0])} (${best[1]})</p>` : ""}<div class="row">${btn("Something lucky happened", "win", "btn")}${btn("Log an action", "manual", "btn small")}</div>` +
+      reflection() +
       (d.log.length
         ? d.log
             .map(
               (l, i) =>
-                `<article class="panel"><small>${l.date} · ${esc(l.channel)} · ${esc(l.mood)}</small><h3>${esc(l.title)}</h3><p>${esc(l.goal)}</p>${l.seed && d.log.some((s) => s.id === l.seed) ? `<p>Started with “${esc(d.log.find((s) => s.id === l.seed).title)}”</p>` : ""}${l.wins.map((w) => "<p>✦ " + w.date + " · " + esc(w.text) + "</p>").join("")}${btn("＋ Log a win", "win:" + i)}</article>`,
+                `<article class="panel" id="seed-${esc(l.id)}"><small>${l.date} · ${esc(l.channel)} · ${esc(l.mood)}</small><h3>${esc(l.title)}</h3><p>${esc(l.goal)}</p>${l.url ? btn("Original link", "logLink:" + i, "textLink") : ""}${l.pin !== undefined && d.pins[l.pin] ? btn(esc(d.pins[l.pin].wish), "seePin:" + l.pin, "textLink") : ""}${d.people.map((a, j) => (a.seed === l.id ? btn("Met " + esc(a.name), "person:" + j, "textLink") : "")).join("")}${l.seed && d.log.some((s) => s.id === l.seed) ? `<p>Started with “${esc(d.log.find((s) => s.id === l.seed).title)}”</p>` : ""}${l.wins.map((w) => "<p>✦ " + w.date + " · " + esc(w.text) + "</p>").join("")}${btn("＋ Log a win", "win:" + i)}</article>`,
             )
             .join("")
         : emptyPage(
@@ -580,44 +979,22 @@ function app() {
             "page:Today",
           ));
   }
-  if (page === "Board")
-    content =
-      tag("Vision board") +
-      "<h2>Dreams into action</h2><p>Pin a wish and plan what you’ll do when something gets in the way.</p>" +
-      btn("＋ Pin a dream", "pin", "btn") +
-      (!d.pins.length
-        ? emptyPage(
-            2,
-            "From a wish to a plan",
-            "Try “Finish a short film.” If you get stuck choosing a scene, commit to sketching the first three shots.",
-            "Try this example",
-            "filmPin",
-          )
-        : "") +
-      d.pins
-        .map(
-          (pin, i) =>
-            `<div class="panel">${pin.photo ? '<img class="photo" alt="" src="' + pin.photo + '">' : ""}<h3>${esc(pin.wish)}</h3><p>Outcome · ${esc(pin.outcome)}</p><p>If ${esc(pin.obstacle)}, then ${esc(pin.plan)}</p>${btn("Add to today", "use:" + i, "btn small")}${d.log
-              .filter((l) => l.pin === i)
-              .flatMap((l) => l.wins)
-              .map((w) => "<p>★ " + esc(w.text) + "</p>")
-              .join("")}</div>`,
-        )
-        .join("");
+  if (page === "Board") content = board();
   if (page === "People")
     content =
       tag("People") +
       "<h2>Your network</h2><p>Follow the lines from left to right to see who introduced you.</p>" +
       btn("＋ Add someone", "person", "btn") +
+      btn("Save profile", "import:person", "btn small") +
       btn("Meet a collaborator", "connect", "btn small") +
       network(d.people, esc) +
       d.people
         .map(
           (a, i) =>
-            `<div class="panel"><h3>${esc(a.name)}</h3><p>${esc(a.place)} · ${esc(a.note)}</p><small>Met ${a.date} · ${[30, 10, 3].find((n) => age(a.date) >= n) ? "Check in on this connection" : "Next review in " + (3 - age(a.date)) + " days"}</small><p>${btn("Update notes", "person:" + i)}</p></div>`,
+            `<div class="panel"><h3>${esc(a.name)}</h3><p>${esc(a.place)} · ${esc(a.note)}</p>${a.seed && d.log.find((l) => l.id === a.seed) ? btn("From " + esc(d.log.find((l) => l.id === a.seed).title), "sourceAction:" + a.seed, "textLink") : ""}<small>${a.shared ? "Saved" : "Met"} ${a.date} · ${[30, 10, 3].find((n) => age(a.date) >= n) ? "Check in on this connection" : "Next review in " + (3 - age(a.date)) + " days"}</small><p>${(a.link ? btn("Open profile", "profile:" + i) + " · " : "") + btn("Update notes", "person:" + i)}</p></div>`,
         )
         .join("");
-  return `<header class="top">${brand}<nav>${["Today", "Ledger", "Board", "People"].map((n, i) => `<button data-act="page:${n}" ${n === page ? 'aria-current="page"' : ""}>${icon(["calendar-days", "book-open", "layout-grid", "users"][i])}${n}</button>`).join("")}</nav><button aria-label="Settings" data-act="settings">${icon("settings")}</button></header><section class="wrap app">${content}</section>`;
+  return `<header class="top">${brand}<nav>${["Today", "Events", "Ledger", "Board", "People"].map((n, i) => `<button data-act="page:${n}" ${n === page ? 'aria-current="page"' : ""}>${icon(["calendar-days", "ticket", "book-open", "layout-grid", "users"][i])}${n}</button>`).join("")}</nav>${btn(icon("inbox") + "<span>Inbox" + (d.inbox?.length ? " · " + d.inbox.length : "") + "</span>", "inbox", "inboxBtn")}<button aria-label="Settings" data-act="settings">${icon("settings")}</button></header><section class="wrap app">${content}</section>`;
 }
 let shownDay = day();
 function refreshDay() {
@@ -654,13 +1031,25 @@ function render() {
   tiltCards(main);
   const section = main.querySelector(".app");
   if (section) {
+    if (page === "Board")
+      for (const pin of main.querySelectorAll("[data-pin]")) {
+        pin.ondragstart = (e) =>
+          e.dataTransfer.setData("application/x-gyst-pin", pin.dataset.pin);
+        pin.ondragover = (e) => e.preventDefault();
+        pin.ondrop = (e) => {
+          e.preventDefault();
+          const id = e.dataTransfer.getData("application/x-gyst-pin");
+          if (id !== "") reorder(+id, +pin.dataset.pin);
+        };
+      }
     section.dataset.page = page;
     if (oldPage !== page) {
       section.classList.add("arrive");
       window.scrollTo({ top: 0, behavior: "instant" });
     }
   }
-  if (section && page === "Today") loadRadar(section);
+  if (section && ["Events", "Today"].includes(page)) loadRadar(section);
+  if (section && !oldPage && d.inbox?.length && !modal.open) inbox();
   const el = main.querySelector(".bloom");
   if (el)
     import("./bloom").then(({ bloom }) => {
@@ -715,7 +1104,7 @@ function log(x) {
       });
       save();
       render();
-      if (v.met === "Yes") person();
+      if (v.met === "Yes") person(undefined, x);
       else {
         const card = main.querySelectorAll(".tile")[deal().indexOf(x)];
         card?.focus({ preventScroll: true });
@@ -730,8 +1119,11 @@ function log(x) {
     },
   );
 }
-function person(i) {
-  let a = d.people[i] || {};
+function person(i, seed) {
+  let a = d.people[i] || {
+    place: seed?.original || seed?.where,
+    seed: seed?.id,
+  };
   show(
     "Your connection",
     field("Name", "name", a.name) +
@@ -740,11 +1132,18 @@ function person(i) {
       field("Role, skill or something to remember", "note", a.note) +
       `<label>Work email · optional<input type="email" name="email" value="${esc(a.email)}"></label>
       <label>Public profile · optional<input type="url" name="link" pattern="https://.+" placeholder="https://" value="${esc(a.link)}"></label>` +
-      field("Date met", "date", a.date || day(), "date"),
+      field(
+        a.shared ? "Date saved" : "Date met",
+        "date",
+        a.date || day(),
+        "date",
+      ),
     "Save",
     (v) => {
       if (v.via === "self") delete v.via;
+      if (a.shared) v.shared = true;
       if (a.seed) v.seed = a.seed;
+      if (a.goal) v.goal = a.goal;
       if (a.name) d.people[i] = v;
       else d.people.push(v);
       const fresh = plan(profile(), d, day());
@@ -795,8 +1194,9 @@ function view(x, sample = false) {
   const list = sample ? sampleDeals[example] : deal();
   const saved = !sample && done(x);
   const index = list.indexOf(x);
+  const browsing = index < 0;
   const canWrite = ["Give", "Ask", "Follow through"].includes(x.channel);
-  if (!sample && !x.opened) {
+  if (!sample && !browsing && !x.opened) {
     x.opened = true;
     save();
   }
@@ -822,15 +1222,18 @@ function view(x, sample = false) {
     );
   const detail = `${sample ? '<small class="sampleNote">Sample deal · Personal connections are examples.</small>' : ""}<div class="questInfo">${[
     ["Who", x.who],
+    ["Role", x.role],
+    ["Format", x.event ? modeLabel(x) : null],
     ["Where", x.where],
     ["When", x.when],
     ["Email", x.email],
+    ["Source", x.url ? new URL(x.url).hostname : null],
     ["Place", x.address !== x.where ? x.address : null],
   ]
     .filter(([, v]) => v)
     .map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span></div>`)
     .join("")}</div>
- <div class="row questLinks">${x.source ? "<small>" + esc(x.source) + "</small>" : ""}${x.official ? btn("Organizer " + icon("arrow-up-right"), "official") : ""}${x.reference ? btn(esc(x.referenceLabel) + " " + icon("arrow-up-right"), "reference") : ""}${x.address ? btn("Directions " + icon("arrow-up-right"), "map") : ""}</div>
+ <div class="row questLinks">${x.source ? "<small>" + esc(x.source) + "</small>" : ""}${x.official ? btn(esc(x.officialLabel || "Organizer") + " " + icon("arrow-up-right"), "official") : ""}${x.reference ? btn(esc(x.referenceLabel) + " " + icon("arrow-up-right"), "reference") : ""}${x.address ? btn("Directions " + icon("arrow-up-right"), "map") : ""}</div>
  ${!saved && (!sample || primary === "visit") ? action(primary) : ""}
  ${x.steps?.length ? `<div class="stepHead">${tag("Your steps")}<small aria-live="polite"></small></div><div class="questSteps">${x.steps.map((step, n) => `<label><input type="checkbox" data-step="${n}" ${x.checked?.includes(n) ? "checked" : ""} ${saved ? "disabled" : ""}><span>${esc(step)}</span></label>`).join("")}</div>` : ""}`;
 
@@ -840,7 +1243,8 @@ function view(x, sample = false) {
 ${detail}
 <section class="prep"><div class="row">${tag(canWrite ? "Your draft" : x.channel === "Show up" ? "What to ask" : "Ready to use")}${btn(icon("copy") + " Copy", "copy", "copy")}</div><p>${esc(x.prep)}</p></section>
 <p><b>Why you</b> · ${esc(x.why)}</p>
-<div class="row actions">${sample ? btn("Get my own deal", "fromSample", primary === "visit" ? "btn" : "btn doIt") : saved ? btn("Log a win", "win:" + d.log.indexOf(saved), "btn") : (x.email && primary !== "email" ? action("email") : "") + (x.url && primary !== "visit" ? action("visit") : "") + (primary !== "calendar" ? action("calendar") : "") + btn("Copy plan", "copyPlan", "btn small") + (x.personal && !x.contact ? btn("Add a contact", "person", "btn small") : "") + (index < 3 && !x.checked?.length && !x.openedMail && d.lightDay !== day() ? btn("Swap quest", "swap", "btn small") : "") + btn("Mark done ✓", "done", "btn")}</div>
+${!sample && !browsing && !saved && x.channel !== "Vision" && pinOrder().length ? btn(x.pin === undefined ? "Link to your board" : "Linked to " + esc(d.pins[x.pin]?.wish), "linkPin", "textLink") : ""}
+<div class="row actions">${browsing ? action("calendar") + btn("Add to today", "take", "btn") : sample ? btn("Get my own deal", "fromSample", primary === "visit" ? "btn" : "btn doIt") : saved ? btn("Log a win", "win:" + d.log.indexOf(saved), "btn") : (x.email && primary !== "email" ? action("email") : "") + (x.url && primary !== "visit" ? action("visit") : "") + (primary !== "calendar" ? action("calendar") : "") + btn("Copy plan", "copyPlan", "btn small") + (x.personal && !x.contact ? btn("Add a contact", "person", "btn small") : "") + (index < 3 && !x.checked?.length && !x.openedMail && d.lightDay !== day() ? btn("Swap quest", "swap", "btn small") : "") + btn("Mark done ✓", "done", "btn")}</div>
 <div class="move">${btn(icon("chevron-left") + " Previous", "turn:-1")}<small>${index + 1} of ${list.length}</small>${btn("Next " + arrow, "turn:1")}</div>`,
   );
   modal.classList.add("preview");
@@ -857,10 +1261,20 @@ ${detail}
         .filter((b) => b.checked)
         .map((b) => Number(b.dataset.step));
       update();
-      if (!sample) save();
+      if (!sample && !browsing) save();
     };
 
   modal.querySelector("h3").before(modal.querySelector(".cover"));
+  if (browsing) {
+    modal.querySelector(".move").remove();
+    const local = deal().findIndex((a) => a.url === x.url);
+    if (local >= 0) {
+      const b = modal.querySelector('[data-act="take"]');
+      b.dataset.act = "quest:" + local;
+      b.textContent = "View quest";
+    }
+    return;
+  }
   let swipe;
   const cover = modal.querySelector(".cover");
   cover.onpointerdown = (e) => {
@@ -907,41 +1321,44 @@ function download(name, data) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+let rawEvents = [],
+  rawJobs = [],
+  fetchTime = 0;
 async function loadRadar(section) {
   const p = profile(),
-    key = domain(p.goal).key;
-  if (
-    d.lightDay === day() ||
-    !(key === "work" || (/^ann arbor\b/i.test(p.city) && p.travel !== "online"))
-  )
-    return;
-  const stamp = JSON.stringify([p.goal, p.city, day(), p.travel]);
-  if (stamp !== feedKey) {
+    key = domain(p.goal).key,
+    stamp = stampFor(p);
+  if (stamp !== feedKey || Date.now() - fetchTime > 1800000) {
+    if (stamp !== feedKey) {
+      allEvents = [];
+      upcoming = [];
+    }
     const [list, roles] = await Promise.all([
-      /^ann arbor\b/i.test(p.city)
-        ? service("/api/events").catch(() => [])
-        : [],
+      service("/api/events").catch(() => []),
       key === "work" ? service("/api/jobs").catch(() => []) : [],
     ]);
-    if (!section.isConnected || day() !== shownDay) return;
+    if (
+      !section.isConnected ||
+      day() !== shownDay ||
+      stamp !== stampFor(profile())
+    )
+      return;
+    rawEvents = Array.isArray(list) ? list : [];
+    rawJobs = Array.isArray(roles) ? roles : [];
     feedKey = stamp;
-    upcoming = opportunities(
-      key,
-      p,
-      d,
-      day(),
-      Array.isArray(list) ? list : [],
-      Array.isArray(roles) ? roles : [],
-    );
+    fetchTime = rawEvents.length ? Date.now() : 0;
   }
+  const pool = [...(d.events || []), ...rawEvents];
+  allEvents = matches(key, p, d, day(), pool);
+  upcoming = opportunities(key, p, d, day(), pool, rawJobs).filter(
+    (x) => !d.skips?.some((s) => s.url === x.url && s.date === day()),
+  );
   const cards = deal(),
     stretch = cards[1],
-    best = upcoming.find(
-      (item) =>
-        !cards.some((card) => card.url === item.url) &&
-        !d.skips?.some((s) => s.url === item.url && s.date === day()),
-    );
+    best = upcoming[0];
   if (
+    page === "Today" &&
+    d.lightDay !== day() &&
     !modal.open &&
     best &&
     !done(stretch) &&
@@ -957,24 +1374,62 @@ async function loadRadar(section) {
     render();
     return;
   }
-  const rest = upcoming.filter(
-    (x) =>
-      !d.skips?.some((s) => s.url === x.url && s.date === day()) &&
-      !cards.some((y) => y.url === x.url) &&
-      !d.log.some((y) => y.url === x.url),
+  paintRadar(section);
+}
+function paintRadar(section) {
+  const full = page === "Events",
+    p = profile(),
+    cards = deal();
+  let items = full
+    ? allEvents.filter((x) => format === "all" || x.mode === format)
+    : upcoming;
+  const header = full
+    ? ""
+    : `<div class="eventHeading"><div>${tag("Opportunity radar")}<h3>${esc(p.goal)}</h3></div>${btn("See all events " + arrow, "page:Events", "textLink")}</div>${scope(p)}`;
+  const tip =
+    p.travel === "online" && format === "local"
+      ? "Your preferences are set to virtual only."
+      : !origin(p) && p.travel !== "online"
+        ? "Set your city or use your location for in-person matches."
+        : "Try a wider distance, another format or a different focus.";
+
+  const search = btn(
+    "Search event listings " + icon("arrow-up-right"),
+    "discover",
+    "textLink",
   );
-  if (rest.length)
-    section.querySelector("#radar").innerHTML =
-      '<div class="panel">' +
-      tag("Opportunity radar") +
-      rest
-        .slice(0, 3)
-        .map(
-          (a) =>
-            `<article><small>${esc(a.source)} · ${esc(a.when)}</small><h3>${esc(a.title)}</h3><p>${esc(a.where)} · ${esc(a.who)}</p>${btn("Add to today", "extra:" + upcoming.indexOf(a), "btn small")}</article>`,
-        )
-        .join("") +
-      "</div>";
+  const title = rawEvents.length
+    ? "No matching " +
+      (format === "virtual"
+        ? "virtual "
+        : format === "local"
+          ? "in-person "
+          : "") +
+      "events yet"
+    : "Live events unavailable";
+  const body = items.length
+    ? `<div class="lineup">${items
+        .slice(0, full ? limit : 3)
+        .map((e, j) => {
+          const idx = (full ? allEvents : upcoming).indexOf(e),
+            n = cards.findIndex((c) => c.url === e.url),
+            idxKey = (full ? "event" : "lead") + ":" + idx;
+          const month = e.day
+            ? new Date(e.day + "T12:00:00").toLocaleString("en-US", {
+                month: "short",
+              })
+            : "";
+          return `<article class="listing"><div class="dateBlock c${e.mode === "virtual" ? 2 : e.event ? 0 : 1}">${month ? `<b>${month}</b><strong>${e.day.slice(8)}</strong>` : icon("link-2")}</div><div class="listingBody"><small>${esc(modeLabel(e))} · ${esc(e.source)}</small><h3>${esc(e.original || e.title)}</h3><p>${esc(e.when)}${e.address ? " · " + esc(e.address) : ""}</p><p>${esc(e.who)}</p><div class="row">${btn("Details " + icon("arrow-up-right"), idxKey, "textLink")}${n >= 0 ? btn("View quest", "quest:" + n, "btn small") : btn("Add to today", full ? "saveEvent:" + idx : "extra:" + idx, "btn small")}</div></div></article>`;
+        })
+        .join("")}</div>`
+    : `<div class="eventEmpty"><b>${title}</b><p>${tip}</p>${btn("Event preferences", "travel", "textLink")} ${search}</div>`;
+  section.querySelector("#radar").innerHTML =
+    header +
+    body +
+    (full && items.length > limit
+      ? btn("Show more events", "more", "textLink")
+      : "");
+  icons();
 }
 async function radar() {
   show("Remote jobs", "<p>Loading jobs from Remotive…</p>");
@@ -1032,6 +1487,143 @@ async function radar() {
       );
   }
 }
+function receive(text, id = uid()) {
+  if (!text?.trim()) return false;
+  const queue = (d.inbox ??= []);
+  if (!queue.some((o) => o.id === id))
+    queue.push({ id, text: text.slice(0, 4000) });
+  if (!save()) return false;
+  const access = main.querySelector(".inboxBtn");
+  if (access) access.lastElementChild.textContent = "Inbox · " + queue.length;
+  if (!modal.open && access) inbox();
+  return true;
+}
+function inbox() {
+  show(
+    "Inbox",
+    "<p>Share links or text to GYST from another app, or paste a link here. Choose where each item belongs.</p>" +
+      btn("Paste a link", "import", "btn small") +
+      (d.inbox || [])
+        .map(
+          (o, i) =>
+            `<div class="queued"><p>${esc(o.text)}</p><div class="row">${btn("Review", "review:" + i, "btn small")}${btn("Discard", "discard:" + i)}</div></div>`,
+        )
+        .join(""),
+  );
+}
+function importItem(kind, entry) {
+  const p = profile();
+  shareForm({
+    show,
+    esc,
+    p,
+    kind,
+    text: entry?.text,
+    saveItem: (v) => {
+      const u = v.url ? new URL(v.url) : null;
+      if (entry) d.inbox = d.inbox.filter((a) => a.id !== entry.id);
+      if (v.kind === "person") {
+        const existing = d.people.find((a) => a.link === u.href);
+        if (!existing)
+          d.people.push({
+            shared: true,
+            name: v.title,
+            place: v.place,
+            note: v.note,
+            link: u.href,
+            date: day(),
+            goal: p.goal,
+          });
+        const first = deal()[0],
+          fresh = plan(p, d, day())[0];
+        if (
+          !done(first) &&
+          !first.checked?.length &&
+          !first.openedMail &&
+          first.personal &&
+          fresh.contact
+        )
+          Object.assign(first, fresh);
+        page = "People";
+      } else if (v.kind === "event") {
+        const start = Date.parse(v.start),
+          stamp = (t) =>
+            new Date(t).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+        d.events = [
+          {
+            shared: true,
+            goal: p.goal,
+            source: "Saved by you",
+            url: u.href,
+            title: v.title,
+            who: v.who,
+            day: v.start.slice(0, 10),
+            dates: stamp(start) + "/" + stamp(start + Number(v.length) * 60000),
+            start,
+            where: v.where || "Virtual",
+            mode: v.mode,
+            miles: Number(v.miles),
+            distanceFrom: JSON.stringify([p.city, p.origin]),
+          },
+          ...(d.events || []).filter(
+            (a) => a.url !== u.href || a.goal !== p.goal,
+          ),
+        ];
+        format = "all";
+        page = "Events";
+      } else if (v.kind === "pin") {
+        d.pins.push({
+          goal: p.goal,
+          wish: v.title,
+          url: u?.href,
+          plan: v.plan,
+          outcome: v.outcome,
+          obstacle: v.obstacle,
+          date: day(),
+        });
+        page = "Board";
+      } else {
+        const existing = deal().find((a) => a.url === u.href);
+        if (existing) {
+          save();
+          view(existing);
+          return;
+        }
+        return add({
+          ...q(
+            1,
+            v.title,
+            "Saved for “" + p.goal + "”.",
+            v.prep,
+            "Apply",
+            u.href,
+          ),
+          who: v.who || u.hostname,
+          where: u.hostname,
+          source: "Shared link",
+          label: "Open opportunity",
+          steps: [
+            "Check the opportunity on " +
+              u.hostname +
+              ". Confirm the organizer, deadline and eligibility.",
+            v.prep,
+            "Keep a copy of your response and log what happens next.",
+          ],
+        });
+      }
+      save();
+      render();
+      feedback(
+        v.kind === "event" &&
+          v.mode === "local" &&
+          (p.travel === "online" || +v.miles > radius(p))
+          ? "Saved outside your current travel limit. Adjust preferences to see it."
+          : "Saved to " + page,
+      );
+    },
+  });
+}
+
 document.onclick = async (e) => {
   let action = e.target.closest("[data-act]")?.dataset.act;
   if (!action) return;
@@ -1176,7 +1768,9 @@ document.onclick = async (e) => {
       openFromCard(e.target.closest(".tile"), sampleDeals[example][i], true);
       break;
     case "quest":
-      openFromCard(e.target.closest(".tile"), deal()[i], false);
+      if (e.target.closest(".tile"))
+        openFromCard(e.target.closest(".tile"), deal()[i], false);
+      else view(deal()[i]);
       break;
     case "swap": {
       const cards = deal(),
@@ -1195,7 +1789,7 @@ document.onclick = async (e) => {
       const next = plan(p, { ...d, skips }, today)[slot];
       const extra =
         slot === 1 &&
-        feedKey === JSON.stringify([p.goal, p.city, today, p.travel]) &&
+        feedKey === stampFor(p) &&
         upcoming.find(
           (item) =>
             !skips.some((s) => s.url === item.url) &&
@@ -1228,6 +1822,63 @@ document.onclick = async (e) => {
       save();
       render();
       view(cards[slot]);
+      break;
+    }
+    case "sourceAction": {
+      page = "Ledger";
+      render();
+      document.getElementById("seed-" + i)?.scrollIntoView({ block: "center" });
+      break;
+    }
+    case "seePin": {
+      const a = d.pins[i];
+      if (pinOrder().includes(+i)) {
+        page = "Board";
+        render();
+        main
+          .querySelector('[data-pin="' + i + '"]')
+          ?.scrollIntoView({ block: "center" });
+      } else
+        show(
+          a.wish,
+          "<p>" +
+            esc(a.goal) +
+            "</p><p>" +
+            esc(a.outcome) +
+            "</p><b>If " +
+            esc(a.obstacle) +
+            "…</b><p>" +
+            esc(a.plan) +
+            "</p>",
+        );
+      break;
+    }
+    case "linkPin": {
+      show(
+        "Link to your board",
+        '<label>Choose a dream<select name="pin"><option value="">No pin</option>' +
+          pinOrder()
+            .map(
+              (n) =>
+                '<option value="' +
+                n +
+                '" ' +
+                (x.pin === n ? "selected" : "") +
+                ">" +
+                esc(d.pins[n].wish) +
+                "</option>",
+            )
+            .join("") +
+          "</select></label><p>When you finish this quest, its wins will appear on this pin.</p>",
+        "Save link",
+        (v) => {
+          if (v.pin === "") delete x.pin;
+          else x.pin = Number(v.pin);
+          save();
+          render();
+          view(x);
+        },
+      );
       break;
     }
     case "done":
@@ -1500,35 +2151,108 @@ document.onclick = async (e) => {
     case "samplePerson":
       samplePerson(i, show);
       break;
+    case "profile":
+      openUrl(d.people[i].link);
+      break;
     case "person":
       person(i);
       break;
+    case "notice":
+      show(
+        "What surprised you?",
+        field("What happened outside your control?", "surprise") +
+          field("How did you respond?", "title") +
+          '<label>One next step · optional<input name="next"></label>',
+        "Save to ledger",
+        (v) => {
+          const seed = uid();
+          d.log.unshift({
+            ...v,
+            id: seed,
+            date: day(),
+            goal: p.goal,
+            channel: "Notice",
+            mood: "Reflection",
+            wins: [],
+          });
+          if (v.next)
+            return add({
+              seed,
+              title: v.next,
+              where: "Your reflection · " + day(),
+              prep: v.next,
+              channel: "Explore",
+              i: 0,
+              why: v.surprise,
+              steps: [
+                "Revisit what happened. " + v.surprise,
+                v.next,
+                "Save what follows with the original action.",
+              ],
+            });
+          page = "Ledger";
+          save();
+          render();
+          feedback("Reflection saved");
+        },
+      );
+      break;
+    case "habit":
+      show(
+        "Try a seven-day experiment",
+        select("Choose a practice", "habit", habits, habits[0]) +
+          "<p>One optional action per day. Your ledger keeps past attempts.</p>",
+        "Start experiment",
+        (v) => {
+          d.experiments = {
+            ...d.experiments,
+            [p.goal]: { id: uid(), date: day(), name: v.habit },
+          };
+          save();
+          tryHabit();
+        },
+      );
+      break;
+    case "tryHabit":
+      tryHabit();
+      break;
+    case "earlier":
+    case "later": {
+      const order = pinOrder();
+      reorder(+i, order[order.indexOf(+i) + (k === "later" ? 1 : -1)]);
+      break;
+    }
+    case "flip": {
+      const face = e.target.closest("button");
+      for (const item of face.children) item.hidden = !item.hidden;
+      face.classList.toggle("flipped");
+      face.setAttribute("aria-expanded", face.classList.contains("flipped"));
+      break;
+    }
+    case "pinLink":
+      openUrl(d.pins[i].url);
+      break;
+    case "editPin":
     case "filmPin":
     case "pin": {
-      const film = k === "filmPin";
+      const defaults = k === "filmPin" ? starter(p) : [],
+        prev = k === "editPin" ? d.pins[i] : {};
       show(
         "Pin a dream",
-        field("Wish", "wish", film ? "Finish a short film" : "") +
-          field(
-            "Best outcome",
-            "outcome",
-            film ? "Screen my film with friends" : "",
-          ) +
+        field("Wish", "wish", prev.wish || defaults[0]) +
+          field("Best outcome", "outcome", prev.outcome || defaults[1]) +
           field(
             "If this obstacle comes up…",
             "obstacle",
-            film ? "I get stuck choosing a scene" : "",
+            prev.obstacle || defaults[2],
           ) +
-          field(
-            "Then I will…",
-            "plan",
-            film ? "Sketch the first three shots" : "",
-          ) +
+          field("Then I will…", "plan", prev.plan || defaults[3]) +
+          `<label>Present-tense line · optional<input name="line" value="${esc(prev.line)}" placeholder="What does it feel like to be there?"></label><label>Inspiration link · optional<input type="url" pattern="https://.+" name="url" value="${esc(prev.url)}"></label>` +
           '<label>Optional photo<input type="file" name="photo" accept="image/*"></label>',
         "Pin it",
         async (v) => {
           let file = v.photo;
-          v.photo = "";
+          v.photo = prev.photo || "";
           if (file.size)
             try {
               let img = await createImageBitmap(file),
@@ -1540,7 +2264,8 @@ document.onclick = async (e) => {
             } catch {
               alert("Photo unavailable. Saving text only.");
             }
-          d.pins.push(v);
+          if (k === "editPin") Object.assign(prev, v);
+          else d.pins.push({ ...v, goal: p.goal, date: day() });
           save();
           render();
         },
@@ -1558,7 +2283,72 @@ document.onclick = async (e) => {
           "If it happens, " + a.plan,
         ],
         pin: +i,
+        url: a.url,
+        label: "Open inspiration",
       });
+      break;
+    }
+    case "inbox":
+      inbox();
+      break;
+    case "import":
+      importItem(i);
+      break;
+    case "review":
+      importItem(null, d.inbox[i]);
+      break;
+    case "discard":
+      d.inbox.splice(+i, 1);
+      save();
+      render();
+      inbox();
+      break;
+    case "travel":
+      travel();
+      break;
+    case "filter":
+      format = i;
+      limit = 12;
+      document
+        .querySelectorAll(".eventFilter button")
+        .forEach((b) =>
+          b.setAttribute("aria-pressed", b.dataset.act === action),
+        );
+      paintRadar(main);
+      break;
+    case "more":
+      limit += 12;
+      paintRadar(main);
+      break;
+    case "refresh":
+      feedKey = undefined;
+      render();
+      break;
+    case "event":
+      view(allEvents[i]);
+      break;
+    case "lead":
+      view(upcoming[i]);
+      break;
+    case "saveEvent":
+      add({ ...allEvents[i] });
+      break;
+    case "take":
+      add({ ...x });
+      break;
+    case "discover": {
+      const kind =
+        format === "virtual" || p.travel === "online"
+          ? "online virtual"
+          : format === "local"
+            ? p.city || "near me"
+            : (p.city || "") + " OR online";
+      const subject =
+        domain(p.goal).key === "film" ? "filmmaking screenings" : p.goal;
+      openUrl(
+        "https://www.google.com/search?q=" +
+          encodeURIComponent(subject + " " + kind + " workshops events"),
+      );
       break;
     }
     case "extra":
@@ -1572,25 +2362,10 @@ document.onclick = async (e) => {
       break;
     }
     case "add":
-      show(
-        "Save an opportunity",
-        field("Opportunity", "title") +
-          field("Link", "url", "", "url") +
-          field("Next step", "prep"),
-        "Add to today",
-        (v) => {
-          if (!/^https:\/\//i.test(v.url)) return alert("Use an HTTPS link.");
-          add({
-            ...q(1, v.title, p.goal, v.prep, "Apply", v.url),
-            where: new URL(v.url).hostname,
-            steps: [
-              "Check the organizer’s date, eligibility and location.",
-              v.prep,
-              "Save the confirmation with a reminder.",
-            ],
-          });
-        },
-      );
+      importItem("opportunity");
+      break;
+    case "logLink":
+      openUrl(d.log[i].url);
       break;
     case "settings":
       show(
@@ -1598,6 +2373,7 @@ document.onclick = async (e) => {
         "<p>" +
           esc([p.name, p.city].filter(Boolean).join(" · ") || p.goal) +
           '</p><p>Plans and logs stay on this device. The optional matching directory stores your skills and profile link separately. Change your focus without losing your ledger.</p><div class="row">' +
+          btn("Event preferences", "travel", "btn small") +
           btn("Replay onboarding", "edit", "btn small") +
           btn("Check in", "checkin") +
           btn("Export data", "export") +
@@ -1640,6 +2416,21 @@ onhashchange = () => {
   if (["#home", "#app"].includes(location.hash)) scrollTo(0, 0);
 };
 const launchURL = new URL(location.href);
+if (launchURL.hash.startsWith("#receive=")) {
+  const payload = launchURL.hash.slice(9);
+  launchURL.hash = d.profile ? "app" : "onboarding";
+  history.replaceState(null, "", launchURL);
+  try {
+    receive(decodeURIComponent(payload));
+  } catch {}
+}
+if (launchURL.searchParams.get("events") === "1") {
+  launchURL.searchParams.delete("events");
+  page = "Events";
+  pendingEvents = !d.profile;
+  launchURL.hash = d.profile ? "app" : "onboarding";
+  history.replaceState(null, "", launchURL);
+}
 const sampleOrder = launchURL.searchParams.get("quest");
 if (["easy", "stretch", "wild"].includes(sampleOrder)) {
   launchURL.searchParams.delete("quest");
@@ -1662,3 +2453,5 @@ if (
   document.getElementById("quests")?.scrollIntoView({ behavior: "instant" });
   view(sampleDeals[0][["easy", "stretch", "wild"].indexOf(sampleOrder)], true);
 }
+
+listenForShares(receive);

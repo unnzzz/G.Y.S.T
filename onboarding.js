@@ -1,3 +1,4 @@
+import { travelFields, wireTravel } from "./events.js";
 import { domain, splitGoals, stageOf, stages, plan } from "./intelligence";
 import {
   createIcons,
@@ -273,7 +274,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
           p.comfort,
         ) +
         `<div class="pair"><label>First name · optional<input maxlength="60" name="name" autocomplete="given-name" placeholder="Your name" value="${safe(p.name)}"></label><label>City · optional<input maxlength="80" name="city" autocomplete="address-level2" placeholder="Local ideas" value="${safe(p.city)}"></label></div>` +
-        `<label class="travel">Where can you go?<select name="travel"><option value="local">Local and online</option><option value="online" ${p.travel === "online" ? "selected" : ""}>Online only</option></select></label>` +
+        travelFields(p) +
         next("Preview my plan");
     } else {
       const targets = [...new Set([focus, ...info.options])].join("\n");
@@ -294,9 +295,15 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
           x.cards &&
           x.date === date &&
           x.p?.goal === profile.goal &&
-          ["stage", "focus", "comfort", "city", "time", "travel"].every(
-            (k) => String(x.p[k]) === String(profile[k]),
-          ),
+          [
+            "stage",
+            "focus",
+            "comfort",
+            "city",
+            "time",
+            "travel",
+            "miles",
+          ].every((k) => String(x.p[k]) === String(profile[k])),
       );
       const first =
         (prior?.cards[0]?.version && prior.cards[0]) ||
@@ -317,6 +324,7 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
     paint();
     const body = root.querySelector(".onboard"),
       form = root.querySelector("form");
+    if (form.elements.travel) wireTravel(form);
     previous = progress + 1;
     const buddy = form.querySelector(".buddy"),
       speech = form.querySelector(".speech");
@@ -377,6 +385,10 @@ export function onboard(root, { existing, seed, data, date, finish, cancel }) {
       }
       for (const k of ["name", "city", "travel"])
         if (form.elements[k]) p[k] = form.elements[k].value.trim();
+      if (form.elements.miles) {
+        p.miles = Number(form.elements.miles.value) || 25;
+        if (p.city !== existing?.city || p.travel === "online") delete p.origin;
+      }
       if (form.elements.stage) stage = Number(form.elements.stage.value);
     };
     sync();

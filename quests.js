@@ -1,3 +1,4 @@
+import { matches, jobScore } from "./events.js";
 // All matching happens on-device. Public sources are starting points, never claims of availability.
 const link = (where, url, label = "Open source") => ({ where, url, label });
 const search = (where, query) =>
@@ -974,6 +975,9 @@ export function makePlan(p, d, date, field) {
               "Contact form",
             ),
             who: "Marshall Curry",
+            role: "Director, writer and editor of The Neighbors’ Window",
+            official: "https://www.theneighborswindow.com/castcrew",
+            officialLabel: "Cast and crew",
             reference: "https://www.theneighborswindow.com/",
             referenceLabel: "Watch the short",
             formOnly: true,
@@ -1215,86 +1219,36 @@ export function opportunities(key, p, d, date, events, jobs) {
   const seen = new Set(
     [...d.log, ...Object.values(d.plans).flat()].map((x) => x.url),
   );
-  if (key === "work") {
-    const wanted = terms(p.goal).filter(
-      (x) => !["role", "career", "position", "hiring"].includes(x),
-    );
-    const remote = jobs
-      .filter(
-        (a) =>
-          /^https:\/\/remotive\.com\//.test(a.url) &&
-          Date.parse(a.publication_date) <= Date.now() &&
-          Date.now() - Date.parse(a.publication_date) < 31 * 86400000 &&
-          !seen.has(a.url),
-      )
-      .map((a) => ({
-        ...a,
-        rank: wanted.filter((w) => a.title.toLowerCase().includes(w)).length,
-      }))
-      .filter((a) => !wanted.length || a.rank)
-      .sort(
-        (a, b) =>
-          b.rank - a.rank ||
-          Date.parse(b.publication_date) - Date.parse(a.publication_date),
-      )
-      .slice(0, 4)
-      .map(jobQuest);
-    if (remote.length) return remote;
-  }
-  if (!/^ann arbor\b/i.test(p.city) || p.travel === "online") return [];
-  const history = d.log.filter(
-    (x) => x.goal === p.goal && x.channel === "Show up",
+  const listed = matches(key, p, d, date, events).filter(
+    (x) => !seen.has(x.url),
   );
-  const recent = Object.entries(d.plans)
-    .filter(([k]) => k < date)
-    .sort()
-    .slice(-2)
-    .flatMap(([, items]) => items);
-  return events
-    .filter(
-      (e) =>
-        e.day > date &&
-        e.key === (key === "love" ? "friends" : key) &&
-        !seen.has(e.url) &&
-        /^https:\/\/events\.umich\.edu\/event\/\d+$/.test(e.url),
-    )
-    .map((e) => ({
-      ...e,
-      rank:
-        5 +
-        (e.day <=
-        new Date(Date.parse(date) + 14 * 86400000).toISOString().slice(0, 10)
-          ? 2
-          : 0) +
-        (e.where.includes("Planetarium") ? -4 : 0) +
-        (4 * history.filter((x) => x.wins.length).length) /
-          (history.length + 1) -
-        (recent.some((y) => y.who === e.who) ? 3 : 0),
-    }))
-    .sort((a, b) => b.rank - a.rank || a.day.localeCompare(b.day))
-    .slice(0, 5)
-    .map((e) => ({
-      ...e,
-      i: 1,
-      source: "Happening @ Michigan",
-      label: "Event page",
-      address: e.where,
-      title: "Plan for " + e.title,
-      channel: "Show up",
-      why:
-        "This " +
-        (key === "film" ? "screening" : "event") +
-        " is in your city. The time and room come from the university calendar.",
-      steps: [
-        "Open the event page to confirm public access, cost and any RSVP rules.",
-        "Save the event hold and check your route to " + e.where + ".",
-        "Arrive ten minutes early. Ask the host the question below after the session.",
-      ],
-      prep:
-        key === "film"
-          ? "How do you select films for this series? Is there a way for a local director to submit a short or volunteer at the next screening?"
-          : "When does this group meet next, and is there a way I can help set up?",
-    }));
+  const remote =
+    key !== "work"
+      ? []
+      : jobs
+          .filter(
+            (a) =>
+              /^https:\/\/remotive\.com\//.test(a.url) &&
+              Date.parse(a.publication_date) <= Date.now() &&
+              Date.now() - Date.parse(a.publication_date) < 31 * 86400000 &&
+              !seen.has(a.url),
+          )
+          .map((a) => ({ ...a, rank: jobScore(p, a) }))
+          .filter((a) => a.rank)
+          .sort(
+            (a, b) =>
+              b.rank - a.rank ||
+              Date.parse(b.publication_date) - Date.parse(a.publication_date),
+          )
+          .slice(0, 5)
+          .map(jobQuest);
+  const local = listed.find((x) => x.mode === "local"),
+    virtual = listed.find((x) => x.mode === "virtual");
+  return [
+    ...new Set(
+      [remote[0], local, virtual, ...listed, ...remote].filter(Boolean),
+    ),
+  ];
 }
 export function jobQuest(a) {
   return {

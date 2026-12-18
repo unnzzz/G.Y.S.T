@@ -134,6 +134,7 @@ if (!process.env.GYST_OFFLINE) {
   setInterval(refresh, 6 * 3600000).unref();
 }
 const types = {
+  ".webmanifest": "application/manifest+json",
   ".html": "text/html",
   ".js": "text/javascript",
   ".css": "text/css",
