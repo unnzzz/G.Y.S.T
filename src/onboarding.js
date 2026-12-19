@@ -171,7 +171,7 @@ const enable = (w, on) => ($(".next", w).disabled = !on);
 const VIEWS = {
   hello: () => `
   <div class="ob hello">
-    <div class="helloArt"><img src="./flower.webp" alt="" class="helloFlower"><div class="helloClover">${cloverSVG("happy", 120)}</div></div>
+    <div class="helloArt"><div class="helloGlow"></div><div class="helloClover">${cloverSVG("happy", 190)}</div></div>
     <p class="eyebrow">${icon("spark")} Get your shit together</p>
     <h1>Make your own <em>luck.</em></h1>
     <p class="lede">I'm Clover. Each morning I deal you 3 small quests that put you in more rooms, in front of more people, with the prep already done.</p>

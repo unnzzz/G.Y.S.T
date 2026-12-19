@@ -15,29 +15,61 @@ import { detect, targetsFor, questFromText, KINDS, surface } from "./engine.js";
 import { esc } from "./ui.js";
 
 // ---------- mascot ----------
+// Clover is drawn like the app's sculptures: four inflated, glossy heart leaves in the
+// palette (lilac, butter, coral-peach, mint) around a pearl face. No outlines, soft light
+// from the top left, so it sits next to pearl/loop/twist instead of looking like clip art.
+const LEAVES = [
+  { a: -45, hi: "#fbf7ff", mid: "#d4b8ff", lo: "#9d83f2" }, // lilac, top left
+  { a: 45, hi: "#fffdf0", mid: "#ffe08a", lo: "#f2b552" }, // butter, top right
+  { a: 135, hi: "#fff4ee", mid: "#ffb899", lo: "#ff8370" }, // peach to coral, bottom right
+  { a: 225, hi: "#f2fff9", mid: "#a6e9c9", lo: "#52c296" }, // mint, bottom left
+];
+const HEART =
+  "M0 -3C-5 -8 -25 -15 -25 -31C-25 -42 -15 -48 -6.5 -44C-3.5 -42.5 -1.2 -39.5 0 -36C1.2 -39.5 3.5 -42.5 6.5 -44C15 -48 25 -42 25 -31C25 -15 5 -8 0 -3Z";
 const MOUTH = {
-  happy: '<path d="M44 66q8 7 16 0" class="m"/>',
-  talk: '<ellipse cx="52" cy="67" rx="5" ry="4" class="mf"/>',
-  wow: '<ellipse cx="52" cy="68" rx="4" ry="5" class="mf"/>',
-  think: '<path d="M46 68h11" class="m"/>',
-  wink: '<path d="M44 66q8 7 16 0" class="m"/>',
-  sleepy: '<path d="M47 68q5 3 10 0" class="m"/>',
+  happy: '<path d="M47.6 57.4q4.4 3.6 8.8 0" class="m"/>',
+  talk: '<ellipse cx="52" cy="58" rx="3" ry="2.4" class="mf"/>',
+  wow: '<ellipse cx="52" cy="58.6" rx="2.4" ry="3" class="mf"/>',
+  think: '<path d="M48.5 58.5h7" class="m"/>',
+  wink: '<path d="M47.6 57.4q4.4 3.6 8.8 0" class="m"/>',
+  sleepy: '<path d="M49 58.4q3 1.8 6 0" class="m"/>',
 };
 export function cloverSVG(mood = "happy", size = 64) {
+  const ry = mood === "wow" ? 3.6 : 3;
   const eyes =
     mood === "wink"
-      ? '<ellipse cx="40" cy="56" rx="3.4" ry="4.6" class="eye"/><path d="M60 56q4-3 8 0" class="m"/>'
+      ? `<ellipse cx="47" cy="51" rx="2.1" ry="${ry}" class="eye"/><path d="M54.8 51.4q2.2 -1.8 4.4 0" class="m"/>`
       : mood === "sleepy"
-        ? '<path d="M36 57q4 3 8 0M60 57q4 3 8 0" class="m"/>'
-        : `<g class="eyes"><ellipse cx="40" cy="56" rx="3.6" ry="${mood === "wow" ? 5.6 : 4.8}" class="eye"/><ellipse cx="64" cy="56" rx="3.6" ry="${mood === "wow" ? 5.6 : 4.8}" class="eye"/><circle cx="41.2" cy="54.2" r="1.3" fill="#fff"/><circle cx="65.2" cy="54.2" r="1.3" fill="#fff"/></g>`;
+        ? '<path d="M44.8 51.6q2.2 1.8 4.4 0M54.8 51.6q2.2 1.8 4.4 0" class="m"/>'
+        : `<g class="eyes"><ellipse cx="47" cy="51" rx="2.1" ry="${ry}" class="eye"/><ellipse cx="57" cy="51" rx="2.1" ry="${ry}" class="eye"/><circle cx="47.7" cy="49.6" r=".8" fill="#fff"/><circle cx="57.7" cy="49.6" r=".8" fill="#fff"/></g>`;
+  // Gradients are written in page space and un-rotated per leaf, so light always
+  // comes from the top left and the sheen runs one way across the whole clover.
+  const at = (l, d) => {
+    const r = (l.a * Math.PI) / 180;
+    return [Math.sin(r) * d, -Math.cos(r) * d];
+  };
+  const defs = LEAVES.map((l, k) => {
+    const [x, y] = at(l, 25);
+    return `<radialGradient id="cl${k}" gradientUnits="userSpaceOnUse" gradientTransform="rotate(${-l.a})" cx="${(x - 8).toFixed(1)}" cy="${(y - 9).toFixed(1)}" r="34"><stop offset="0" stop-color="${l.hi}"/><stop offset=".5" stop-color="${l.mid}"/><stop offset="1" stop-color="${l.lo}"/></radialGradient><linearGradient id="cs${k}" gradientUnits="userSpaceOnUse" gradientTransform="rotate(${-l.a})" x1="-48" y1="-48" x2="48" y2="48"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#a9b8ff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#ffc2e0" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  }).join("");
+  const leaves = LEAVES.map(
+    (l, k) =>
+      `<g transform="rotate(${l.a})"><path d="${HEART}" fill="url(#cl${k})"/><path d="${HEART}" fill="url(#cs${k})"/></g>`,
+  ).join("");
+  const gloss = LEAVES.map((l) => {
+    const [x, y] = at(l, 27);
+    return `<ellipse cx="${(x - 7).toFixed(1)}" cy="${(y - 8).toFixed(1)}" rx="6" ry="3.2" transform="rotate(-35 ${(x - 7).toFixed(1)} ${(y - 8).toFixed(1)})" fill="#fff" opacity=".7" filter="url(#cblur)"/>`;
+  }).join("");
   return `<svg class="clover mood-${mood}" width="${size}" height="${size * 1.1}" viewBox="0 0 104 114" aria-hidden="true">
-<defs><radialGradient id="cg" cx=".48" cy=".45" r=".6"><stop stop-color="#fbffe8"/><stop offset=".28" stop-color="#d9ffc1"/><stop offset=".53" stop-color="#8bf6ba"/><stop offset=".75" stop-color="#60dcbd"/><stop offset=".9" stop-color="#8cb8f0"/><stop offset="1" stop-color="#b695fa"/></radialGradient>
-<linearGradient id="cr" x2=".28" y2="1"><stop stop-color="#d4ffb9"/><stop offset=".43" stop-color="#76edc2"/><stop offset="1" stop-color="#957bea"/></linearGradient>
-<linearGradient id="cs" x2=".44" y2=".9"><stop stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-<g class="body"><path d="M52 55Q60 99 39 109" fill="none" stroke="url(#cr)" stroke-width="8" stroke-linecap="round"/>
-<path d="M52 29C54 14 59 2 73 3C84 4 89 13 86 22C96 19 103 29 101 38Q99 49 75 51C92 53 102 58 101 71C100 82 92 87 82 85C85 95 75 101 66 98C58 96 53 87 51 72C49 87 43 99 31 98C22 97 16 90 18 81C7 83 2 75 3 66Q5 53 28 50C10 48 1 42 3 29C4 20 13 14 23 17C21 6 30 1 39 4C49 7 51 20 52 29Z" fill="url(#cg)" stroke="url(#cr)" stroke-width="2"/>
-<path d="M9 35C6 25 15 19 23 21C17 23 13 28 9 35ZM58 24C60 7 75 1 81 13Q68 7 58 24Z" fill="url(#cs)"/>
-<g fill="#ff989f" opacity=".8"><ellipse cx="29" cy="64" rx="6" ry="3.4"/><ellipse cx="75" cy="64" rx="6" ry="3.4"/></g>
+<defs>${defs}
+<radialGradient id="cpearl" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fff7e8"/><stop offset="1" stop-color="#e9dcff"/></radialGradient>
+<linearGradient id="cstem" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b8ff"/><stop offset="1" stop-color="#d4b8ff"/></linearGradient>
+<filter id="cblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
+<filter id="csoft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#2e1f47" flood-opacity=".16"/></filter></defs>
+<g class="body"><path d="M53 70Q56 92 66 106" fill="none" stroke="url(#cstem)" stroke-width="6" stroke-linecap="round"/>
+<g filter="url(#csoft)"><g transform="translate(52 52)">${leaves}${gloss}</g>
+<circle cx="52" cy="53" r="14.5" fill="url(#cpearl)"/><ellipse cx="47" cy="45.5" rx="5" ry="2.6" fill="#fff" opacity=".9" filter="url(#cblur)"/></g>
+<g fill="#ff8f86" opacity=".45"><ellipse cx="42.6" cy="56.4" rx="2.6" ry="1.5"/><ellipse cx="61.4" cy="56.4" rx="2.6" ry="1.5"/></g>
 ${eyes}${MOUTH[mood] || MOUTH.happy}</g></svg>`;
 }
 
@@ -332,33 +364,27 @@ function context() {
       diff: q.diff,
       status: q.status,
     })),
-    people: s.people
-      .slice(-15)
-      .map((p) => ({
-        name: p.name,
-        role: p.role,
-        where: p.where,
-        hook: p.hook,
-      })),
-    recent: s.ledger
-      .slice(-12)
-      .map((e) => ({
-        type: e.type,
-        text: e.text,
-        at: new Date(e.at).toISOString().slice(0, 10),
-      })),
+    people: s.people.slice(-15).map((p) => ({
+      name: p.name,
+      role: p.role,
+      where: p.where,
+      hook: p.hook,
+    })),
+    recent: s.ledger.slice(-12).map((e) => ({
+      type: e.type,
+      text: e.text,
+      at: new Date(e.at).toISOString().slice(0, 10),
+    })),
     streak: streak(),
   };
 }
 
 export async function ask(text) {
   const s = get();
-  const history = s.chat
-    .slice(-10)
-    .map((m) => ({
-      role: m.from === "me" ? "user" : "assistant",
-      content: m.text,
-    }));
+  const history = s.chat.slice(-10).map((m) => ({
+    role: m.from === "me" ? "user" : "assistant",
+    content: m.text,
+  }));
   if (await aiStatus()) {
     try {
       const r = await fetch(apiBase() + "/api/clover", {

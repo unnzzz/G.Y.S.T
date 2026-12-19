@@ -38,6 +38,7 @@ import {
   reduced,
 } from "./ui.js";
 import { loadOpportunities } from "./data.js";
+import { renderSpecifics, wireSpecifics, scoutQuest } from "./specifics.js";
 import { listenForShares } from "./inbox.js";
 import {
   renderGarden,
@@ -73,6 +74,14 @@ export function startApp(el) {
   go(location.hash.slice(1) || "today", true);
   subscribe(() => paintStats());
   listenForShares(rerender);
+  // Find real people, places and tickets for today's cards in the background.
+  aiStatus().then(
+    (ok) =>
+      ok &&
+      (get().deals[today()] || []).forEach((id) =>
+        scoutQuest(id).catch(() => {}),
+      ),
+  );
 }
 const tabBtn = (id, label) =>
   `<button data-tab="${id}" aria-label="${label}">${icon(id)}<span>${label}</span></button>`;
@@ -356,7 +365,7 @@ export function openQuest(id) {
       <p class="kind">${KINDS[q.kind]?.icon} ${KINDS[q.kind]?.label}${q.source ? ` · <span class="live">● ${esc(q.source)}</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</p>
       <h2>${esc(q.title)}</h2>
       <div class="whyBox"><b>Why you, why now</b><p>${esc(q.why)}</p></div>
-      ${person ? `<div class="personRow"><span class="pAv">${esc(person.name[0])}</span><div><b>${esc(person.name)}</b><small>${esc([person.role, person.where].filter(Boolean).join(" · "))}</small></div></div>` : ""}
+      ${renderSpecifics(q, person)}
       <h4 class="mini">Your steps <span class="cnt">${q.done.length}/${q.steps.length}</span></h4>
       <ul class="steps">${q.steps.map((st, k) => `<li><button class="${q.done.includes(k) ? "on" : ""}" data-k="${k}"><span class="box">${icon("check")}</span>${esc(st)}</button></li>`).join("")}</ul>
       ${q.draft ? `<div class="draft"><div class="dHead"><b>✉️ Your draft</b><button class="textBtn" id="copy">${icon("copy")} Copy</button></div><textarea id="draftTxt" rows="5">${esc(q.draft)}</textarea><div class="dActs"><button class="pill" id="mail">${icon("mail")} Open in mail</button><button class="pill" id="shareD">${icon("share")} Share</button><button class="pill" id="aiD">${icon("spark")} Ask Clover to tweak</button></div><p class="tiny">You always hit send yourself. Public work contacts only.</p></div>` : ""}
@@ -372,6 +381,7 @@ export function openQuest(id) {
     { tall: true },
   );
 
+  wireSpecifics(el, id);
   $$(".steps button", el).forEach(
     (b) =>
       (b.onclick = () => {

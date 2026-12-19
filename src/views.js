@@ -248,6 +248,7 @@ export function openAddPerson(prefill = {}) {
   <label class="field"><span>Where you met</span><input id="pw" placeholder="AAFF screening, Mar 24"></label>
   <label class="field"><span>Memory hook</span><input id="ph" placeholder="Loves long takes, from Detroit"></label>
   <div class="field"><span>They are my…</span><div class="chips" id="pc">${CIRCLE.map((c) => `<button class="chip" data-c="${c.id}" aria-pressed="false">${esc(c.short)}</button>`).join("")}</div></div>
+  <label class="field"><span>Work email (optional)</span><input id="pe" type="email" inputmode="email" autocomplete="off" placeholder="maya@studio.com"></label>
   <label class="field"><span>Public link (optional)</span><input id="pl" type="url" placeholder="https://linkedin.com/in/…"></label>
   <button class="btn primary wide" id="saveP">Add to constellation ⭐</button></div>`,
     { tall: true },
@@ -276,6 +277,9 @@ export function openAddPerson(prefill = {}) {
         where: $("#pw", el).value.trim(),
         hook: $("#ph", el).value.trim(),
         link: /^https:\/\//.test(link) ? link : "",
+        email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($("#pe", el).value.trim())
+          ? $("#pe", el).value.trim()
+          : "",
         lastContact: Date.now(),
         addedAt: Date.now(),
         warmth: 2,
@@ -328,7 +332,11 @@ function openPerson(id) {
     toast("Copied")
   );
   $("#ml", el).onclick = () =>
-    (location.href = mailLink("", "Great to meet you", $("#pd", el).value));
+    (location.href = mailLink(
+      p.email || "",
+      "Great to meet you",
+      $("#pd", el).value,
+    ));
   $("#lk", el) && ($("#lk", el).onclick = () => openLink(p.link));
   $("#sent", el).onclick = () => {
     set((s) => {

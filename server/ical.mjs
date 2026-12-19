@@ -67,13 +67,30 @@ export function parseICS(text, sourceName) {
     let url = unescape(ev.URL?.v || "");
     if (!/^https:\/\//.test(url))
       url = (desc.match(/https:\/\/[^\s<>"]+/) || [""])[0];
+    // Organiser: ORGANIZER;CN=Jane Doe:mailto:jane@museum.org (a published work contact).
+    const org = ev.ORGANIZER;
+    const orgName = unescape((org?.p.match(/CN="?([^";]+)"?/i) || [])[1] || "");
+    const orgEmail =
+      (org?.v.match(/mailto:([^\s@]+@[^\s@]+\.[a-z]{2,})/i) || [])[1] ||
+      (unescape(ev.CONTACT?.v || "").match(
+        /[^\s@<>(),;]+@[^\s@<>(),;]+\.[a-z]{2,}/i,
+      ) || [])[0] ||
+      null;
+    const place = unescape(ev.LOCATION?.v || "");
     out.push({
       type: "event",
       title,
       url: url || null,
+      organizer:
+        orgName || orgEmail ? { name: orgName || null, email: orgEmail } : null,
+      address: place || null,
+      mapUrl: place
+        ? "https://www.google.com/maps/search/?api=1&query=" +
+          encodeURIComponent(place)
+        : null,
       date: start,
       end: icsDate(ev.DTEND?.v, ev.DTEND?.p),
-      place: unescape(ev.LOCATION?.v || ""),
+      place,
       price: priceOf(title + " " + desc),
       tags: unescape(ev.CATEGORIES?.v || ""),
       text: desc,

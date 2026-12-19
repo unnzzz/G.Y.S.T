@@ -497,13 +497,13 @@ em {
   fill: #2e1f47;
 }
 .clover .eyes {
-  transform-origin: 52px 56px;
+  transform-origin: 52px 51px;
   animation: blink 4.6s infinite;
 }
 .clover .m {
   fill: none;
   stroke: #2e1f47;
-  stroke-width: 2.6;
+  stroke-width: 1.8;
   stroke-linecap: round;
 }
 .clover .mf {
@@ -511,7 +511,7 @@ em {
 }
 .clover.mood-talk .mf {
   animation: talk 0.22s infinite alternate;
-  transform-origin: 52px 67px;
+  transform-origin: 52px 58px;
 }
 .clover.mood-think .body {
   animation: think 1.4s ease-in-out infinite;
@@ -3993,4 +3993,154 @@ body.night .check.on {
   body.night .tabs .tabMe {
     color: #f4effc;
   }
+}
+
+/* Hello: Clover alone as the hero sculpture, on a soft palette glow. */
+.helloArt {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.1;
+  width: min(70vw, 280px);
+}
+.helloGlow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 30%, #d4b8ff88, transparent 60%),
+    radial-gradient(circle at 72% 32%, #ffd96688, transparent 60%),
+    radial-gradient(circle at 70% 72%, #ffad8777, transparent 60%),
+    radial-gradient(circle at 30% 72%, #8eddb877, transparent 60%);
+  filter: blur(18px);
+  animation: float 6s ease-in-out infinite;
+}
+.helloClover {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  filter: none;
+  animation:
+    spinIn 1.1s var(--curve) both,
+    float 6s 1.1s ease-in-out infinite;
+}
+
+/* ---------- Quest specifics: who, where, when, tickets ---------- */
+.specifics {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 6px;
+}
+.spec .mini {
+  margin: 4px 0 8px;
+}
+.facts {
+  display: grid;
+  gap: 1px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--line);
+  box-shadow: 0 0 0 1px var(--line);
+  margin: 0 0 10px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 10px;
+  padding: 11px 14px;
+  background: #fff;
+  align-items: start;
+}
+.facts dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8b8396;
+}
+.facts dt .ic {
+  width: 15px;
+  height: 15px;
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.em {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  color: #5a4a86;
+  word-break: break-all;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.spec .card {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+  margin-bottom: 8px;
+}
+.spec .card b {
+  display: block;
+  font-size: 15px;
+}
+.spec .card small {
+  display: block;
+  color: #6f6680;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.spec .card p {
+  font-size: 13.5px;
+  margin: 6px 0 0;
+  color: var(--ink);
+}
+.spec .card .price {
+  padding: 0;
+  background: none;
+  margin-top: 4px;
+  font-weight: 700;
+  color: #3d7a5f;
+}
+.spec .who {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.spec .src {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #8b8396;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.scouting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #f4f0ff;
+  font-size: 14px;
+  font-weight: 600;
+}
+body.night .facts > div,
+body.night .spec .card {
+  background: #2a1e45;
+}
+body.night .facts dd,
+body.night .spec .card p {
+  color: #f4effc;
 }

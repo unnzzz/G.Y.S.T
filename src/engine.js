@@ -658,9 +658,14 @@ export function fromOpportunities(items = []) {
       steps:
         o.type === "event"
           ? [
-              "Check time, price and access",
-              "RSVP or get a ticket",
-              "Pick one person to say hi to",
+              `${o.ticketUrl || o.url ? (o.price === "Free" ? "RSVP" : "Get a ticket") : "Check the listing"}${o.priceText ? " (" + o.priceText + ")" : o.price ? " (" + o.price + ")" : ""} for ${fmtDate(o.date)}${o.time ? " at " + o.time.slice(0, 5) : ""}`,
+              o.address
+                ? `Plan the trip to ${o.address}`
+                : "Check where it is and how to get there",
+              o.organizer?.name
+                ? `Say hi to ${o.organizer.name}, who's organising it`
+                : "Ask the front desk who organised it, and say thanks",
+              "Swap details with one person and log them in People",
             ]
           : [
               "Read the listing",
@@ -671,6 +676,12 @@ export function fromOpportunities(items = []) {
       date: o.date || o.close,
       end: o.end,
       place: o.place,
+      address: o.address || o.place || null,
+      mapUrl: o.mapUrl || null,
+      ticketUrl: o.ticketUrl || null,
+      time: o.time || null,
+      priceText: o.priceText || null,
+      organizer: o.organizer || null,
       domains: o.domains?.[0] === "explore" ? null : o.domains,
       price: o.price || null,
       source: o.sourceName || "Live feed",

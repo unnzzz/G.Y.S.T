@@ -51,25 +51,50 @@ export function ticketmaster({ city, domain }) {
     const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw Error("ticketmaster " + r.status);
     const j = await r.json();
-    return (j._embedded?.events || []).map((e) => ({
-      type: "event",
-      title: e.name,
-      url: e.url,
-      date: e.dates?.start?.dateTime || e.dates?.start?.localDate,
-      place: [
-        e._embedded?.venues?.[0]?.name,
-        e._embedded?.venues?.[0]?.city?.name,
+    return (j._embedded?.events || []).map((e) => {
+      const v = e._embedded?.venues?.[0] || {};
+      const address = [
+        v.name,
+        v.address?.line1,
+        v.city?.name,
+        v.state?.stateCode,
+        v.postalCode,
       ]
         .filter(Boolean)
-        .join(", "),
-      price: e.priceRanges?.length
-        ? e.priceRanges[0].min > 0
-          ? "Paid"
-          : "Free"
-        : "Paid",
-      sourceName: "Ticketmaster",
-      domains: [domain],
-    }));
+        .join(", ");
+      const pr = e.priceRanges?.[0];
+      return {
+        type: "event",
+        title: e.name,
+        url: e.url,
+        ticketUrl: e.url,
+        time: e.dates?.start?.localTime || null,
+        address: address || null,
+        mapUrl: address
+          ? "https://www.google.com/maps/search/?api=1&query=" +
+            encodeURIComponent(address)
+          : null,
+        priceText: pr
+          ? pr.min === pr.max
+            ? `${pr.currency || ""} ${pr.min}`.trim()
+            : `${pr.currency || ""} ${pr.min}–${pr.max}`.trim()
+          : null,
+        date: e.dates?.start?.dateTime || e.dates?.start?.localDate,
+        place: [
+          e._embedded?.venues?.[0]?.name,
+          e._embedded?.venues?.[0]?.city?.name,
+        ]
+          .filter(Boolean)
+          .join(", "),
+        price: e.priceRanges?.length
+          ? e.priceRanges[0].min > 0
+            ? "Paid"
+            : "Free"
+          : "Paid",
+        sourceName: "Ticketmaster",
+        domains: [domain],
+      };
+    });
   });
 }
 

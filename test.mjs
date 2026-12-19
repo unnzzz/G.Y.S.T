@@ -121,8 +121,25 @@ if (SHOTS)
   });
 // Quest detail
 await page.locator(".qcard").first().click();
-await wait(700);
+await wait(1500);
 await shot("quest");
+// Specifics: with AI, scout cards (sourced only); without, real search links.
+const ai = (await (await fetch(BASE + "/api/status")).json()).ai;
+if (ai) {
+  await page.waitForSelector("#scout .card", { timeout: 15000 });
+  const scoutText = await page.locator("#scout").textContent();
+  assert.match(scoutText, /Jordan Lee/);
+  assert.ok(
+    !/Made Up Person/.test(scoutText),
+    "unsourced person must be dropped",
+  );
+  assert.ok(!/Old event/.test(scoutText), "past events must be dropped");
+} else {
+  await page.waitForSelector(".scoutOff:not([hidden])");
+  assert.ok((await page.locator(".scoutOff [data-href]").count()) >= 3);
+}
+await page.locator("#scout").scrollIntoViewIfNeeded();
+await shot("quest-specifics");
 await page.locator(".steps button").first().click();
 await page.click("#doit");
 await wait(1800);
