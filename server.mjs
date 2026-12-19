@@ -1,3 +1,4 @@
+import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { cloverReply, breakdown, scout, aiEnabled } from "./server/clover.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
@@ -149,6 +150,15 @@ const types = {
   ".json": "application/json",
 };
 const ai = aiEnabled();
+async function readBody(req) {
+  let raw = "";
+  req.setEncoding("utf8");
+  for await (const c of req) {
+    raw += c;
+    if (raw.length > 8000) throw Error("too big");
+  }
+  return raw;
+}
 // Beta guardrail: a global hourly cap. Add per-user auth and quotas before public launch.
 const CAP = Number(process.env.GYST_AI_HOURLY || 200);
 let remaining = CAP;
@@ -188,12 +198,32 @@ http
           userFeeds = JSON.parse(url.searchParams.get("feeds") || "[]").filter((f) => typeof f?.url === "string").slice(0, 6);
         } catch {}
         const feeds = [...configuredFeeds(), ...userFeeds];
-        const [tm, gr, ...cals] = await Promise.all([ticketmaster(q), grants(q), ...feeds.map((f) => icalFeed(f.url, f.name))]);
+        const [tm, gr, more, online, ...cals] = await Promise.all([ticketmaster(q), grants(q), search("events", q).then((r) => r.items), search("online", q).then((r) => r.items), ...feeds.map((f) => icalFeed(f.url, f.name))]);
         // Library, museum and university calendars: on-goal listings rank as fit, the rest as novelty ("explore").
         const kws = keywordsFor(q.domain).map((k) => k.toLowerCase());
         const local = cals.flat().map(({ text, tags, ...e }) => ({ ...e, domains: kws.some((k) => (e.title + " " + tags + " " + text).toLowerCase().includes(k)) ? [q.domain] : ["explore"] }));
-        const items = [...campusFor(events(), q), ...jobsFor(Date.now() - received < 86400000 ? jobs : [], q), ...tm, ...gr, ...local.filter((e) => e.domains[0] !== "explore"), ...local.filter((e) => e.domains[0] === "explore").slice(0, 8)];
+        const items = [...campusFor(events(), q), ...jobsFor(Date.now() - received < 86400000 ? jobs : [], q), ...tm, ...more, ...gr, ...online, ...local.filter((e) => e.domains[0] !== "explore"), ...local.filter((e) => e.domains[0] === "explore").slice(0, 8)];
         return json({ items });
+      }
+      if (pathname === "/api/channels") return json({ channels: channelStatus() });
+      if (pathname === "/api/find") {
+        const kind = url.searchParams.get("kind");
+        if (!["people", "events", "online"].includes(kind)) return json({ items: [], report: [] });
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("f" + ip) || 0) + 1;
+        counts.set("f" + ip, n);
+        if (n > 20) return json({ items: [], report: [], error: "slow down" });
+        const q = { domain: (url.searchParams.get("domain") || "general").slice(0, 20), city: (url.searchParams.get("city") || "").slice(0, 60) };
+        return json(await search(kind, q));
+      }
+      if (pathname === "/api/lookup" && req.method === "POST") {
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("l" + ip) || 0) + 1;
+        counts.set("l" + ip, n);
+        if (n > 10) return json({ items: [], report: [], error: "slow down" });
+        const body = JSON.parse((await readBody(req)) || "{}");
+        if (!body.name) return json({ items: [], report: [] });
+        return json(await lookupPerson(body));
       }
       if (pathname === "/api/film") return json({ items: await tmdbSearch((url.searchParams.get("q") || "").slice(0, 80)) });
       if (pathname === "/api/match" || ((pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/scout") && ai)) {

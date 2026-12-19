@@ -3,6 +3,7 @@
 // Pages that match: verified. Pages that load but don't match: card dropped.
 // Pages that can't be opened (blocked, JS-only): card kept as "not checked", email removed.
 import { safeUrl } from "./ical.mjs";
+import { checkEmails } from "./emailcheck.mjs";
 
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -97,7 +98,7 @@ async function fetchPage(url) {
 }
 
 // result: the scout's {people, places, events}. fetchText is injectable for tests.
-export async function verifyScout(result, fetchText = fetchPage) {
+export async function verifyScout(result, fetchText = fetchPage, emailOpts) {
   if (!result) return result;
   const urls = new Set(
     [...result.people, ...result.places, ...result.events]
@@ -167,6 +168,8 @@ export async function verifyScout(result, fetchText = fetchPage) {
 
   const keep = new Set(people.map((p) => p.name));
   // Only keep the draft if the person it is addressed to survived the check.
+  // The address was on the page; now check the domain actually takes mail.
+  await checkEmails(people, "email", emailOpts);
   const draft = result.draft && keep.has(result.draft.to) ? result.draft : null;
   return { ...result, people, places, events, draft, verifiedAt: Date.now() };
 }

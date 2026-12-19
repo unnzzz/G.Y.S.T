@@ -35,6 +35,7 @@ import {
   openLink,
   calendarLink,
   mailLink,
+  sendMail,
   shareText,
   reduced,
 } from "./ui.js";
@@ -430,7 +431,7 @@ export function openQuest(id) {
     ));
   $("#mail", el) &&
     ($("#mail", el).onclick = () =>
-      (location.href = mailLink(person?.email, q.title, draft())));
+      sendMail(person?.email, q.title, draft()));
   $("#shareD", el) && ($("#shareD", el).onclick = () => shareText(draft()));
   $("#aiD", el) &&
     ($("#aiD", el).onclick = () => (

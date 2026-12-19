@@ -10,6 +10,7 @@ import {
   openLink,
   calendarLink,
   mailLink,
+  sendMail,
   toast,
   buzz,
 } from "./ui.js";
@@ -192,11 +193,11 @@ export function wireSpecifics(el, id) {
     buzz("light");
     if (t.dataset.href) return openLink(t.dataset.href);
     if (t.dataset.mail)
-      return (location.href = mailLink(
+      return sendMail(
         t.dataset.mail,
         t.dataset.subject,
         t.dataset.body,
-      ));
+      );
     const c = JSON.parse(t.dataset.cal);
     openLink(
       calendarLink({

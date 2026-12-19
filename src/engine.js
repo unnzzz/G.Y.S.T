@@ -648,7 +648,7 @@ export function fromOpportunities(items = []) {
     .map((o) => ({
       id: "opp:" + (o.url || o.title),
       kind:
-        o.type === "job" || o.type === "grant"
+        o.type === "job" || o.type === "grant" || o.type === "online"
           ? "apply"
           : o.domains?.[0] === "explore"
             ? "explore"
@@ -661,12 +661,16 @@ export function fromOpportunities(items = []) {
           ? `Go to ${o.title}`
           : o.type === "grant"
             ? `Start the ${o.title} application`
-            : `Apply: ${o.title}${o.org ? " at " + o.org : ""}`,
+            : o.type === "online"
+              ? `Enter ${o.title}`
+              : `Apply: ${o.title}${o.org ? " at " + o.org : ""}`,
       why: () =>
         o.why ||
         (o.type === "event"
           ? `${o.domains?.[0] === "explore" ? "Something outside your field, which is where unexpected luck lives. " : ""}${o.place ? o.place + ", " : ""}${fmtDate(o.date)}${o.price ? " · " + o.price : ""}. From ${o.sourceName || "a public calendar"}; verify details with the organiser.`
-          : `Live listing from ${o.sourceName || "a public feed"}${o.close ? ", closes " + fmtDate(o.close) : ""}.`),
+          : o.type === "online"
+            ? `${o.place || "Online"}${o.when ? " · " + o.when : ""}${o.price ? " · prizes " + o.price : ""}. From ${o.sourceName}. Teams form in the first days, which is how you meet people.`
+            : `Live listing from ${o.sourceName || "a public feed"}${o.close ? ", closes " + fmtDate(o.close) : ""}.`),
       steps:
         o.type === "event"
           ? [
@@ -679,11 +683,17 @@ export function fromOpportunities(items = []) {
                 : "Ask the front desk who organised it, and say thanks",
               "Swap details with one person and log them in People",
             ]
-          : [
-              "Read the listing",
-              "Ask Clover for a tailored first paragraph",
-              "Submit or save a draft",
-            ],
+          : o.type === "online"
+            ? [
+                "Read the rules and the judging criteria",
+                "Join the Discord or forum and post what you're good at",
+                "Team up with one person and register",
+              ]
+            : [
+                "Read the listing",
+                o.email ? `Write to ${o.email} with a two-line intro` : "Ask Clover for a tailored first paragraph",
+                "Submit or save a draft",
+              ],
       url: o.url,
       date: o.date || o.close,
       end: o.end,
@@ -693,7 +703,7 @@ export function fromOpportunities(items = []) {
       ticketUrl: o.ticketUrl || null,
       time: o.time || null,
       priceText: o.priceText || null,
-      organizer: o.organizer || null,
+      organizer: o.organizer || (o.email ? { name: o.org || "", email: o.email } : null),
       domains: o.domains?.[0] === "explore" ? null : o.domains,
       price: o.price || null,
       source: o.sourceName || "Live feed",

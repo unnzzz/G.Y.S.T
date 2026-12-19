@@ -247,6 +247,21 @@ await page.click('[data-tab="people"]');
 await wait(500);
 assert.ok((await page.locator(".prow").count()) >= 1);
 await shot("people-list");
+// Look up someone you met, and the send-with picker
+await page.locator(".prow .pmain").first().click();
+await wait(700);
+assert.ok(await page.locator("#lookup").isVisible());
+await page.click("#lkGo");
+await page.waitForFunction(() => !document.querySelector("#lkOut .scouting") && document.querySelector("#lkOut").textContent.trim().length > 0, null, { timeout: 40000 });
+await shot("lookup");
+await page.click("#ml");
+await wait(500);
+assert.ok(await page.locator(".mailPick").isVisible());
+await page.keyboard.press("Escape");
+await wait(400);
+await page.keyboard.press("Escape");
+await wait(400);
+assert.ok(await page.locator("#discover").isVisible());
 // Calendar
 await page.click('[data-tab="today"]');
 await wait(500);
@@ -269,6 +284,10 @@ for (const pane of ["prefs", "conn", "data"]) {
   await wait(300);
   assert.ok(await page.locator(`.setPane[data-p=${pane}]`).isVisible());
 }
+await page.click(".setNav [data-pane=conn]");
+await wait(600);
+assert.ok((await page.locator("#chanList .chanGroup").count()) >= 3);
+await shot("channels");
 await page.click(".setNav [data-pane=prefs]");
 await page.click('[data-seg=minutes] [data-v="30"]');
 await wait(200);

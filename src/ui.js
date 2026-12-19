@@ -64,6 +64,7 @@ const P = {
   pin: "M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   gift: "M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0",
   share: "M12 3v12M8 7l4-4 4 4M5 13v7h14v-7",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
   sliders: "M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4",
   shield: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
@@ -210,5 +211,44 @@ export function calendarLink({ title, details = "", start, end, place = "" }) {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${f(s)}/${f(e)}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(place)}`;
 }
 
+// Opens the draft in the user's own email so it goes from their address. They always press send.
+// Remembers the last choice (mail app, Gmail or Outlook on the web).
+export function sendMail(to, subject, body) {
+  const links = {
+    app: mailLink(to, subject, body),
+    gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to || "")}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+    outlook: `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to || "")}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+  };
+  const go = (k) => {
+    try {
+      localStorage.setItem("gyst.mailer", k);
+    } catch {}
+    if (k === "app") location.href = links.app;
+    else openLink(links[k]);
+  };
+  const { el, close } = sheet(
+    `<div class="mailPick"><h2>Send with</h2><p class="sub">${to ? `To ${esc(to)}. ` : ""}The draft opens in your email, from your own address. Read it, then press send.</p>
+    <div class="mpBtns">
+      <button class="mpBtn" data-k="gmail"><b>Gmail</b><small>Opens in your browser</small></button>
+      <button class="mpBtn" data-k="outlook"><b>Outlook</b><small>Outlook on the web</small></button>
+      <button class="mpBtn" data-k="app"><b>Mail app</b><small>Apple Mail, Outlook desktop…</small></button>
+    </div>
+    <button class="textBtn" id="mpCopy">${icon("copy")} Copy the draft instead</button></div>`,
+  );
+  const last = (() => {
+    try {
+      return localStorage.getItem("gyst.mailer");
+    } catch {
+      return null;
+    }
+  })();
+  if (last) el.querySelector(`[data-k="${last}"]`)?.classList.add("last");
+  el.querySelectorAll(".mpBtn").forEach((b) => (b.onclick = () => (close(), go(b.dataset.k))));
+  el.querySelector("#mpCopy").onclick = async () => {
+    await navigator.clipboard?.writeText(`${subject}\n\n${body}`).catch(() => {});
+    close();
+    toast("Draft copied");
+  };
+}
 export const mailLink = (to, subject, body) =>
   `mailto:${encodeURIComponent(to || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

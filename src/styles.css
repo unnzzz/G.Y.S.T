@@ -5126,3 +5126,55 @@ body.night .calDay { background: #2a1e45; color: #f4eeff; }
   .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); overflow: visible; }
   .hand .qcard { flex: none; width: auto; min-width: 0; }
 }
+
+/* ---------- Finder: lookups, discovery, channels, send-with ---------- */
+.lookup { margin: 16px 0; padding: 16px; border-radius: 18px; background: #f7f3ff; border: 1px solid #2e1f4712; }
+.lkHead b { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.lkHead b svg, .dsHead svg { width: 16px; height: 16px; }
+.lkHead small { display: block; color: #6f6680; font-size: 12.5px; margin-top: 3px; line-height: 1.4; }
+.lkForm { display: flex; gap: 8px; margin: 12px 0 4px; }
+.lkForm .setIn { flex: 1; width: auto; }
+.lkManual { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+.lkManual small { color: #7a7090; font-size: 12.5px; margin-right: 2px; }
+.fCard { display: flex; gap: 12px; padding: 12px; margin-top: 8px; border-radius: 14px; background: #fff; border: 1px solid #2e1f4712; }
+.fCard .pAv { flex: none; width: 38px; height: 38px; }
+.fBody { min-width: 0; flex: 1; }
+.fBody > b { font-size: 15px; margin-right: 6px; }
+.fBody small { display: block; color: #6f6680; font-size: 12.5px; margin-top: 2px; line-height: 1.4; overflow-wrap: anywhere; }
+.fBody .em { color: var(--ink); font-weight: 600; }
+.fBody .fSrc a { color: inherit; text-decoration: underline; cursor: pointer; }
+.fBody .acts { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.mTag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dff5ea; color: #23704f; vertical-align: 2px; }
+.mTag.soft { background: #f1ebff; color: #5b4a8a; }
+.mailChk { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; }
+.mailChk svg { width: 12px; height: 12px; }
+.mailChk.ok { background: #dff5ea; color: #23704f; }
+.mailChk.warn { background: #fff1d6; color: #8a5a00; }
+.pEmail { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; margin: 12px 0 0; }
+.pEmail svg { width: 16px; height: 16px; }
+.discover { margin-top: 18px; }
+.dsHead { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.dsHead h3 { margin: 0; }
+.dsHead .sub { margin: 4px 0 0; }
+#dsOut { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 10px; }
+#dsOut > p, #dsOut > .scouting, #dsOut > .lkManual { grid-column: 1 / -1; }
+.chanList { display: grid; gap: 14px; margin-bottom: 8px; }
+.chanGroup > b { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: var(--ink); }
+.chanGroup > small { display: block; color: #6f6680; font-size: 13px; line-height: 1.45; }
+.chan { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid #2e1f4712; margin-top: 6px; }
+.chan > div { flex: 1; min-width: 0; }
+.chan b { display: block; font-size: 14px; }
+.chan small { display: block; font-size: 12.5px; color: #7a7090; line-height: 1.35; }
+.chan .cDot { width: 8px; height: 8px; border-radius: 50%; background: #c9c2d6; flex: none; }
+.chan.on .cDot { background: #3fb98a; }
+.chan .cSt { font-size: 12px; font-weight: 700; color: #8b8396; white-space: nowrap; }
+.chan.on .cSt { color: #23704f; }
+.mailPick h2 { transform: none !important; }
+.mpBtns { display: grid; gap: 8px; margin: 14px 0; }
+.mpBtn { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1px solid #2e1f4718; text-align: left; cursor: pointer; }
+.mpBtn b { font-size: 15px; }
+.mpBtn small { color: #7a7090; font-size: 12.5px; }
+.mpBtn.last { border-color: #ff6b5b; box-shadow: 0 0 0 3px #ff6b5b22; }
+.mpBtn:hover { background: #fffaf3; }
+body.night .lookup, body.night .fCard, body.night .chan, body.night .mpBtn { background: #2a1e45; border-color: #ffffff14; }
+.lkForm .btn { white-space: nowrap; flex: none; }

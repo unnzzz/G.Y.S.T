@@ -37,14 +37,17 @@ import {
   shareText,
   openLink,
   mailLink,
+  sendMail,
 } from "./ui.js";
 import { go, rerender, openWin, openQuest } from "./app.js";
 import { scheduleReminders, clearOpportunityCache } from "./data.js";
 import { networkRows, wireNetworks } from "./networks.js";
 import { loadSample, clearSample } from "./sample.js";
+import { lookupBlock, wireLookup, emailBadge, channelsBlock, loadChannels } from "./finder.js";
 
 const day = 86400000;
 const ago = (t) => {
+  if (!t) return "never";
   const d = Math.floor((Date.now() - t) / day);
   return d <= 0
     ? "today"
@@ -132,12 +135,21 @@ export function openPerson(id) {
   const p = get().people.find((x) => x.id === id);
   if (!p) return;
   const s = get();
-  const draft = `Hi ${p.name.split(" ")[0]}, ${p.where ? `great meeting you at ${p.where}. ` : ""}${p.hook ? `Still thinking about ${p.hook}. ` : ""}I'm working on ${(s.profile.goal || "a new project").toLowerCase()} and would love to keep in touch. ${s.profile.name}`;
+  const imported = /^(linkedin|contacts?|github|google|outlook|found on)/i.test(p.where || "");
+  const g = (s.profile.goal || "").trim();
+  const goalLine = !g
+    ? "I'm starting a new project"
+    : /^(become|get|make|start|find|learn|build|launch|write|land|grow|move|meet|save|run|finish|direct|release|publish)\b/i.test(g)
+      ? `I'm trying to ${g.charAt(0).toLowerCase() + g.slice(1)}`
+      : `I'm working on ${g.charAt(0).toLowerCase() + g.slice(1)}`;
+  const draft = `Hi ${p.name.split(" ")[0]},\n\n${p.where && !imported ? `Great meeting you at ${p.where}. ` : imported ? `We're connected${/linkedin/i.test(p.where) ? " on LinkedIn" : ""}, and I've admired your work${p.role ? ` as ${p.role.replace(/ at .*/, "")}` : ""}. ` : ""}${p.hook ? `Still thinking about ${p.hook}. ` : ""}${goalLine}, and I'd love to keep in touch.\n\n${s.profile.name}`;
   const seeds = s.ledger.filter((e) => e.personId === id);
   const { el, close } = sheet(
     `<div class="personSheet"><div class="pHero"><span class="pAv big">${esc(p.name[0])}</span><h2>${esc(p.name)}</h2><p class="sub">${esc([p.role, p.where].filter(Boolean).join(" · "))}</p>${p.hook ? `<p class="hook">💡 ${esc(p.hook)}</p>` : ""}</div>
   <div class="warmth"><span>Warmth</span><div>${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= (p.warmth || 1) ? "on" : ""}"></i>`).join("")}</div><small>Last contact ${ago(p.lastContact)}</small></div>
-  <div class="draft"><div class="dHead"><b>✉️ Follow-up draft</b></div><textarea id="pd" rows="4">${esc(draft)}</textarea><div class="dActs"><button class="pill" id="cp">${icon("copy")} Copy</button><button class="pill" id="ml">${icon("mail")} Mail</button>${p.link ? `<button class="pill" id="lk">${icon("link")} Profile</button>` : ""}</div></div>
+  <div class="draft"><div class="dHead"><b>✉️ Follow-up draft</b></div><textarea id="pd" rows="6">${esc(draft)}</textarea><div class="dActs"><button class="pill" id="cp">${icon("copy")} Copy</button><button class="pill" id="ml">${icon("mail")} Send email</button>${p.link ? `<button class="pill" id="lk">${icon("link")} Profile</button>` : ""}</div></div>
+  ${p.email ? `<p class="pEmail">${icon("mail")} ${esc(p.email)} ${emailBadge(p.emailCheck)}</p>` : ""}
+  ${lookupBlock(p)}
   ${seeds.length ? `<h4 class="mini">History</h4><ul class="timeline">${seeds.map((e) => `<li><span class="dot">🌱</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}</small></div></li>`).join("")}</ul>` : ""}
   <div class="rowBtns"><button class="btn coral" id="sent">I reached out ${icon("check")}</button><button class="btn ghost" id="quest">Make it a quest</button></div>
   <button class="textBtn danger" id="del">${icon("trash")} Remove</button></div>`,
@@ -148,12 +160,13 @@ export function openPerson(id) {
     toast("Copied")
   );
   $("#ml", el).onclick = () =>
-    (location.href = mailLink(
+    sendMail(
       p.email || "",
       "Great to meet you",
       $("#pd", el).value,
-    ));
+    );
   $("#lk", el) && ($("#lk", el).onclick = () => openLink(p.link));
+  wireLookup(el, p, () => (close(), openPerson(id), rerender()));
   $("#sent", el).onclick = () => {
     set((s) => {
       const x = s.people.find((y) => y.id === id);
@@ -394,7 +407,10 @@ export function openProfile(pane = "goal") {
     </section>
 
     <section class="setPane" data-p="conn" ${pane === "conn" ? "" : "hidden"}>
-      <h3 class="setH">Networks</h3>
+      <h3 class="setH">Every channel Clover searches</h3>
+      <p class="setP">Where people, events and opportunities come from. Channels marked "Needs" switch on when that API key is added to the server.</p>
+      ${channelsBlock()}
+      <h3 class="setH">Your networks</h3>
       <p class="setP">Bring in people you already know. Clover spots who works in your field and suggests warm intros first.</p>
       ${networkRows()}
       <h3 class="setH">Local event calendars</h3>
@@ -511,6 +527,7 @@ export function openProfile(pane = "goal") {
     clearOpportunityCache()
   );
   wireNetworks(el, () => rerender(), openLink);
+  loadChannels(el);
   $("#trySample", el) &&
     ($("#trySample", el).onclick = () => {
       loadSample();

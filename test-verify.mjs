@@ -24,11 +24,13 @@ const res = await verifyScout(
     draft: { to: "Made Up Person", subject: "s", body: "b" },
   },
   async (u) => pages[u],
+  { dns: { resolveMx: async () => [{ exchange: "mx" }], resolve4: async () => [] } },
 );
 assert.deepEqual(res.people.map((p) => p.name), ["Jordan Lee", "Sam Ray"]);
 assert.equal(res.people[0].verified, "a.org");
 assert.equal(res.people[0].email, "jordan@aafilmfest.org"); // obfuscated email matched
 assert.ok(res.people[0].checked.includes("email"));
+assert.equal(res.people[0].emailCheck.status, "mail_server");
 assert.equal(res.people[1].verified, false);
 assert.equal(res.people[1].email, null); // unchecked email removed
 assert.equal(res.places[0].verified, "a.org");
