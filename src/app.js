@@ -213,7 +213,7 @@ function questCard(q, k) {
   return `<article class="qcard d-${q.diff} ${done ? "done" : ""}" style="--k:${k}" data-id="${q.id}" tabindex="0" role="button" aria-label="${rar}: ${esc(q.title)}">
     <div class="holo"></div>
     <header><span class="rar">${q.diff === "stretch" ? "★ " : q.diff === "wild" ? "✦ " : ""}${rar}</span><span class="min">${q.min} min</span></header>
-    <img src="/${art}.webp" alt="" class="orb" draggable="false">
+    <img src="./${art}.webp" alt="" class="orb" draggable="false">
     <div class="kind">${KINDS[q.kind]?.icon || "✨"} ${KINDS[q.kind]?.label || ""}${q.source ? ` · <span class="live">● Live</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</div>
     <h3>${esc(q.title)}</h3>
     <p class="why">${esc(q.why)}</p>
@@ -345,7 +345,7 @@ export function openQuest(id) {
   const { el, close } = sheet(
     `
   <div class="qd d-${q.diff}">
-    <div class="qdHero"><img src="/${art}.webp" alt="" class="orb big"><span class="rar">${rar} · ${q.min} min</span><button class="iconBtn close" data-close aria-label="Close">${icon("close")}</button></div>
+    <div class="qdHero"><img src="./${art}.webp" alt="" class="orb big"><span class="rar">${rar} · ${q.min} min</span><button class="iconBtn close" data-close aria-label="Close">${icon("close")}</button></div>
     <div class="qdBody">
       <p class="kind">${KINDS[q.kind]?.icon} ${KINDS[q.kind]?.label}${q.source ? ` · <span class="live">● ${esc(q.source)}</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</p>
       <h2>${esc(q.title)}</h2>

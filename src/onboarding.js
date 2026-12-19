@@ -157,7 +157,7 @@ const enable = (w, on) => ($(".next", w).disabled = !on);
 const VIEWS = {
   hello: () => `
   <div class="ob hello">
-    <div class="helloArt"><img src="/flower.webp" alt="" class="helloFlower"><div class="helloClover">${cloverSVG("happy", 120)}</div></div>
+    <div class="helloArt"><img src="./flower.webp" alt="" class="helloFlower"><div class="helloClover">${cloverSVG("happy", 120)}</div></div>
     <p class="eyebrow">${icon("spark")} Get your shit together</p>
     <h1>Make your own <em>luck.</em></h1>
     <p class="lede">I'm Clover. Each morning I deal you 3 small quests that put you in more rooms, in front of more people, with the prep already done.</p>
@@ -638,7 +638,7 @@ function cardBack(q, k) {
   ];
   return `<div class="flip d-${q.diff}" data-diff="${q.diff}" style="--k:${k}" role="button" tabindex="0" aria-label="Flip ${label} card"><span class="flipIn">
     <span class="face back"><span class="logoMark">${cloverSVG("happy", 40)}</span><span class="bk">${label}</span></span>
-    <span class="face front"><span class="rar">${label} · ${q.min} min</span><img src="/${["pearl", "loop", "twist"][k]}.webp" alt="" class="orb"><b>${esc(q.title)}</b></span>
+    <span class="face front"><span class="rar">${label} · ${q.min} min</span><img src="./${["pearl", "loop", "twist"][k]}.webp" alt="" class="orb"><b>${esc(q.title)}</b></span>
   </span></div>`;
 }
 
