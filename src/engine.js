@@ -802,3 +802,131 @@ export function surface(s = get()) {
     ),
   };
 }
+
+// Where you are: what you've already done on the path, as [done, next] pairs.
+// Done ones are kept off the map; the rest become targets, in order.
+const MILESTONES = {
+  film: [
+    ["Made a short film", "Finish a short you're proud of"],
+    ["Shown work at a screening or festival", "Get a short into one festival"],
+    ["Worked on someone else's set", "Crew on one set this season"],
+    [
+      "Have a regular crew (DP, editor, sound)",
+      "Build a crew circle: DP, editor, sound",
+    ],
+    ["Pitched a project to a producer", "Pitch one project to a producer"],
+    ["Been paid for film work", "Land a first paid gig"],
+  ],
+  music: [
+    ["Released a track", "Release one finished track"],
+    ["Played live", "Book a first live slot"],
+    ["Collaborated with another artist", "Make one track with someone else"],
+    ["Have listeners outside friends", "Reach 100 listeners you don't know"],
+    ["Been paid for music", "Land a first paid gig"],
+  ],
+  writing: [
+    ["Finished a piece", "Finish one piece start to end"],
+    ["Published somewhere", "Get one piece published"],
+    ["Have a writing group or editor", "Find a writing group or editor"],
+    ["Pitched an editor or agent", "Pitch one editor or agent"],
+    ["Been paid to write", "Land a first paid piece"],
+  ],
+  design: [
+    ["Have a portfolio online", "Put a portfolio online"],
+    ["Done work for a real client", "Do one project for a real client"],
+    ["Shared work publicly", "Share work weekly in public"],
+    ["Know designers in your field", "Meet 3 designers you admire"],
+    ["Been paid for design", "Land a first paid project"],
+  ],
+  founder: [
+    ["Talked to 10+ potential users", "Talk to 10 potential users"],
+    ["Built a first version", "Ship a first version"],
+    ["Have paying users", "Get a first paying user"],
+    ["Have a co-founder or core team", "Find a co-founder or first hire"],
+    ["Pitched an investor", "Pitch one investor or grant"],
+  ],
+  tech: [
+    ["Shipped a side project", "Ship one side project"],
+    ["Contributed to open source", "Land one open source contribution"],
+    [
+      "Spoken or written about your work",
+      "Write or talk about one thing you built",
+    ],
+    [
+      "Know people at places you'd like to work",
+      "Meet 3 people where you'd love to work",
+    ],
+    ["Been referred for a role", "Get one warm referral"],
+  ],
+  job: [
+    ["Have an up-to-date CV and profile", "Refresh your CV and profile"],
+    ["Applied to roles you want", "Apply to 3 roles you actually want"],
+    ["Had informational chats", "Have 2 informational chats"],
+    ["Had interviews", "Land a first interview"],
+    ["Been referred by someone", "Get one warm referral"],
+  ],
+  general: [
+    ["Started working on it", "Take the first concrete step"],
+    ["Shared it with people", "Tell 3 people what you're going for"],
+    ["Know people already doing it", "Meet 3 people already doing it"],
+    ["Have someone guiding you", "Find a mentor"],
+    ["Had a first result", "Get a first small win in public"],
+  ],
+};
+export const milestonesFor = (domain) =>
+  (MILESTONES[domain] || MILESTONES.general).map(([done, next], i) => ({
+    id: "m" + i,
+    done,
+    next,
+  }));
+
+export const CIRCLE = [
+  {
+    id: "mentor",
+    short: "Mentor",
+    label: "A mentor or someone ahead of me",
+    gap: "Find a mentor who's a few steps ahead",
+  },
+  {
+    id: "peers",
+    short: "Peer",
+    label: "Peers doing the same thing",
+    gap: "Find 3 peers on the same path",
+  },
+  {
+    id: "gate",
+    short: "Hires or books",
+    label: "Someone who hires, books or funds",
+    gap: "Get on the radar of one person who picks",
+  },
+  {
+    id: "audience",
+    short: "Fan of my work",
+    label: "People who follow my work",
+    gap: "Grow a small circle who follow your work",
+  },
+];
+
+// Build the luck map from what's done and who's around. Never repeats a done step.
+export function mapFrom({ domain, done = [], circle = [] }) {
+  const ms = milestonesFor(domain);
+  const next = ms.filter((m) => !done.includes(m.id)).map((m) => m.next);
+  const people = CIRCLE.filter((c) => !circle.includes(c.id)).map((c) => c.gap);
+  // Interleave work steps and people gaps so the map covers both.
+  const out = [];
+  while (next.length || people.length) {
+    if (next.length) out.push(next.shift());
+    if (people.length) out.push(people.shift());
+  }
+  const list = out.length ? out : targetsFor(domain).map((t) => t.text);
+  return list.slice(0, 6).map((text, k) => ({ id: "t" + k, text, on: k < 4 }));
+}
+
+export const stageFrom = (doneCount, total) =>
+  doneCount === 0
+    ? 0
+    : doneCount / total < 0.4
+      ? 1
+      : doneCount / total < 0.8
+        ? 2
+        : 3;

@@ -56,15 +56,18 @@ export function startApp(el) {
   <div class="app">
     <div class="view" id="view"></div>
     <nav class="tabs" aria-label="Main">
+      <div class="brand"><img src="./logo.svg" alt="" width="28" height="28"><b>GYST</b></div>
       ${tabBtn("today", "Today")}${tabBtn("garden", "Garden")}
-      <button class="tabClover" aria-label="Ask Clover">${cloverSVG("happy", 46)}</button>
+      <button class="tabClover" aria-label="Ask Clover">${cloverSVG("happy", 46)}<span>Ask Clover</span></button>
       ${tabBtn("people", "People")}${tabBtn("board", "Board")}
+      <button class="tabMe" aria-label="Profile and settings"><span class="pAv">${esc((get().profile.name || "?")[0])}</span><span>${esc(get().profile.name || "Profile")}</span></button>
     </nav>
   </div>`;
   $$(".tabs [data-tab]", el).forEach(
     (b) => (b.onclick = () => go(b.dataset.tab)),
   );
   $(".tabClover", el).onclick = () => openChat();
+  $(".tabMe", el).onclick = () => openProfile();
   theme();
   ensureDeal();
   go(location.hash.slice(1) || "today", true);
@@ -98,11 +101,12 @@ export function go(t, first = false) {
 export const rerender = () => go(tab, true);
 
 function theme() {
+  // Auto follows the device setting, never the clock, so the app doesn't change look on its own.
   const pref = get().profile.theme || "auto";
-  const h = new Date().getHours();
+  const sys = matchMedia("(prefers-color-scheme: dark)").matches;
   document.body.classList.toggle(
     "night",
-    pref === "dark" || (pref === "auto" && (h >= 20 || h < 6)),
+    pref === "dark" || (pref === "auto" && sys),
   );
 }
 
@@ -243,7 +247,9 @@ function wireToday(v, cards) {
       if (e.target.closest(".swap")) return;
       openQuest(c.dataset.id);
     };
-    c.onkeydown = (e) => e.key === "Enter" && openQuest(c.dataset.id);
+    c.onkeydown = (e) => {
+      e.key === "Enter" && openQuest(c.dataset.id);
+    };
     tilt(c);
   });
   $$(".swap", v).forEach(
@@ -792,8 +798,9 @@ export async function openChat(prefill = "") {
     if (tab === "today") rerender();
   }
   $(".composer", el).onsubmit = (e) => (e.preventDefault(), send(ta.value));
-  ta.onkeydown = (e) =>
+  ta.onkeydown = (e) => {
     e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send(ta.value));
+  };
   ta.oninput = () => (
     (ta.style.height = "auto"),
     (ta.style.height = Math.min(120, ta.scrollHeight) + "px")

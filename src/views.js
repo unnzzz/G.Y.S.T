@@ -21,6 +21,7 @@ import {
   questFromText,
   detect,
   targetsFor,
+  CIRCLE,
 } from "./engine.js";
 import { cloverSVG } from "./clover.js";
 import {
@@ -246,12 +247,24 @@ export function openAddPerson(prefill = {}) {
   <label class="field"><span>Role or skill</span><input id="pr" placeholder="Editor, producer, recruiter…"></label>
   <label class="field"><span>Where you met</span><input id="pw" placeholder="AAFF screening, Mar 24"></label>
   <label class="field"><span>Memory hook</span><input id="ph" placeholder="Loves long takes, from Detroit"></label>
+  <div class="field"><span>They are my…</span><div class="chips" id="pc">${CIRCLE.map((c) => `<button class="chip" data-c="${c.id}" aria-pressed="false">${esc(c.short)}</button>`).join("")}</div></div>
   <label class="field"><span>Public link (optional)</span><input id="pl" type="url" placeholder="https://linkedin.com/in/…"></label>
   <button class="btn primary wide" id="saveP">Add to constellation ⭐</button></div>`,
     { tall: true },
   );
   setTimeout(() => $("#pn", el).focus(), 300);
+  let circle = "";
+  $$("#pc .chip", el).forEach((b) => {
+    b.onclick = () => {
+      circle = circle === b.dataset.c ? "" : b.dataset.c;
+      $$("#pc .chip", el).forEach((x) =>
+        x.setAttribute("aria-pressed", x.dataset.c === circle),
+      );
+      buzz("light");
+    };
+  });
   $("#saveP", el).onclick = () => {
+    let mapChanged = false;
     const name = $("#pn", el).value.trim();
     if (!name) return $("#pn", el).focus();
     const link = $("#pl", el).value.trim();
@@ -266,7 +279,19 @@ export function openAddPerson(prefill = {}) {
         lastContact: Date.now(),
         addedAt: Date.now(),
         warmth: 2,
+        circle,
       });
+      // A new kind of person in your corner closes that gap on the luck map.
+      if (circle && !s.profile.circle.includes(circle)) {
+        s.profile.circle = [...s.profile.circle, circle];
+        const gap = CIRCLE.find((c) => c.id === circle).gap;
+        const t = s.targets.find((x) => x.text === gap);
+        if (t) {
+          t.on = false;
+          t.done = true;
+          mapChanged = true;
+        }
+      }
       addXP(s, XP.person);
       if (s.people.length >= 5) award(s, "connector");
     });
@@ -274,7 +299,9 @@ export function openAddPerson(prefill = {}) {
     confetti(innerWidth / 2, innerHeight * 0.3, 18);
     close();
     toast(
-      `${esc(name)} is in your sky ⭐ · nudges set for day 3, 10, 30`,
+      mapChanged
+        ? `${esc(name)} is in your sky ⭐ · ticked off your luck map`
+        : `${esc(name)} is in your sky ⭐ · nudges set for day 3, 10, 30`,
       "good",
     );
     go("people");
@@ -394,7 +421,9 @@ export function renderBoard(v) {
   );
   $$(".polaroid", v).forEach((b) => {
     b.onclick = () => (b.classList.toggle("flipped"), buzz("light"));
-    b.onkeydown = (e) => e.key === "Enter" && b.onclick();
+    b.onkeydown = (e) => {
+      e.key === "Enter" && b.onclick();
+    };
   });
   $$("[data-q]", v).forEach(
     (b) =>
@@ -539,8 +568,11 @@ export function openProfile() {
     `<div class="profile">
   <div class="profHero"><div class="lvlBadge"><span>${lv.index}</span></div><div><h2>${esc(p.name)}</h2><p class="sub">${lv.name} · ${s.xp} XP · ☀️ ${streak()}</p></div></div>
   <div class="goalCard"><small>Main quest</small><b>${esc(p.goal)}</b><div class="tgts">${s.targets
-    .filter((t) => t.on)
-    .map((t) => `<span>${esc(t.text)}</span>`)
+    .filter((t) => t.on || t.done)
+    .map(
+      (t) =>
+        `<span class="${t.done ? "done" : ""}">${t.done ? "✓ " : ""}${esc(t.text)}</span>`,
+    )
     .join(
       "",
     )}</div><button class="textBtn" id="redo">${icon("edit")} Change goal or redo setup</button></div>

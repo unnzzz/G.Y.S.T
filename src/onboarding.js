@@ -8,6 +8,10 @@ import {
   BOLD_PREVIEW,
   detect,
   targetsFor,
+  milestonesFor,
+  CIRCLE,
+  mapFrom,
+  stageFrom,
   deal,
   sector,
 } from "./engine.js";
@@ -51,6 +55,9 @@ export function startOnboarding(el, done) {
   d = {
     ...p,
     sectors: [...p.sectors],
+    done: [...(p.done || [])],
+    circle: [...(p.circle || [])],
+    link: p.link || "",
     city: p.city || guessCity(),
     targets: get().targets,
   };
@@ -94,6 +101,13 @@ function gain(n, from) {
   document.body.append(f);
   setTimeout(() => f.remove(), 1000);
 }
+
+const doneRow = () => {
+  const done = milestonesFor(d.domain).filter((m) => d.done.includes(m.id));
+  return done.length
+    ? `<div class="doneRow"><small>Already done</small>${done.map((m) => `<span class="doneChip">${icon("check")}${esc(m.done)}</span>`).join("")}</div>`
+    : "";
+};
 
 const frame = (
   body,
@@ -199,17 +213,26 @@ const VIEWS = {
     );
   },
 
-  stage: () =>
-    frame(`
-    <h2>Where are you <em>on that path?</em></h2>
-    <div class="stages">${STAGES.map((s) => `<button class="stage ${d.stage === s.id ? "on" : ""}" data-s="${s.id}"><span class="em">${s.emoji}</span><b>${s.label}</b><small>${s.sub}</small><i class="ring"></i></button>`).join("")}</div>
-    <div class="ladder" aria-hidden="true">${STAGES.map((_, k) => `<i class="${k <= d.stage ? "on" : ""}"></i>`).join("")}</div>`),
+  stage: () => {
+    const ms = milestonesFor(d.domain);
+    return frame(
+      `
+    <h2>What have you <em>already done?</em></h2>
+    <p class="sub">Tap everything that's true for “${esc(d.goal)}”. I'll skip it and build on it.</p>
+    <div class="checks" role="group" aria-label="Already done">${ms.map((m) => `<button class="check ${d.done.includes(m.id) ? "on" : ""}" data-m="${m.id}" aria-pressed="${d.done.includes(m.id)}"><span class="box">${icon("check")}</span><span>${esc(m.done)}</span></button>`).join("")}</div>
+    <h3 class="mini">Who's already in your corner?</h3>
+    <div class="checks two" role="group" aria-label="Your circle">${CIRCLE.map((c) => `<button class="check ${d.circle.includes(c.id) ? "on" : ""}" data-c="${c.id}" aria-pressed="${d.circle.includes(c.id)}"><span class="box">${icon("check")}</span><span>${esc(c.label)}</span></button>`).join("")}</div>
+    <label class="field linkField"><input id="lnk" type="url" inputmode="url" autocomplete="url" placeholder="Link to your work or profile (optional)" value="${esc(d.link)}"></label>`,
+      { cta: "Build my map" },
+    );
+  },
 
   map: () =>
     frame(
       `
     <h2>Your <em>luck map</em></h2>
-    <p class="sub">I split “${esc(d.goal)}” into targets I can find luck for. Tap to switch any off.</p>
+    <p class="sub">Built from what you've done and who you know. Tap to switch any off. It updates as you log wins and add people.</p>
+    ${doneRow()}
     <div class="thinking"><div class="dots"><i></i><i></i><i></i></div><span>Mapping where your luck lives…</span></div>
     <ol class="targets"></ol>`,
       { cta: "Looks right" },
@@ -289,7 +312,9 @@ const WIRE = {
         450,
       );
     };
-    inp.onkeydown = (e) => e.key === "Enter" && d.name && $(".next", w).click();
+    inp.onkeydown = (e) => {
+      e.key === "Enter" && d.name && $(".next", w).click();
+    };
     $(".next", w).onclick = () => {
       if (!greeted) gain(5);
       greeted = true;
@@ -377,9 +402,10 @@ const WIRE = {
       ta.t = setTimeout(update, 220);
       enable(w, ta.value.trim().length > 3);
     };
-    ta.onkeydown = (e) =>
+    ta.onkeydown = (e) => {
       e.key === "Enter" &&
-      (e.preventDefault(), d.goal.length > 3 && $(".next", w).click());
+        (e.preventDefault(), d.goal.length > 3 && $(".next", w).click());
+    };
     $$(".chip", w).forEach(
       (c) =>
         (c.onclick = () => {
@@ -409,32 +435,43 @@ const WIRE = {
     };
   },
   stage: (w) => {
-    say("Honest answer = better quests. No wrong one.");
-    $$(".stage", w).forEach(
-      (b) =>
-        (b.onclick = () => {
-          d.stage = +b.dataset.s;
-          buzz("light");
-          $$(".stage", w).forEach((x) => x.classList.toggle("on", x === b));
-          $$(".ladder i", w).forEach((x, k) =>
-            x.classList.toggle("on", k <= d.stage),
-          );
-          say(
-            [
-              "Dreaming is step zero. I'll keep the first quests gentle.",
-              "First steps are the best time to meet people.",
-              "You're building. Time to get seen.",
-              "Next tier = bigger rooms and long shots.",
-            ][d.stage],
-            "happy",
-          );
-          setTimeout(() => {
-            gain(5, b);
-            go(1);
-          }, 420);
-        }),
-    );
-    $(".next", w).onclick = () => (gain(5), go(1));
+    say("Nothing ticked is fine too. It just tells me where to start.");
+    const ms = milestonesFor(d.domain);
+    const toggle = (list, id, b) => {
+      const k = list.indexOf(id);
+      if (k < 0) list.push(id);
+      else list.splice(k, 1);
+      b.classList.toggle("on", k < 0);
+      b.setAttribute("aria-pressed", k < 0);
+      buzz("light");
+    };
+    $$("[data-m]", w).forEach((b) => {
+      b.onclick = () => {
+        toggle(d.done, b.dataset.m, b);
+        const n = d.done.length;
+        say(
+          n === 0
+            ? "Starting fresh. I'll keep the first steps light."
+            : n >= ms.length - 1
+              ? "You're well on your way. I'll aim at the next tier."
+              : `${n} down. I'll start from what's next.`,
+          "happy",
+        );
+      };
+    });
+    $$("[data-c]", w).forEach((b) => {
+      b.onclick = () => toggle(d.circle, b.dataset.c, b);
+    });
+    const l = $("#lnk", w);
+    l.oninput = () => {
+      d.link = l.value.trim().slice(0, 300);
+    };
+    $(".next", w).onclick = () => {
+      d.stage = stageFrom(d.done.length, ms.length);
+      d.targets = mapFrom(d);
+      gain(10);
+      go(1);
+    };
   },
   map: (w) => {
     say("Give me a sec, I'm mapping it…", "think");
@@ -451,6 +488,12 @@ const WIRE = {
               goal: d.goal,
               stage: d.stage,
               city: d.city,
+              done: milestonesFor(d.domain)
+                .filter((m) => d.done.includes(m.id))
+                .map((m) => m.done),
+              circle: CIRCLE.filter((c) => d.circle.includes(c.id)).map(
+                (c) => c.label,
+              ),
             }),
             signal: AbortSignal.timeout(9000),
           })
@@ -551,7 +594,9 @@ const WIRE = {
       d.city = c.value.trim();
       enable(w, !!d.city);
     };
-    c.onkeydown = (e) => e.key === "Enter" && d.city && $(".next", w).click();
+    c.onkeydown = (e) => {
+      e.key === "Enter" && d.city && $(".next", w).click();
+    };
     $$(".seg button", w).forEach(
       (b) =>
         (b.onclick = () => {
@@ -593,8 +638,9 @@ const WIRE = {
     let flipped = 0;
     $$(".flip", table).forEach(
       (c) =>
-        (c.onkeydown = (e) =>
-          (e.key === "Enter" || e.key === " ") && c.click()),
+        (c.onkeydown = (e) => {
+          (e.key === "Enter" || e.key === " ") && c.click();
+        }),
     );
     $$(".flip", table).forEach(
       (c) =>

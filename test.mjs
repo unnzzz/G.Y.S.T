@@ -12,7 +12,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || undefined,
 });
 const page = await browser.newPage({
-  viewport: { width: 390, height: 844 },
+  viewport: { width: +(process.env.W || 390), height: +(process.env.H || 844) },
   deviceScaleFactor: 2,
   reducedMotion: process.env.MOTION ? "no-preference" : "reduce",
 });
@@ -27,6 +27,13 @@ const shot = async (name) =>
 const next = () => page.locator(".obPage:last-child .next").click();
 const wait = (ms) => page.waitForTimeout(ms);
 
+const typeIn = async (sel, text) => {
+  await page.click(sel);
+  await page.keyboard.type(text);
+  const v = await page.inputValue(sel);
+  if (!v.includes(text.slice(0, 5)))
+    throw new Error(`typing failed in ${sel}: "${v}"`);
+};
 await page.goto(BASE + "/");
 await page.evaluate(() => localStorage.clear());
 await page.reload();
@@ -34,7 +41,7 @@ await wait(900);
 await shot("hello");
 await next();
 await wait(500);
-await page.fill("#nm", "Adi");
+await typeIn("#nm", "Adi");
 await wait(700);
 await shot("name");
 await next();
@@ -45,17 +52,34 @@ await wait(500);
 await shot("sectors");
 await next();
 await wait(500);
-await page.fill("#goal", "Become a film director");
+await typeIn("#goal", "Become a film director");
 await wait(600);
 await shot("goal");
 assert.match(await page.locator(".detect").textContent(), /Film/);
 await next();
 await wait(500);
 await shot("stage");
-await page.click('.obPage:last-child .stage[data-s="1"]');
+// Already made a short (m0) and has peers: the map must skip both.
+await page.click('.obPage:last-child [data-m="m0"]');
+await page.click('.obPage:last-child [data-c="peers"]');
+await typeIn("#lnk", "https://vimeo.com/adi");
+await next();
 await wait(2200);
 await shot("map");
+const mapText = await page.locator(".obPage:last-child .targets").textContent();
 assert.ok((await page.locator(".obPage:last-child .target").count()) >= 4);
+assert.ok(
+  !/Finish a short/.test(mapText),
+  "done step should not be on the map",
+);
+assert.ok(
+  !/peers on the same path/.test(mapText),
+  "known circle should not be a gap",
+);
+assert.match(
+  await page.locator(".obPage:last-child .doneRow").textContent(),
+  /Made a short film/,
+);
 await next();
 await wait(500);
 await page.locator("#bold").fill("2");
@@ -64,7 +88,7 @@ await wait(400);
 await shot("bold");
 await next();
 await wait(500);
-await page.fill("#city", "Ann Arbor");
+await typeIn("#city", "Ann Arbor");
 await wait(300);
 await shot("city");
 await next();
@@ -120,10 +144,11 @@ await wait(700);
 await shot("checkin-3");
 await page.locator('[data-m="1"]').click();
 await wait(900);
-await page.fill("#pn", "Maya Chen");
-await page.fill("#pr", "Editor");
-await page.fill("#pw", "AAFF screening");
-await page.fill("#ph", "Loves long takes");
+await typeIn("#pn", "Maya Chen");
+await typeIn("#pr", "Editor");
+await typeIn("#pw", "AAFF screening");
+await typeIn("#ph", "Loves long takes");
+await page.click('#pc [data-c="mentor"]');
 await shot("add-person");
 await page.click("#saveP");
 await wait(1200);
@@ -131,13 +156,13 @@ await shot("people");
 // Clover chat
 await page.click(".tabClover");
 await wait(700);
-await page.fill(
+await typeIn(
   ".composer textarea",
   "Met Sam Ortiz, a producer, at the film night",
 );
 await page.keyboard.press("Enter");
 await wait(1500);
-await page.fill(".composer textarea", "How am I doing?");
+await typeIn(".composer textarea", "How am I doing?");
 await page.keyboard.press("Enter");
 await wait(1500);
 await shot("chat");
@@ -150,7 +175,7 @@ await wait(500);
 await page.click("#lucky");
 await wait(600);
 await page.locator(".seedOpt").first().click();
-await page.fill("#winTxt", "Maya replied and invited me to a screening");
+await typeIn("#winTxt", "Maya replied and invited me to a screening");
 await shot("win");
 await page.click("#saveWin");
 await wait(1500);
@@ -161,10 +186,10 @@ await page.click('[data-tab="board"]');
 await wait(500);
 await page.click("#addPin");
 await wait(600);
-await page.fill("#w", "I direct films people talk about");
-await page.fill("#o", "My short plays at AAFF");
-await page.fill("#ob", "I don't show my work");
-await page.fill("#pl", "If I finish a cut, I post 30 seconds that night");
+await typeIn("#w", "I direct films people talk about");
+await typeIn("#o", "My short plays at AAFF");
+await typeIn("#ob", "I don't show my work");
+await typeIn("#pl", "If I finish a cut, I post 30 seconds that night");
 await page.click("#save");
 await wait(900);
 await page.locator(".polaroid").first().click({ force: true }); // pins sway on purpose
@@ -173,7 +198,9 @@ await shot("board");
 // Profile + letter
 await page.click('[data-tab="today"]');
 await wait(500);
-await page.click(".avatar");
+await page.click(
+  (await page.locator(".avatar").isVisible()) ? ".avatar" : ".tabMe",
+);
 await wait(700);
 await shot("profile");
 await page.keyboard.press("Escape");

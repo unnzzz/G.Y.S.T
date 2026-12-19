@@ -38,6 +38,9 @@ const blank = () => ({
     travel: "transit",
     deliverAt: "08:00",
     quiet: false,
+    done: [], // milestone ids already done on the path
+    circle: [], // who is already around: mentor, peers, gate, audience
+    link: "", // optional portfolio or profile link
   },
   targets: [],
   deals: {}, // date -> [questId]
