@@ -497,13 +497,13 @@ em {
   fill: #2e1f47;
 }
 .clover .eyes {
-  transform-origin: 52px 51px;
+  transform-origin: 52px 56px;
   animation: blink 4.6s infinite;
 }
 .clover .m {
   fill: none;
   stroke: #2e1f47;
-  stroke-width: 1.8;
+  stroke-width: 2.6;
   stroke-linecap: round;
 }
 .clover .mf {
@@ -511,7 +511,7 @@ em {
 }
 .clover.mood-talk .mf {
   animation: talk 0.22s infinite alternate;
-  transform-origin: 52px 58px;
+  transform-origin: 52px 67px;
 }
 .clover.mood-think .body {
   animation: think 1.4s ease-in-out infinite;
