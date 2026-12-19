@@ -1,57 +1,89 @@
-# GYST — Get Your Shit Together
+# GYST · Get Your Shit Together
 
-A local-first daily quest app. Clover turns ambitions into short actions and links later wins to the actions that led to them.
+A luck-maximising app. Every morning **Clover**, your luck sidekick, deals 3 quest cards (easy win, stretch, wild card) with the prep already done: a draft, a link, a calendar hold. Do one and a seed drops into your **luck garden**. When something comes back weeks later, you trace it to the seed that caused it.
 
-## Run the beta
+Web app + iOS app (Capacitor) from one codebase. Local-first: no account, data stays on the device.
 
-Use Node 24 and npm. Run `npm ci`, `npm run build`, then `npm start`. Open http://localhost:3000/#onboarding to meet Clover, / for the landing page or /#app after setup. For front-end hot reload use `npm run dev`. Vite alone doesn't run the directory or AI endpoints.
+## What's in the app
 
-- The web server serves dist/ and uses SQLite under .data/ by default. Configure PORT and GYST_DATA if needed. Keep this directory private, outside the web root, and on persistent storage. Deploy behind HTTPS and access control.
-- The server requests Remotive jobs at startup and every six hours while running. It caches successful listings for up to 24 hours. GYST_OFFLINE=1 disables automatic refresh. The career view matches job titles locally. Events use the public calendars at the University of Michigan, MIT, Stanford, Cornell and USC. Refresh and cache intervals match the jobs feed. Curated festival and fellowship dates have cutoffs. Other areas use selected organizer links and labeled searches when no verified listing is available. Check provider terms and availability before release.
-- The default planner, check-in parser and Ask Clover suggestions use local rules. No model key is required. To test generative advice on a trusted private server only, inject OPENAI_API_KEY and GYST_ENABLE_AI=yes in the server environment. GYST_MODEL defaults to gpt-4.1-mini. Never add secrets to the client, VITE variables or Git. The optional checkbox sends the question, goal, focus and open quest titles to the Responses API with storage disabled. An hourly server cap is a beta guardrail. Add authenticated per-user quotas before public use.
-- Use BASE_URL=http://localhost:3000 for npm test, node interactions.test.mjs, node bloom.test.mjs, node onboard.test.mjs, node replay.test.mjs, node quests.test.mjs and node features.test.mjs. The feature suite uses a small test calendar by default. Use LIVE_EVENTS=1 for the live integration test when there is a matching virtual film event. Set CHROME to your Chromium executable if needed. Run node match.test.mjs against a separate clean test instance with BASE_URL, PORT and GYST_DATA set appropriately. It checks consent using two temporary profiles. The default test port for directory tests is 3100.
+| Screen | What it does |
+|---|---|
+| **Onboarding** | 7 taps, about 60 seconds. Name → life sectors (stickers, up to 3) → main goal (live detection) → stage → *luck map* (goal split into targets, Claude when available) → boldness slider (cosy to chaos goblin, live preview) + time per day → city + travel → **first deal**: cards shuffle in, tap to flip. XP from the first tap. |
+| **Today** | Greeting, streak sun, XP/level ring, luck surface score. Morning manifestation pin. 3 rarity cards (butter common, periwinkle rare with star, lilac legendary with holographic tilt). Swap a card. Daily question → spawns a quest. Evening check-in. "Something lucky happened?" |
+| **Quest detail** | Why you, why now. Tappable steps. Editable draft → copy, mail app, share, or "ask Clover to tweak". Open listing, calendar hold. Coral **Do it** → seed drop, luck dust, XP, badges, level-up. |
+| **Check-in** | 3 taps: which cards, how it felt, met anyone (→ add person). |
+| **Garden** | Ledger as garden beds per sector: seeds, sprouts, blooms; gold threads to wins. Channel yield bars, luck surface meter, full timeline. |
+| **People** | Constellation: stars glow brighter when a tie is warm. Follow-ups due at 3, 10, 30 days with drafts. |
+| **Board** | Vision board per sector: polaroids with washi tape, sway, flip to WOOP (wish, outcome, obstacle, if-then). Quest it. Evidence wall with gold "manifested" stamps. |
+| **Clover** | Chat sheet from the centre tab. Claude-powered when the server has a key, on-device rules otherwise. Proposes actions (add person, log win, add quest, quiet week, change goal, pin a dream) that are applied on the device with receipts. Voice input in supported browsers. |
+| **Profile** | Level, badges, goal and targets, boldness, time, city, morning deal time, theme (auto night mode), quiet week, **local calendars** (library, museum, university iCal) with free-only filter, export and delete. |
+| **Weekly luck letter** | Postcard: seeds, wins, new people, best channel, next week's focus. Shareable. |
 
-## How Clover works
+Rules from the spec are built in: one coral button per screen, colour means a kind of thing, rest days count towards streaks, no shame copy, love sector is exposure only, drafts are never sent for you.
 
-Enter up to six goals, pick a focus, review experience, choose a priority and set a time budget. The local planner weighs the chosen focus, experience, outreach comfort, recent repetition, feedback and recorded wins. You can revisit setup from Settings. Previous actions remain in the ledger.
+## Run it
 
-Clover only starts voice input on request in supported browsers. Speech recognition may use the browser's speech service. Use keyboard dictation on iOS. Check-in notes stay local. Adding a person or a follow-up is opt-in. A lighter plan only applies to the selected next day. Email drafts and calendar links require user review. No automated messages, inbox monitoring or background microphone.
+Node 24.
 
-## Privacy and introductions
+```bash
+npm ci
+npm run build
+npm start            # http://localhost:3000
+```
 
-The profile, contacts, goals and ledger use device-local storage with no cross-device synchronization. Export or delete from Settings. Clearing storage also loses the anonymous token used to manage directory membership.
+`npm run dev` gives hot reload for the front end (API calls need `npm start` running; set `VITE_GYST_API=http://localhost:3000`).
 
-People has a local introduction graph and a separate optional beta directory. Each participating adult offers and requests a skill. Only complementary skill pairs can match. The server stores a hashed device token, random ID, skills and a public professional URL for up to 30 days. URLs are returned only after both parties consent. Withdrawal prevents further retrieval but cannot recall previously shared information. Leave the directory before clearing browser data. The directory is for trusted beta use. Add verified accounts, moderation, reporting and abuse prevention before opening it publicly.
+### Turn on the smart parts
+
+```bash
+export ANTHROPIC_API_KEY=...          # Clover on Claude (or run: ant auth login)
+export TICKETMASTER_KEY=...           # ticketed events near the user
+export TMDB_TOKEN=...                 # film questions and crew credits
+export GYST_ICAL_FEEDS="Downtown Library|https://…/events.ics,City Museum|https://…/?ical=1"
+npm start
+```
+
+Without keys everything still works: Clover uses on-device rules, events come from campus calendars and user-added iCal feeds, jobs from Remotive, grants from Grants.gov. See **[docs/APIS.md](docs/APIS.md)** for the minimum API list and costs.
+
+Server endpoints: `/api/status`, `/api/opportunities`, `/api/clover`, `/api/breakdown`, `/api/film`, `/api/events`, `/api/jobs`, `/api/match`. Claude calls use structured JSON output, effort `low`, server-side refusal fallbacks, and an hourly cap (`GYST_AI_HOURLY`, default 200). Add authenticated per-user quotas before a public launch. User-added calendar URLs must be public https hosts; private and local addresses are refused.
 
 ## iOS
 
-On macOS with Xcode, use npm ci, npm run ios, then npx cap open ios. Set VITE_GYST_API to your private HTTPS server origin before building to enable remote features in Capacitor. Otherwise the app runs local features only. Choose a signing team and bundle identifier. Regenerate icons with node icons.mjs after changing public/logo.svg. Verify device dictation, sharing, photo access, mail links, safe areas and keyboard interaction before release.
+On a Mac with Xcode:
 
+```bash
+npm ci
+VITE_GYST_API=https://your-gyst-server.example npm run ios   # build + cap sync
+npx cap open ios
+```
 
-## Actionable quest previews
+Pick a signing team. Enable the App Groups capability (`group.app.gyst.luck`) on both the app and the `GYSTShare` extension so links shared from Safari, Instagram or Notes land in GYST and can become a quest, a person or a pin. Native extras: haptics on taps, local notifications for the morning deal and the evening check-in.
 
-Use /?quest=easy, /?quest=stretch or /?quest=wild to open the sample film deal without changing a profile. The sample uses an illustrative classmate. Real deals only select personal connections from saved People records. Add a role or skill, meeting place and optionally a work email or HTTPS profile. The planner matches these locally, includes introductions and avoids previously logged contacts. Group activities for Love never use the matcher. A direct work link and a credited name for a daily film question can be supplied by the user. The Neighbors’ Window also has curated credits.
+## Tests
 
-Checklist progress stays on the device. Swapping an unstarted card reduces its rank for a week. A calendar button prepares a Google Calendar entry for review. A festival hold covers the published dates and is not a confirmed assignment. An undated task defaults to an editable time block an hour ahead. No automatic messages, applications or bookings. Opening an external action shares its displayed details with the selected provider.
+```bash
+npm start &
+BASE_URL=http://localhost:3000 SHOTS=shots node test.mjs
+```
 
-## Events and opportunity radar
+Walks the whole onboarding and every screen in Chromium, asserts the core loop (deal → do → seed → win traced → bloom), and saves screenshots. Set `CHROME=/path/to/chrome` if Playwright's browser isn't installed. `node match.test.mjs` covers the opt-in directory.
 
-Open /?events=1 to see Events after setup. Select your ambition, city and travel preference. Today ranks new matches and Events includes listings you have already added. Campus feeds are partial and can include restricted events. Verify access, price, times and venue with the organizer. Calendar holds use the listing’s timestamps.
+## Code map
 
-Filtering runs on the device. The 1–500 mile limit uses straight-line distances from a supported city center or an optional saved location rounded to three decimal places. Venue locations are approximate. Unlocated in-person listings are excluded. Hybrid sessions are treated as virtual. If there is no local coverage, try virtual events or save an event manually. For a saved in-person event, provide a distance from the current starting point. Save it again with an updated distance after changing your starting point.
-
-## Inbox and device sharing
-
-Paste an HTTPS link in Inbox or share text and links to an installed GYST web app on platforms supporting Web Share Target over HTTPS. The service worker handles incoming shares locally. Review each item before using it. A profile can join People, an opportunity becomes a quest, an event goes to Events and a quote or link can become a vision pin. Sharing never sends an introduction or registers for an event. Photos can be selected within Board.
-
-The iOS Share extension writes pending items to the app group. The host reads them on launch and foreground, then acknowledges each saved item. Enable the App Groups capability for both app.gyst.luck and app.gyst.luck.share with group.app.gyst.luck. Use the same signing team on both targets. If you change identifiers, update both targets, the entitlements, the Swift group names and the Capacitor app ID together. On a signed iPhone build, share from Safari and Notes, reopen GYST, check Inbox, review or discard and reopen to check for duplicates.
-
-## Vision board and luck experiments
-
-Each ambition has its own board. Add a photo, quote, link or wish, describe the desired outcome and obstacle, and set an if–then plan. Flip pins to see the plan. Rearrange with drag or the move buttons. Today rotates one pin into a morning prompt. Turn a pin into a quest or link an existing quest to the board. Log a win against the completed action to add evidence to the pin.
-
-Try one seven-day experiment in Today. Notice something unexpected, show work in progress, help a peer or take a long shot. The ledger tracks attempts separately from wins. Log a surprise to record an outside event and your response, with an optional follow-up quest. These are prompts for reflection. A linked outcome records the user’s own interpretation and cannot establish causation.
-
-## Standalone landing page
-
-Run `npm ci` and `node landing/build.mjs` on Node 24. Serve only the resulting `dist/landing/` at the root of a static HTTPS site. Rebuild this folder after running the separate full-app build, which clears dist. The landing entry shares the artwork and local quest planner with the beta. It excludes the service worker, contacts, private app routes, server, and runtime data. A guest can create three temporary quests and copy one without signing up. The demo stores no ambitions after reload. External links open only on visitor action.
+```
+src/            front end (vanilla JS + Vite)
+  main.js       boot: onboarding or app
+  onboarding.js the 7-tap flow
+  app.js        shell, Today, quest detail, check-in, wins, Clover chat, levels
+  views.js      Garden, People, Board, Profile, weekly letter
+  engine.js     luck engine: sectors, goal detection, targets, quest templates, ranking, daily questions
+  clover.js     Clover mascot (SVG moods) + assistant (local rules, Claude via server)
+  store.js      local-first state, XP, levels, streaks, badges
+  data.js       opportunities + iOS reminders
+  inbox.js      iOS share-extension inbox
+  styles.css    "Lucky sunrise" design system, animations, night mode
+server.mjs      static server + API
+server/         clover.mjs (Claude), sources.mjs (Ticketmaster, Grants.gov, Remotive, TMDB), ical.mjs (library/museum/uni calendars)
+landing/        standalone marketing page (node landing/build.mjs)
+ios/            Capacitor iOS project + share extension
+```

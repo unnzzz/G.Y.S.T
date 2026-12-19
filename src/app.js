@@ -1,0 +1,829 @@
+// App shell, Today, quest detail, check-in, win logging, Clover chat.
+import {
+  get,
+  set,
+  subscribe,
+  today,
+  uid,
+  addXP,
+  XP,
+  award,
+  BADGES,
+  level,
+  streak,
+} from "./store.js";
+import {
+  deal,
+  questionFor,
+  spawnFromAnswer,
+  KINDS,
+  surface,
+  fmtDate,
+} from "./engine.js";
+import { cloverSVG, ask, apply, line, aiStatus } from "./clover.js";
+import {
+  esc,
+  icon,
+  $,
+  $$,
+  sheet,
+  toast,
+  confetti,
+  buzz,
+  countUp,
+  openLink,
+  calendarLink,
+  mailLink,
+  shareText,
+  reduced,
+} from "./ui.js";
+import { loadOpportunities } from "./data.js";
+import { listenForShares } from "./inbox.js";
+import {
+  renderGarden,
+  renderPeople,
+  renderBoard,
+  openProfile,
+  openLetter,
+} from "./views.js";
+
+let tab = "today";
+let main;
+
+export function startApp(el) {
+  main = el;
+  el.innerHTML = `
+  <div class="app">
+    <div class="view" id="view"></div>
+    <nav class="tabs" aria-label="Main">
+      ${tabBtn("today", "Today")}${tabBtn("garden", "Garden")}
+      <button class="tabClover" aria-label="Ask Clover">${cloverSVG("happy", 46)}</button>
+      ${tabBtn("people", "People")}${tabBtn("board", "Board")}
+    </nav>
+  </div>`;
+  $$(".tabs [data-tab]", el).forEach(
+    (b) => (b.onclick = () => go(b.dataset.tab)),
+  );
+  $(".tabClover", el).onclick = () => openChat();
+  theme();
+  ensureDeal();
+  go(location.hash.slice(1) || "today", true);
+  subscribe(() => paintStats());
+  listenForShares(rerender);
+}
+const tabBtn = (id, label) =>
+  `<button data-tab="${id}" aria-label="${label}">${icon(id)}<span>${label}</span></button>`;
+
+export function go(t, first = false) {
+  if (!["today", "garden", "people", "board"].includes(t)) t = "today";
+  tab = t;
+  history.replaceState(null, "", "#" + t);
+  $$(".tabs [data-tab]", main).forEach((b) =>
+    b.classList.toggle("on", b.dataset.tab === t),
+  );
+  const v = $("#view");
+  v.classList.remove("enter");
+  void v.offsetWidth;
+  v.classList.add("enter");
+  v.scrollTop = 0;
+  window.scrollTo(0, 0);
+  if (!first) buzz("light");
+  ({
+    today: renderToday,
+    garden: renderGarden,
+    people: renderPeople,
+    board: renderBoard,
+  })[t](v);
+}
+export const rerender = () => go(tab, true);
+
+function theme() {
+  const pref = get().profile.theme || "auto";
+  const h = new Date().getHours();
+  document.body.classList.toggle(
+    "night",
+    pref === "dark" || (pref === "auto" && (h >= 20 || h < 6)),
+  );
+}
+
+async function ensureDeal() {
+  const s = get();
+  if (s.profile.quiet || s.deals[today()]?.length) return;
+  const opps = await loadOpportunities().catch(() => []);
+  const cards = deal(opps);
+  set((s) => {
+    for (const q of cards) s.quests[q.id] = q;
+    s.deals[today()] = cards.map((q) => q.id);
+  });
+  if (tab === "today") rerender();
+}
+
+// ---------- Today ----------
+const hello = () => {
+  const h = new Date().getHours();
+  return h < 5
+    ? "Up late"
+    : h < 12
+      ? "Good morning"
+      : h < 17
+        ? "Good afternoon"
+        : "Good evening";
+};
+const RAR = {
+  easy: ["Easy win", "pearl"],
+  stretch: ["Stretch", "loop"],
+  wild: ["Wild card", "twist"],
+};
+
+function renderToday(v) {
+  const s = get();
+  const p = s.profile;
+  const cards = (s.deals[today()] || [])
+    .map((id) => s.quests[id])
+    .filter(Boolean);
+  const doneN = cards.filter((q) => q.status === "done").length;
+  const lv = level();
+  const q = questionFor();
+  const answered = s.answers[today()];
+  const checked = s.checkins[today()];
+  const pin = s.pins.length
+    ? s.pins[new Date().getDate() % s.pins.length]
+    : null;
+  const evening = new Date().getHours() >= 17;
+  v.innerHTML = `
+  <header class="todayTop">
+    <div>
+      <p class="date">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+      <h1>${hello()}, <em>${esc(p.name || "you")}</em></h1>
+    </div>
+    <button class="avatar" aria-label="Profile and settings"><span>${esc((p.name || "?")[0])}</span><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" class="trk"/><circle cx="22" cy="22" r="20" class="prg" style="stroke-dasharray:${lv.progress * 125.6} 200"/></svg><i class="lvl">${lv.index}</i></button>
+  </header>
+
+  <section class="stats">
+    <button class="stat sun" data-open="streak"><span class="si">☀️</span><b class="n" id="stStreak">${streak()}</b><small>day streak</small></button>
+    <button class="stat xp" data-open="level"><span class="si">⚡</span><b class="n" id="stXP">${s.xp}</b><small>${lv.name} · ${lv.toNext} to go</small></button>
+    <button class="stat luck" data-open="garden"><span class="si">🍀</span><b class="n" id="stLuck">${surface().score}</b><small>luck surface</small></button>
+  </section>
+
+  ${p.quiet ? `<section class="quiet"><span>🌙</span><div><b>Quiet week</b><p>No deals, streak protected. Rest counts.</p></div><button class="pill" id="unquiet">I'm back</button></section>` : ""}
+
+  ${pin && !p.quiet ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">Here's how you make it manifest today 👇</p></div></section>` : ""}
+
+  ${
+    p.quiet
+      ? ""
+      : `
+  <section class="dealHead">
+    <div><h2>Today's <em>deal</em></h2><p class="sub">${doneN === 3 ? "Full house. Legend. 🏆" : doneN ? `${doneN} of 3 done. Keep rolling.` : line("dealt")}</p></div>
+    <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
+  </section>
+  <section class="hand" aria-label="Today's quest cards">
+    ${cards.length ? cards.map((c, k) => questCard(c, k)).join("") : `<div class="dealing"><div class="deck"><i></i><i></i><i></i></div><p>Dealing your cards…</p></div>`}
+  </section>`
+  }
+
+  <section class="card question ${answered ? "answered" : ""}">
+    <div class="qHead"><span class="qi">💬</span><p class="eyebrow">Daily question · +${XP.question} XP</p></div>
+    <h3>${esc(q.q)}</h3>
+    ${
+      answered
+        ? `<p class="ans">“${esc(answered.a)}”</p><p class="sub">${icon("check")} Turned into a quest. Nice.</p>`
+        : `
+    <div class="chips">${q.chips.map((c) => `<button class="chip" data-a="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+    <form class="inline"><input placeholder="Or type your answer" maxlength="140" aria-label="Your answer"><button class="iconBtn" aria-label="Send">${icon("send")}</button></form>`
+    }
+  </section>
+
+  <section class="card checkin ${checked ? "answered" : ""}">
+    <div class="qHead"><span class="qi">🌙</span><p class="eyebrow">Evening check-in · 10 sec</p></div>
+    ${checked ? `<h3>Checked in ${checked.feel}</h3><p class="sub">${checked.met ? "And you met someone. Add them in People so I can keep them warm." : "Logged. Rest well."}</p>` : `<h3>${evening ? "How did today go?" : "Come back tonight for a 3-tap check-in."}</h3><button class="btn ghost" id="checkin">${evening ? "Check in" : "Check in early"} ${icon("arrow")}</button>`}
+  </section>
+
+  <button class="luckyBtn" id="lucky"><span class="lk">🌸</span><span><b>Something lucky happened?</b><small>Log it and I'll trace it to the seed that caused it.</small></span>${icon("chevron")}</button>
+
+  ${new Date().getDay() === 0 || Date.now() - s.lastLetter > 7 * 86400000 ? `<button class="letterBtn" id="letter"><span>💌</span><span><b>Your weekly luck letter</b><small>Seeds planted, what came back, best channel.</small></span>${icon("chevron")}</button>` : ""}
+  <div class="spacer"></div>`;
+
+  wireToday(v, cards);
+}
+
+function questCard(q, k) {
+  const [rar, art] = RAR[q.diff];
+  const done = q.status === "done";
+  return `<article class="qcard d-${q.diff} ${done ? "done" : ""}" style="--k:${k}" data-id="${q.id}" tabindex="0" role="button" aria-label="${rar}: ${esc(q.title)}">
+    <div class="holo"></div>
+    <header><span class="rar">${q.diff === "stretch" ? "★ " : q.diff === "wild" ? "✦ " : ""}${rar}</span><span class="min">${q.min} min</span></header>
+    <img src="/${art}.webp" alt="" class="orb" draggable="false">
+    <div class="kind">${KINDS[q.kind]?.icon || "✨"} ${KINDS[q.kind]?.label || ""}${q.source ? ` · <span class="live">● Live</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</div>
+    <h3>${esc(q.title)}</h3>
+    <p class="why">${esc(q.why)}</p>
+    <footer>${done ? `<span class="stamp">Planted 🌱</span>` : `<span class="prep">${q.draft ? "✉️ Draft ready" : q.hold ? "📅 Hold ready" : q.link ? "🔗 Link ready" : "✅ Steps ready"}</span><button class="swap" data-swap="${q.id}" aria-label="Swap this card">${icon("refresh")}</button>`}</footer>
+  </article>`;
+}
+
+function wireToday(v, cards) {
+  $(".avatar", v).onclick = () => openProfile();
+  $$("[data-open]", v).forEach(
+    (b) =>
+      (b.onclick = () =>
+        b.dataset.open === "garden"
+          ? go("garden")
+          : b.dataset.open === "level"
+            ? openLevel()
+            : openStreak()),
+  );
+  $("#unquiet", v) &&
+    ($("#unquiet", v).onclick = () => (
+      apply({ type: "set_quiet", on: false }),
+      ensureDeal(),
+      rerender()
+    ));
+  $$(".qcard", v).forEach((c) => {
+    c.onclick = (e) => {
+      if (e.target.closest(".swap")) return;
+      openQuest(c.dataset.id);
+    };
+    c.onkeydown = (e) => e.key === "Enter" && openQuest(c.dataset.id);
+    tilt(c);
+  });
+  $$(".swap", v).forEach(
+    (b) =>
+      (b.onclick = (e) => {
+        e.stopPropagation();
+        swap(b.dataset.swap);
+      }),
+  );
+  // daily question
+  const answer = (a) => {
+    const qq = questionFor();
+    const nq = spawnFromAnswer(qq.spawn);
+    set((s) => {
+      s.answers[today()] = { q: qq.q, a };
+      s.ledger.push({
+        id: uid(),
+        type: "answer",
+        at: Date.now(),
+        text: a,
+        kind: "answer",
+      });
+      s.quests[nq.id] = nq;
+      (s.deals[today()] ||= []).push(nq.id);
+      addXP(s, XP.question);
+    });
+    buzz("success");
+    toast(`+${XP.question} XP · New quest: ${esc(nq.title)}`, "good");
+    rerender();
+  };
+  $$(".question .chip", v).forEach(
+    (c) => (c.onclick = () => answer(c.dataset.a)),
+  );
+  const f = $(".question form", v);
+  if (f)
+    f.onsubmit = (e) => (
+      e.preventDefault(),
+      $("input", f).value.trim() && answer($("input", f).value.trim())
+    );
+  $("#checkin", v) && ($("#checkin", v).onclick = openCheckin);
+  $("#lucky", v).onclick = openWin;
+  $("#letter", v) && ($("#letter", v).onclick = openLetter);
+}
+
+// Pointer/gyro tilt; wild cards get a holographic shimmer.
+function tilt(card) {
+  if (reduced()) return;
+  card.onpointermove = (e) => {
+    const b = card.getBoundingClientRect();
+    const x = (e.clientX - b.left) / b.width - 0.5,
+      y = (e.clientY - b.top) / b.height - 0.5;
+    card.style.setProperty("--rx", -y * 10 + "deg");
+    card.style.setProperty("--ry", x * 12 + "deg");
+    card.style.setProperty("--hx", (x + 0.5) * 100 + "%");
+    card.style.setProperty("--hy", (y + 0.5) * 100 + "%");
+  };
+  card.onpointerleave = () =>
+    ["--rx", "--ry"].forEach((p) => card.style.removeProperty(p));
+}
+if (typeof DeviceOrientationEvent !== "undefined")
+  addEventListener("deviceorientation", (e) => {
+    if (reduced() || e.gamma == null) return;
+    $$(".qcard.d-wild").forEach((c) => {
+      c.style.setProperty("--hx", 50 + e.gamma * 1.5 + "%");
+      c.style.setProperty("--hy", 50 + (e.beta - 45) * 1.2 + "%");
+    });
+  });
+
+async function swap(id, silent = false) {
+  const s = get();
+  const q = s.quests[id];
+  if (!q) return;
+  buzz("medium");
+  const el = $(`.qcard[data-id="${id}"]`);
+  el?.classList.add("flyout");
+  const opps = await loadOpportunities().catch(() => []);
+  const [nq] = deal(opps, { reroll: q.diff });
+  if (!nq) return;
+  set((s) => {
+    s.quests[id].status = "swapped";
+    (s.feedback[q.kind] ||= { done: 0, skipped: 0, wins: 0 }).skipped++;
+    s.quests[nq.id] = nq;
+    s.deals[today()] = s.deals[today()].map((x) => (x === id ? nq.id : x));
+  });
+  if (!silent) toast(line("skip"));
+  setTimeout(rerender, reduced() ? 0 : 260);
+}
+export { swap };
+
+// ---------- Quest detail ----------
+export function openQuest(id) {
+  const q = get().quests[id];
+  if (!q) return;
+  const [rar, art] = RAR[q.diff] || RAR.easy;
+  const person = q.personId
+    ? get().people.find((p) => p.id === q.personId)
+    : null;
+  const done = q.status === "done";
+  const { el, close } = sheet(
+    `
+  <div class="qd d-${q.diff}">
+    <div class="qdHero"><img src="/${art}.webp" alt="" class="orb big"><span class="rar">${rar} · ${q.min} min</span><button class="iconBtn close" data-close aria-label="Close">${icon("close")}</button></div>
+    <div class="qdBody">
+      <p class="kind">${KINDS[q.kind]?.icon} ${KINDS[q.kind]?.label}${q.source ? ` · <span class="live">● ${esc(q.source)}</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</p>
+      <h2>${esc(q.title)}</h2>
+      <div class="whyBox"><b>Why you, why now</b><p>${esc(q.why)}</p></div>
+      ${person ? `<div class="personRow"><span class="pAv">${esc(person.name[0])}</span><div><b>${esc(person.name)}</b><small>${esc([person.role, person.where].filter(Boolean).join(" · "))}</small></div></div>` : ""}
+      <h4 class="mini">Your steps <span class="cnt">${q.done.length}/${q.steps.length}</span></h4>
+      <ul class="steps">${q.steps.map((st, k) => `<li><button class="${q.done.includes(k) ? "on" : ""}" data-k="${k}"><span class="box">${icon("check")}</span>${esc(st)}</button></li>`).join("")}</ul>
+      ${q.draft ? `<div class="draft"><div class="dHead"><b>✉️ Your draft</b><button class="textBtn" id="copy">${icon("copy")} Copy</button></div><textarea id="draftTxt" rows="5">${esc(q.draft)}</textarea><div class="dActs"><button class="pill" id="mail">${icon("mail")} Open in mail</button><button class="pill" id="shareD">${icon("share")} Share</button><button class="pill" id="aiD">${icon("spark")} Ask Clover to tweak</button></div><p class="tiny">You always hit send yourself. Public work contacts only.</p></div>` : ""}
+      <div class="prepRow">
+        ${q.link ? `<button class="pill" id="link">${icon("link")} ${q.source ? "Open listing" : "Find options"}</button>` : ""}
+        <button class="pill" id="hold">${icon("calendar")} ${q.hold ? "Add to calendar" : "Block time"}</button>
+      </div>
+    </div>
+    <footer class="qdFoot">
+      ${done ? `<p class="doneNote">Planted ${new Date(q.doneAt).toLocaleDateString()} 🌱 <button class="textBtn" id="logwin">Something came back?</button></p>` : `<button class="textBtn" id="notToday">Not today</button><button class="btn coral" id="doit">Do it ${icon("check")}</button>`}
+    </footer>
+  </div>`,
+    { tall: true },
+  );
+
+  $$(".steps button", el).forEach(
+    (b) =>
+      (b.onclick = () => {
+        const k = +b.dataset.k;
+        set((s) => {
+          const d = s.quests[id].done;
+          s.quests[id].done = d.includes(k)
+            ? d.filter((x) => x !== k)
+            : [...d, k];
+        });
+        b.classList.toggle("on");
+        buzz("light");
+        $(".cnt", el).textContent =
+          `${get().quests[id].done.length}/${q.steps.length}`;
+        if (get().quests[id].done.length === q.steps.length && !done)
+          $("#doit", el)?.classList.add("pulse");
+      }),
+  );
+  const draft = () => $("#draftTxt", el)?.value || q.draft;
+  $("#draftTxt", el) &&
+    ($("#draftTxt", el).oninput = (e) =>
+      set((s) => void (s.quests[id].draft = e.target.value)));
+  $("#copy", el) &&
+    ($("#copy", el).onclick = async () => (
+      await navigator.clipboard?.writeText(draft()),
+      toast("Draft copied ✉️"),
+      buzz("light")
+    ));
+  $("#mail", el) &&
+    ($("#mail", el).onclick = () =>
+      (location.href = mailLink(person?.email, q.title, draft())));
+  $("#shareD", el) && ($("#shareD", el).onclick = () => shareText(draft()));
+  $("#aiD", el) &&
+    ($("#aiD", el).onclick = () => (
+      close(),
+      openChat(
+        `Tweak this draft so it sounds like me, warmer and shorter:\n\n${draft()}`,
+      )
+    ));
+  $("#link", el) && ($("#link", el).onclick = () => openLink(q.link));
+  $("#hold", el).onclick = () =>
+    openLink(
+      calendarLink({
+        title: "GYST: " + q.title,
+        details: [q.why, ...q.steps.map((x) => "• " + x), q.link || ""].join(
+          "\n",
+        ),
+        start: q.hold?.start,
+        end: q.hold?.end,
+        place: q.hold?.place,
+      }),
+    );
+  $("#notToday", el) &&
+    ($("#notToday", el).onclick = () => (close(), swap(id)));
+  $("#logwin", el) &&
+    ($("#logwin", el).onclick = () => (close(), openWin(q.seedId)));
+  $("#doit", el) && ($("#doit", el).onclick = () => complete(id, el, close));
+}
+
+function complete(id, el, close) {
+  const q = get().quests[id];
+  let leveled = false,
+    badges = [];
+  const gain = XP[q.diff] || 10;
+  set((s) => {
+    const qq = s.quests[id];
+    qq.status = "done";
+    qq.doneAt = Date.now();
+    const seed = {
+      id: uid(),
+      type: "seed",
+      at: Date.now(),
+      questId: id,
+      kind: qq.kind,
+      diff: qq.diff,
+      text: qq.title,
+      personId: qq.personId,
+      xp: gain,
+    };
+    qq.seedId = seed.id;
+    s.ledger.push(seed);
+    if (qq.personId) {
+      const p = s.people.find((x) => x.id === qq.personId);
+      if (p)
+        ((p.lastContact = Date.now()),
+          (p.warmth = Math.min(5, (p.warmth || 1) + 1)));
+    }
+    (s.feedback[qq.kind] ||= { done: 0, skipped: 0, wins: 0 }).done++;
+    leveled = addXP(s, gain);
+    const b = (k) => award(s, k) && badges.push(k);
+    b("first_seed");
+    if (qq.kind === "ask") b("first_ask");
+    if (qq.kind === "show_up") b("show_up");
+    if (qq.diff === "wild") b("long_shot");
+    if (streak(s) >= 7) b("week");
+  });
+  buzz("success");
+  const btn = $("#doit", el).getBoundingClientRect();
+  confetti(btn.left + btn.width / 2, btn.top, 34);
+  // seed drop animation
+  const seed = document.createElement("div");
+  seed.className = "seedDrop";
+  seed.textContent = "🌱";
+  document.body.append(seed);
+  setTimeout(() => seed.remove(), 1200);
+  $(".qdFoot", el).innerHTML =
+    `<p class="doneNote big">${line("done")} <b>+${gain} XP</b></p>`;
+  setTimeout(
+    () => {
+      close();
+      rerender();
+      if (leveled) openLevelUp();
+      else if (badges.length) openBadge(badges[0]);
+    },
+    reduced() ? 300 : 1100,
+  );
+}
+
+// ---------- Check-in (3 taps) ----------
+function openCheckin() {
+  const s = get();
+  const cards = (s.deals[today()] || [])
+    .map((id) => s.quests[id])
+    .filter(Boolean);
+  let st = 0;
+  const ans = { done: [], feel: "", met: null };
+  const { el, close } = sheet(
+    `<div class="checkinSheet"><div class="ciBar"><i class="on"></i><i></i><i></i></div><div class="ciBody"></div></div>`,
+  );
+  const body = $(".ciBody", el);
+  const bar = () =>
+    $$(".ciBar i", el).forEach((x, k) => x.classList.toggle("on", k <= st));
+  const steps = [
+    () => {
+      body.innerHTML = `<div class="ciQ"><div class="ciClover">${cloverSVG("happy", 52)}</div><h3>Did you do any of today's cards?</h3></div>
+      <div class="ciOpts">${cards.map((c) => `<button class="ciOpt ${c.status === "done" ? "on" : ""}" data-id="${c.id}"><span class="dd d-${c.diff}"></span>${esc(c.title)}</button>`).join("")}<button class="ciOpt" data-none>Not today, that's fine</button></div>
+      <button class="btn primary" id="ciNext">Next ${icon("arrow")}</button>`;
+      $$(".ciOpt[data-id]", body).forEach(
+        (b) => (b.onclick = () => (b.classList.toggle("on"), buzz("light"))),
+      );
+      $(".ciOpt[data-none]", body).onclick = () => (
+        (ans.done = []),
+        (st = 1),
+        bar(),
+        steps[1]()
+      );
+      $("#ciNext", body).onclick = () => {
+        ans.done = $$(".ciOpt.on[data-id]", body).map((b) => b.dataset.id);
+        st = 1;
+        bar();
+        steps[1]();
+      };
+    },
+    () => {
+      body.innerHTML = `<div class="ciQ"><div class="ciClover">${cloverSVG("think", 52)}</div><h3>How did it feel?</h3></div><div class="feels">${["😬", "😐", "🙂", "😄", "🤩"].map((f) => `<button data-f="${f}">${f}</button>`).join("")}</div>`;
+      $$(".feels button", body).forEach(
+        (b) =>
+          (b.onclick = () => {
+            ans.feel = b.dataset.f;
+            buzz("light");
+            b.classList.add("on");
+            setTimeout(() => ((st = 2), bar(), steps[2]()), 260);
+          }),
+      );
+    },
+    () => {
+      body.innerHTML = `<div class="ciQ"><div class="ciClover">${cloverSVG("wow", 52)}</div><h3>Meet anyone new?</h3></div><div class="ciOpts row"><button class="ciOpt" data-m="1">Yes 🙌</button><button class="ciOpt" data-m="0">Not today</button></div>`;
+      $$("[data-m]", body).forEach(
+        (b) =>
+          (b.onclick = () => {
+            ans.met = b.dataset.m === "1";
+            finishCheckin(ans, cards);
+            close();
+            if (ans.met)
+              setTimeout(
+                () => import("./views.js").then((m) => m.openAddPerson()),
+                350,
+              );
+          }),
+      );
+    },
+  ];
+  steps[0]();
+}
+function finishCheckin(ans, cards) {
+  set((s) => {
+    s.checkins[today()] = { done: ans.done, feel: ans.feel, met: ans.met };
+    s.ledger.push({
+      id: uid(),
+      type: "checkin",
+      at: Date.now(),
+      text: `Check-in ${ans.feel}`,
+      kind: "checkin",
+    });
+    addXP(s, XP.checkin);
+    for (const id of ans.done) {
+      const q = s.quests[id];
+      if (q && q.status !== "done") {
+        q.status = "done";
+        q.doneAt = Date.now();
+        const seed = {
+          id: uid(),
+          type: "seed",
+          at: Date.now(),
+          questId: id,
+          kind: q.kind,
+          diff: q.diff,
+          text: q.title,
+          xp: XP[q.diff],
+        };
+        q.seedId = seed.id;
+        s.ledger.push(seed);
+        addXP(s, XP[q.diff]);
+        (s.feedback[q.kind] ||= { done: 0, skipped: 0, wins: 0 }).done++;
+      }
+    }
+    const missed = cards.filter(
+      (c) => !ans.done.includes(c.id) && c.status !== "done",
+    );
+    for (const c of missed)
+      (s.feedback[c.kind] ||= { done: 0, skipped: 0, wins: 0 }).skipped += 0.3;
+  });
+  buzz("success");
+  toast(`Checked in ${ans.feel} · +${XP.checkin} XP`, "good");
+  rerender();
+}
+
+// ---------- Something lucky happened ----------
+export function openWin(seedId) {
+  const s = get();
+  const seeds = [...s.ledger]
+    .reverse()
+    .filter((e) => e.type === "seed")
+    .slice(0, 12);
+  let pick = seedId || null;
+  const { el, close } = sheet(
+    `
+  <div class="winSheet">
+    <div class="winHead"><span class="big">🌸</span><h2>Something came <em>back!</em></h2><p class="sub">A reply, an invite, an intro, a yes. Luck shows up late, so credit the seed.</p></div>
+    <label class="field area"><textarea id="winTxt" rows="2" placeholder="e.g. Maya replied and invited me to a screening"></textarea></label>
+    <div class="chips">${["Got a reply", "Got an intro", "Got invited", "Got selected", "Got paid work"].map((c) => `<button class="chip" data-w="${c}">${c}</button>`).join("")}</div>
+    <h4 class="mini">Which seed led to it?</h4>
+    <div class="seedPick">${seeds.length ? seeds.map((e) => `<button class="seedOpt ${pick === e.id ? "on" : ""}" data-id="${e.id}"><span>🌱</span><span><b>${esc(e.text)}</b><small>${new Date(e.at).toLocaleDateString()}</small></span></button>`).join("") : `<p class="sub">No seeds yet. Do a quest and the next win can trace back to it.</p>`}<button class="seedOpt ${seeds.length ? "" : "on"}" data-id=""><span>🍀</span><span><b>Not sure / pure luck</b></span></button></div>
+    <button class="btn coral wide" id="saveWin">Log the win ${icon("check")}</button>
+  </div>`,
+    { tall: true },
+  );
+  $$(".chips .chip", el).forEach(
+    (c) =>
+      (c.onclick = () => (
+        ($("#winTxt", el).value = c.dataset.w),
+        buzz("light")
+      )),
+  );
+  $$(".seedOpt", el).forEach(
+    (b) =>
+      (b.onclick = () => {
+        pick = b.dataset.id || null;
+        $$(".seedOpt", el).forEach((x) => x.classList.toggle("on", x === b));
+        buzz("light");
+      }),
+  );
+  $("#saveWin", el).onclick = () => {
+    const text = $("#winTxt", el).value.trim() || "Something lucky happened";
+    const note = apply({ type: "log_win", text, seedId: pick });
+    buzz("success");
+    confetti(innerWidth / 2, innerHeight / 2, 40);
+    close();
+    toast(note + ` · +${XP.win} XP`, "gold");
+    setTimeout(() => go("garden"), 400);
+  };
+}
+
+// ---------- Level, streak, badges ----------
+function openLevel() {
+  const lv = level();
+  const s = get();
+  sheet(
+    `<div class="levelSheet"><div class="lvlBadge"><span>${lv.index}</span></div><h2>${lv.name}</h2><p class="sub">${s.xp} XP · ${lv.next ? `${lv.toNext} XP to ${lv.next}` : "Top level. You are the luck engine."}</p><div class="lvlBar"><i style="width:${lv.progress * 100}%"></i></div>
+  <h4 class="mini">How XP works</h4><ul class="xpList"><li>🟡 Easy win <b>+${XP.easy}</b></li><li>🔵 Stretch <b>+${XP.stretch}</b></li><li>🟣 Wild card <b>+${XP.wild}</b></li><li>🌸 Something came back <b>+${XP.win}</b></li><li>💬 Daily question <b>+${XP.question}</b></li><li>🌙 Check-in <b>+${XP.checkin}</b></li></ul>
+  <h4 class="mini">Badges</h4><div class="badges">${Object.entries(BADGES)
+    .map(
+      ([k, b]) =>
+        `<div class="badge ${s.badges.includes(k) ? "on" : ""}"><span>${s.badges.includes(k) ? "🏅" : "🔒"}</span><b>${b.title}</b><small>${b.body}</small></div>`,
+    )
+    .join("")}</div></div>`,
+    { tall: true },
+  );
+}
+function openStreak() {
+  const s = get();
+  const days = [...Array(28)].map((_, k) => {
+    const d = new Date(Date.now() - (27 - k) * 86400000);
+    const key = today(d);
+    const on = s.ledger.some((e) => today(new Date(e.at)) === key);
+    return `<i class="${on ? "on" : ""} ${key === today() ? "now" : ""}" title="${key}"></i>`;
+  });
+  sheet(
+    `<div class="streakSheet"><div class="sunBig">☀️<b>${streak()}</b></div><h2>Day streak</h2><p class="sub">Any seed, answer or check-in keeps the sun up. Rest days count. You have <b>${s.restTokens}</b> rest tokens this month.</p><div class="cal">${days.join("")}</div><button class="btn ghost wide" id="rest">🌙 Use a rest day today</button></div>`,
+  ).el.querySelector("#rest").onclick = (e) => {
+    if (get().restTokens < 1) return toast("No rest tokens left this month");
+    set((s) => {
+      s.restTokens--;
+      s.ledger.push({
+        id: uid(),
+        type: "rest",
+        at: Date.now(),
+        text: "Rest day",
+        kind: "rest",
+      });
+    });
+    e.target.textContent = "Rest day logged. Proud of you. 🌙";
+    rerender();
+  };
+}
+function openLevelUp() {
+  const lv = level();
+  buzz("heavy");
+  confetti(innerWidth / 2, innerHeight * 0.35, 60);
+  sheet(
+    `<div class="levelUp"><div class="burst"></div><div class="lvlBadge big"><span>${lv.index}</span></div><p class="eyebrow">Level up!</p><h2>You're a <em>${lv.name}</em></h2><p class="sub">Your luck surface is growing. Clover will deal bolder long shots now.</p><button class="btn primary wide" data-close>Let's go ${icon("arrow")}</button></div>`,
+  );
+}
+function openBadge(k) {
+  const b = BADGES[k];
+  confetti(innerWidth / 2, innerHeight * 0.4, 26);
+  sheet(
+    `<div class="levelUp"><div class="medal">🏅</div><p class="eyebrow">New badge</p><h2>${b.title}</h2><p class="sub">${b.body}</p><button class="btn primary wide" data-close>Nice ${icon("arrow")}</button></div>`,
+  );
+}
+
+// ---------- Clover chat ----------
+export async function openChat(prefill = "") {
+  const ai = await aiStatus();
+  const s = get();
+  const { el } = sheet(
+    `
+  <div class="chat">
+    <header class="chatHead"><div class="chClover">${cloverSVG("happy", 44)}</div><div><b>Clover</b><small>${ai ? "● Claude-powered · drafts, ideas, logging" : "● On-device · drafts, ideas, logging"}</small></div><button class="iconBtn" data-close aria-label="Close">${icon("close")}</button></header>
+    <div class="log" aria-live="polite"></div>
+    <div class="chatChips"></div>
+    <form class="composer"><button type="button" class="iconBtn mic" aria-label="Speak">${icon("mic")}</button><textarea rows="1" placeholder="Ask Clover anything…" aria-label="Message Clover"></textarea><button class="iconBtn sendBtn" aria-label="Send">${icon("send")}</button></form>
+  </div>`,
+    { tall: true, cls: "chatSheet" },
+  );
+  const log = $(".log", el),
+    chips = $(".chatChips", el),
+    ta = $("textarea", el);
+  const bubble = (m) => {
+    const b = document.createElement("div");
+    b.className = "msg " + (m.from === "me" ? "me" : "cl");
+    b.innerHTML =
+      (m.from === "me"
+        ? ""
+        : `<span class="mAv">${cloverSVG("happy", 26)}</span>`) +
+      `<p>${esc(m.text).replace(/\n/g, "<br>")}</p>` +
+      (m.receipt ? `<span class="receipt">${m.receipt}</span>` : "");
+    log.append(b);
+    log.scrollTop = log.scrollHeight;
+  };
+  const setChips = (list) => {
+    chips.innerHTML = (list || [])
+      .map((c) => `<button class="chip">${esc(c)}</button>`)
+      .join("");
+    $$(".chip", chips).forEach((c) => (c.onclick = () => send(c.textContent)));
+  };
+  (s.chat.length ? s.chat.slice(-20) : []).forEach(bubble);
+  if (!s.chat.length) {
+    const hi = {
+      from: "clover",
+      text: `Hey ${s.profile.name || "there"} 🍀 I'm your luck sidekick. I can draft messages, give you a quest, log someone you met (“Met Sam, a producer, at the screening”), or trace a win.`,
+    };
+    bubble(hi);
+    set((st) => void st.chat.push(hi));
+  }
+  setChips([
+    "What should I do next?",
+    "Draft a follow-up",
+    "How am I doing?",
+    "I got a reply!",
+  ]);
+
+  async function send(text) {
+    text = text.trim();
+    if (!text) return;
+    ta.value = "";
+    ta.style.height = "";
+    const me = { from: "me", text, at: Date.now() };
+    bubble(me);
+    set((st) => void st.chat.push(me));
+    setChips([]);
+    const typing = document.createElement("div");
+    typing.className = "msg cl typing";
+    typing.innerHTML = `<span class="mAv">${cloverSVG("think", 26)}</span><p><i></i><i></i><i></i></p>`;
+    log.append(typing);
+    log.scrollTop = log.scrollHeight;
+    const out = await ask(text);
+    await new Promise((r) => setTimeout(r, out.ai ? 0 : 450));
+    typing.remove();
+    const receipts = (out.actions || []).map((a) => apply(a)).filter(Boolean);
+    if (out.reroll) {
+      const id = (get().deals[today()] || []).find(
+        (x) =>
+          get().quests[x]?.diff === out.reroll &&
+          get().quests[x]?.status === "open",
+      );
+      if (id)
+        (await swap(id, true),
+          receipts.push("Swapped your " + out.reroll + " card 🃏"));
+    }
+    const msg = {
+      from: "clover",
+      text: out.reply,
+      receipt: receipts.join(" · "),
+      at: Date.now(),
+    };
+    bubble(msg);
+    set((st) => void st.chat.push(msg));
+    setChips(out.chips);
+    if (receipts.length) buzz("success");
+    if (/open my board/i.test(text)) go("board");
+    if (/show my garden/i.test(text)) go("garden");
+    if (/log a win/i.test(text)) openWin();
+    if (tab === "today") rerender();
+  }
+  $(".composer", el).onsubmit = (e) => (e.preventDefault(), send(ta.value));
+  ta.onkeydown = (e) =>
+    e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send(ta.value));
+  ta.oninput = () => (
+    (ta.style.height = "auto"),
+    (ta.style.height = Math.min(120, ta.scrollHeight) + "px")
+  );
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = $(".mic", el);
+  if (!Rec) mic.remove();
+  else
+    mic.onclick = () => {
+      const r = new Rec();
+      r.interimResults = true;
+      mic.classList.add("rec");
+      r.onresult = (e) =>
+        (ta.value = [...e.results].map((x) => x[0].transcript).join(""));
+      r.onend = () => (mic.classList.remove("rec"), ta.value && send(ta.value));
+      r.start();
+    };
+  if (prefill) {
+    ta.value = prefill;
+    ta.oninput();
+  }
+  setTimeout(() => ta.focus(), 300);
+}
+
+export function paintStats() {
+  const a = $("#stXP"),
+    b = $("#stStreak"),
+    c = $("#stLuck");
+  if (a) countUp(a, get().xp);
+  if (b) b.textContent = streak();
+  if (c) countUp(c, surface().score);
+}
+export { fmtDate };

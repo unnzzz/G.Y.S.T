@@ -1,69 +1,199 @@
+// End-to-end walk through onboarding and every screen.
+// Run the server (npm start), then: BASE_URL=http://localhost:3000 node test.mjs
+// Set SHOTS=dir to save screenshots. Set CHROME to a Chromium path if needed.
 import { chromium } from "playwright";
-const b = await chromium.launch({
-  executablePath: process.env.CHROME || "/usr/bin/chromium",
-  args: ["--no-sandbox"],
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+
+const BASE = process.env.BASE_URL || "http://localhost:3000";
+const SHOTS = process.env.SHOTS;
+if (SHOTS) await mkdir(SHOTS, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || undefined,
 });
-try {
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
-  p.setDefaultTimeout(10000);
-  p.on("pageerror", console.error);
-  await p.goto(process.env.BASE_URL || "http://localhost:5173");
-  await p.waitForSelector(".hero");
-  await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({ path: "/tmp/web.png" });
-  await p.setViewportSize({ width: 390, height: 844 });
-  await p.screenshot({ path: "/tmp/mobile.png" });
-  const click = (t) => p.getByText(t, { exact: true }).last().click(),
-    fill = (k, s) => p.locator("[name=" + k + "]").fill(s);
-  await click("Get started");
-  await fill("goal", "Film director");
-  await click("Let’s go");
-  await click("I’ve directed a film");
-  await click("Build a crew");
-  await fill("name", "Test");
-  await fill("city", "Ann Arbor");
-  await click("Preview my plan");
-  await click("Deal my cards");
-  await click("View quest");
-  await click("Mark done ✓");
-  await click("Plant a seed");
-  await click("Ledger");
-  await click("Something lucky happened");
-  await fill("text", "Got invited");
-  await click("Save win");
-  await p.reload();
-  await click("Ledger");
-  await p.getByText(/Got invited/).waitFor();
-  await click("Board");
-  await click("＋ Pin a dream");
-  for (let k of ["wish", "outcome", "obstacle", "plan"]) await fill(k, k);
-  await click("Pin it");
-  await click("Add to today");
-  await click("Answer");
-  await fill("answer", "Jaws");
-  await click("Create quest");
-  await p.getByText("Explore Jaws").waitFor();
-  await click("People");
-  await p.locator(".node button, button.node").first().click();
-  await p.keyboard.press("Escape");
-  for (const name of ["Mel", "Sid"]) {
-    await click("＋ Add someone");
-    await fill("name", name);
-    await fill("place", "Studio");
-    await fill("note", "Editor");
-    if (name === "Sid") await p.locator("[name=via]").selectOption("0");
-    await click("Save");
-  }
-  await p.reload();
-  await click("People");
-  await p.locator(".tree [data-act='person:1']").click();
-  if ((await p.locator("[name=via]").inputValue()) !== "0")
-    throw Error("Introduction lost");
-  await p.keyboard.press("Escape");
-  await p.locator(".tree [data-act='person:0']").click();
-  if ((await p.locator("[name=via] option").count()) !== 1)
-    throw Error("Cycle allowed");
-  console.log("Passed");
-} finally {
-  await b.close();
-}
+const page = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  reducedMotion: process.env.MOTION ? "no-preference" : "reduce",
+});
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+let n = 0;
+const shot = async (name) =>
+  SHOTS &&
+  page.screenshot({
+    path: `${SHOTS}/${String(++n).padStart(2, "0")}-${name}.png`,
+  });
+const next = () => page.locator(".obPage:last-child .next").click();
+const wait = (ms) => page.waitForTimeout(ms);
+
+await page.goto(BASE + "/");
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+await wait(900);
+await shot("hello");
+await next();
+await wait(500);
+await page.fill("#nm", "Adi");
+await wait(700);
+await shot("name");
+await next();
+await wait(500);
+for (const s of ["creative", "career"])
+  await page.click(`.obPage:last-child .sticker[data-id="${s}"]`);
+await wait(500);
+await shot("sectors");
+await next();
+await wait(500);
+await page.fill("#goal", "Become a film director");
+await wait(600);
+await shot("goal");
+assert.match(await page.locator(".detect").textContent(), /Film/);
+await next();
+await wait(500);
+await shot("stage");
+await page.click('.obPage:last-child .stage[data-s="1"]');
+await wait(2200);
+await shot("map");
+assert.ok((await page.locator(".obPage:last-child .target").count()) >= 4);
+await next();
+await wait(500);
+await page.locator("#bold").fill("2");
+await page.click('.obPage:last-child .seg button[data-m="15"]');
+await wait(400);
+await shot("bold");
+await next();
+await wait(500);
+await page.fill("#city", "Ann Arbor");
+await wait(300);
+await shot("city");
+await next();
+await wait(3500);
+await shot("deal-backs");
+for (const c of await page.locator(".flip").all()) await c.click();
+await wait(1000);
+await shot("deal-flipped");
+await next();
+await wait(1200);
+
+// Force light theme for consistent screenshots; night is checked at the end.
+await page.evaluate(() => {
+  const k = "gyst.v2";
+  const s = JSON.parse(localStorage[k]);
+  s.profile.theme = "light";
+  localStorage[k] = JSON.stringify(s);
+});
+await page.reload();
+await wait(1200);
+// Today
+await shot("today");
+if (errors.length) console.log(errors);
+assert.equal(await page.locator(".qcard").count(), 3);
+await shot("today");
+if (SHOTS)
+  await page.screenshot({
+    path: `${SHOTS}/${String(++n).padStart(2, "0")}-today-full.png`,
+    fullPage: true,
+  });
+// Quest detail
+await page.locator(".qcard").first().click();
+await wait(700);
+await shot("quest");
+await page.locator(".steps button").first().click();
+await page.click("#doit");
+await wait(1800);
+await shot("after-done");
+await page.keyboard.press("Escape");
+await wait(500);
+assert.equal(await page.locator(".qcard.done").count(), 1);
+// Daily question
+await page.locator(".question .chip").first().click();
+await wait(600);
+// Check-in
+await page.click("#checkin");
+await wait(600);
+await shot("checkin-1");
+await page.click("#ciNext");
+await wait(400);
+await page.locator(".feels button").nth(3).click();
+await wait(700);
+await shot("checkin-3");
+await page.locator('[data-m="1"]').click();
+await wait(900);
+await page.fill("#pn", "Maya Chen");
+await page.fill("#pr", "Editor");
+await page.fill("#pw", "AAFF screening");
+await page.fill("#ph", "Loves long takes");
+await shot("add-person");
+await page.click("#saveP");
+await wait(1200);
+await shot("people");
+// Clover chat
+await page.click(".tabClover");
+await wait(700);
+await page.fill(
+  ".composer textarea",
+  "Met Sam Ortiz, a producer, at the film night",
+);
+await page.keyboard.press("Enter");
+await wait(1500);
+await page.fill(".composer textarea", "How am I doing?");
+await page.keyboard.press("Enter");
+await wait(1500);
+await shot("chat");
+assert.ok((await page.locator(".receipt").count()) >= 1);
+await page.keyboard.press("Escape");
+await wait(500);
+// Win
+await page.click('[data-tab="today"]');
+await wait(500);
+await page.click("#lucky");
+await wait(600);
+await page.locator(".seedOpt").first().click();
+await page.fill("#winTxt", "Maya replied and invited me to a screening");
+await shot("win");
+await page.click("#saveWin");
+await wait(1500);
+await shot("garden");
+assert.ok((await page.locator(".plant.bloom").count()) >= 1);
+// Board
+await page.click('[data-tab="board"]');
+await wait(500);
+await page.click("#addPin");
+await wait(600);
+await page.fill("#w", "I direct films people talk about");
+await page.fill("#o", "My short plays at AAFF");
+await page.fill("#ob", "I don't show my work");
+await page.fill("#pl", "If I finish a cut, I post 30 seconds that night");
+await page.click("#save");
+await wait(900);
+await page.locator(".polaroid").first().click({ force: true }); // pins sway on purpose
+await wait(900);
+await shot("board");
+// Profile + letter
+await page.click('[data-tab="today"]');
+await wait(500);
+await page.click(".avatar");
+await wait(700);
+await shot("profile");
+await page.keyboard.press("Escape");
+await wait(400);
+await page.evaluate(() => import("/src/views.js").catch(() => null));
+await page.click('[data-tab="garden"]');
+await wait(500);
+await page.click("#letter");
+await wait(800);
+await shot("letter");
+await page.keyboard.press("Escape");
+// Night
+await page.evaluate(() => document.body.classList.add("night"));
+await page.click('[data-tab="today"]');
+await wait(600);
+await shot("today-night");
+
+assert.deepEqual(errors, []);
+await browser.close();
+console.log(
+  "ok: onboarding and all screens",
+  SHOTS ? `(${n} screenshots in ${SHOTS})` : "",
+);

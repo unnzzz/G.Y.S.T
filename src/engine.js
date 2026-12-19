@@ -1,0 +1,804 @@
+// The luck engine (local v1). A ranking rule picks the quests; words come from templates,
+// or from Claude when the server has a key. It never invents opportunities: live ones
+// come from feeds, the rest are actions on things the user already has.
+import { get, today, daysAgo, uid } from "./store.js";
+
+export const SECTORS = [
+  { id: "career", label: "Career", emoji: "💼", color: "butter" },
+  { id: "creative", label: "Creative work", emoji: "🎬", color: "lilac" },
+  { id: "money", label: "Money", emoji: "🪙", color: "mint" },
+  { id: "friends", label: "Friends", emoji: "🫶", color: "peach" },
+  { id: "love", label: "Love", emoji: "💌", color: "coral" },
+  { id: "city", label: "Home & city", emoji: "🏙️", color: "sky" },
+  { id: "health", label: "Health & energy", emoji: "🌿", color: "mint" },
+];
+export const sector = (id) => SECTORS.find((s) => s.id === id) || SECTORS[0];
+
+export const GOAL_IDEAS = {
+  career: [
+    "Land a better job",
+    "Get promoted this year",
+    "Switch into tech",
+    "Start a business",
+  ],
+  creative: [
+    "Become a film director",
+    "Grow my design practice",
+    "Release music",
+    "Publish my writing",
+  ],
+  money: [
+    "Build a side income",
+    "Get a raise",
+    "Win a grant",
+    "Save for a big move",
+  ],
+  friends: [
+    "Find my people in a new city",
+    "Host more",
+    "Rekindle old friendships",
+  ],
+  love: ["Meet someone new", "Get out more"],
+  city: ["Find a better place to live", "Feel at home in my city"],
+  health: ["Build an energy routine", "Find a sport crew"],
+};
+
+const DOMAINS = [
+  [
+    "film",
+    /film|director|movie|cinema|screenplay|screenwrit|documentar|short film|filmmaker|actor|acting/i,
+    "creative",
+    "director",
+  ],
+  [
+    "music",
+    /music|band|song|album|producer|dj|singer|rapper/i,
+    "creative",
+    "musician",
+  ],
+  [
+    "writing",
+    /writ|author|novel|book|poet|newsletter|journalis|substack/i,
+    "creative",
+    "writer",
+  ],
+  [
+    "design",
+    /design|ux|ui|illustrat|artist|art |photograph|brand/i,
+    "creative",
+    "designer",
+  ],
+  [
+    "founder",
+    /start(ing)? a (business|company|startup)|founder|startup|launch|side (hustle|business)|my own business/i,
+    "career",
+    "founder",
+  ],
+  [
+    "tech",
+    /tech|engineer|developer|software|coding|data|ai |product manager|pm role/i,
+    "career",
+    "engineer",
+  ],
+  [
+    "job",
+    /job|career|promot|hired|role|work|interview|raise/i,
+    "career",
+    "professional",
+  ],
+  [
+    "money",
+    /money|income|save|saving|grant|invest|debt|raise|salary|financ/i,
+    "money",
+    "builder",
+  ],
+  [
+    "friends",
+    /friend|people|community|social|host|crew|lonely|new city/i,
+    "friends",
+    "friend",
+  ],
+  [
+    "love",
+    /love|date|dating|partner|relationship|someone new/i,
+    "love",
+    "romantic",
+  ],
+  ["city", /home|apartment|flat|move|city|neighbo/i, "city", "neighbour"],
+  [
+    "health",
+    /health|energy|fit|run|gym|sport|sleep|yoga|climb/i,
+    "health",
+    "athlete",
+  ],
+];
+
+export function detect(goal = "") {
+  for (const [id, re, sec, role] of DOMAINS)
+    if (re.test(goal)) return { domain: id, sector: sec, role };
+  return { domain: "general", sector: null, role: "you" };
+}
+
+const TARGETS = {
+  film: [
+    "Finish your next short and take it to festivals",
+    "Build a crew circle: DP, editor, sound",
+    "Get seen by programmers and curators",
+    "Find a producer or a mentor",
+    "Land paid directing gigs: music videos, ads",
+  ],
+  music: [
+    "Finish and release one track a month",
+    "Play to real rooms: open mics, showcases",
+    "Find collaborators and a producer",
+    "Get on curators' radar",
+    "Turn listeners into a mailing list",
+  ],
+  writing: [
+    "Ship one piece in public every week",
+    "Get into editors' inboxes",
+    "Find a writing circle",
+    "Pitch bigger outlets",
+    "Apply for residencies and fellowships",
+  ],
+  design: [
+    "Post work in progress weekly",
+    "Get in front of studios you admire",
+    "Build a peer critique circle",
+    "Take one stretch client",
+    "Enter one showcase or award",
+  ],
+  founder: [
+    "Talk to 20 potential customers",
+    "Find a co-founder or first collaborator",
+    "Get seen at founder events",
+    "Line up advisors and angels",
+    "Ship something people can pay for",
+  ],
+  tech: [
+    "Warm up 10 people at target companies",
+    "Ship a public project",
+    "Get seen at meetups and hackathons",
+    "Find a mentor a step ahead",
+    "Apply to roles with a warm intro",
+  ],
+  job: [
+    "Warm up people at companies you want",
+    "Make your work findable",
+    "Show up where hiring managers are",
+    "Find a mentor or sponsor",
+    "Apply with a warm intro, not cold",
+  ],
+  money: [
+    "Find one new income channel",
+    "Claim money you're owed: benefits, grants",
+    "Ask for the raise with data",
+    "Get advice from someone a step ahead",
+    "Apply for grants and prizes",
+  ],
+  friends: [
+    "Show up to the same thing twice",
+    "Host a small, regular thing",
+    "Revive three dormant ties",
+    "Join one club with a weekly rhythm",
+    "Say yes to the odd invite",
+  ],
+  love: [
+    "Be in more rooms: classes, clubs, events",
+    "Ask friends to bring a friend",
+    "Refresh how you show up",
+    "Try one new scene a month",
+  ],
+  city: [
+    "Get on the right waitlists",
+    "Know your neighbourhood people",
+    "Find the third places you love",
+    "Scout the next neighbourhood",
+  ],
+  health: [
+    "Find a crew that trains together",
+    "Lock in a weekly rhythm",
+    "Try one new sport a month",
+    "Find a coach or a role model",
+  ],
+  general: [
+    "Meet more people in your field",
+    "Make your work findable",
+    "Show up to new rooms",
+    "Find a mentor",
+    "Take one long shot a week",
+  ],
+};
+export const targetsFor = (domain) =>
+  (TARGETS[domain] || TARGETS.general).map((t, i) => ({
+    id: "t" + i,
+    text: t,
+    on: i < 4,
+  }));
+
+// Daily questions that turn answers into quests. Each has chips for a one-tap answer.
+const QUESTIONS = {
+  film: [
+    {
+      q: "What did you last watch in a theatre? Did you love it?",
+      chips: ["Loved it", "It was fine", "Didn't love it"],
+      spawn: "credit",
+    },
+    {
+      q: "Which scene from your last short would you reshoot?",
+      chips: ["The opening", "A dialogue scene", "The ending"],
+      spawn: "workshop",
+    },
+    {
+      q: "Who in your circle hasn't heard about your next project?",
+      chips: ["An old classmate", "A former boss", "A friend in media"],
+      spawn: "update",
+    },
+  ],
+  general: [
+    {
+      q: "Who did you learn something from this week?",
+      chips: ["A colleague", "Someone online", "A friend"],
+      spawn: "thanks",
+    },
+    {
+      q: "Where did something interesting almost happen this month?",
+      chips: ["At an event", "Online", "At work"],
+      spawn: "revisit",
+    },
+    {
+      q: "What's one thing you made that nobody has seen yet?",
+      chips: ["A draft", "A side project", "An idea"],
+      spawn: "show",
+    },
+    {
+      q: "Whose career would you copy if you could?",
+      chips: ["Someone famous", "Someone I know", "Not sure yet"],
+      spawn: "study",
+    },
+  ],
+};
+export function questionFor(date = today()) {
+  const s = get();
+  const pool = [...(QUESTIONS[s.profile.domain] || []), ...QUESTIONS.general];
+  const n = [...date].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return pool[n % pool.length];
+}
+
+// Quest kinds from the luck channels: ask, show up, show, apply, give, explore, follow through.
+export const KINDS = {
+  ask: { label: "Ask", icon: "✉️" },
+  show_up: { label: "Show up", icon: "🎟️" },
+  show: { label: "Show", icon: "✨" },
+  apply: { label: "Apply", icon: "📮" },
+  give: { label: "Give", icon: "🎁" },
+  explore: { label: "Explore", icon: "🧭" },
+  follow: { label: "Follow through", icon: "🔁" },
+};
+
+const T = (o) => o;
+// {kind, diff, min, title, why, steps, draft?, link?, hold?}
+const TEMPLATES = [
+  T({
+    id: "dormant",
+    kind: "ask",
+    diff: "easy",
+    min: 5,
+    title: (c) =>
+      `Message someone from ${c.past || "an old class"} who works near ${c.field}`,
+    why: () => "Old ties bring news your current circle doesn't have.",
+    steps: [
+      "Pick one name you haven't spoken to in a year",
+      "Send the 3-line note",
+      "Log it here",
+    ],
+    draft: (c) =>
+      `Hi! It's ${c.name}. I'm working towards ${c.goalLc} and remembered you're in ${c.field} now. Would love to hear what you're working on. Coffee or a 15-min call sometime this month?`,
+  }),
+  T({
+    id: "thanks",
+    kind: "give",
+    diff: "easy",
+    min: 5,
+    title: () => "Send one specific thank-you",
+    why: () => "Specific gratitude is the cheapest way to stay memorable.",
+    steps: [
+      "Think of someone who helped you this year",
+      "Name the exact thing they did",
+      "Send it",
+    ],
+    draft: (c) =>
+      `Hey, random thought: the advice you gave me about ${c.field} has stuck with me. Thank you. ${c.name}`,
+  }),
+  T({
+    id: "wip",
+    kind: "show",
+    diff: "easy",
+    min: 10,
+    title: (c) => `Post 30 seconds of work in progress`,
+    why: () => "People can't think of you for things they've never seen.",
+    steps: [
+      "Pick a rough cut, sketch or draft",
+      "Write one line on what you're trying",
+      "Post it where your field hangs out",
+    ],
+  }),
+  T({
+    id: "intro2",
+    kind: "give",
+    diff: "stretch",
+    min: 15,
+    title: () => "Introduce two people who should know each other",
+    why: () =>
+      "Connectors get remembered when the next opportunity comes round.",
+    steps: [
+      "Pick two people with a shared interest",
+      "Ask each if they're open to it",
+      "Send a short double-opt-in intro",
+    ],
+  }),
+  T({
+    id: "credit",
+    kind: "ask",
+    diff: "stretch",
+    min: 10,
+    title: (c) => `Tell someone whose work you loved exactly why`,
+    why: () => "A narrow, genuine note from a peer gets read.",
+    steps: [
+      "Find the person behind the part you loved",
+      "Find their public work contact",
+      "Send 4 lines, no ask",
+    ],
+    draft: (c) =>
+      `Hi, I'm ${c.name}, a ${c.role} working on ${c.goalLc}. I just saw your work and the way you handled it has stayed with me. No ask, just wanted you to know it landed.`,
+  }),
+  T({
+    id: "volunteer",
+    kind: "show_up",
+    diff: "stretch",
+    min: 20,
+    title: (c) => `Volunteer at a ${c.field} event in ${c.city || "your city"}`,
+    why: () =>
+      "Volunteers get passes and work beside the people running the room.",
+    steps: [
+      "Search for upcoming festivals, conferences or meetups",
+      "Find the volunteer form",
+      "Sign up for one shift",
+    ],
+    link: (c) =>
+      `https://www.google.com/search?q=${encodeURIComponent(`${c.field} volunteer ${c.city || ""} 2027`)}`,
+  }),
+  T({
+    id: "meetup",
+    kind: "show_up",
+    diff: "easy",
+    min: 5,
+    title: (c) => `RSVP to one ${c.field} meetup this month`,
+    why: () =>
+      "Showing up twice to the same room turns strangers into a circle.",
+    steps: ["Pick one event", "RSVP", "Add it to your calendar"],
+    link: (c) =>
+      `https://www.google.com/search?q=${encodeURIComponent(`${c.field} meetup ${c.city || ""}`)}`,
+  }),
+  T({
+    id: "onequestion",
+    kind: "ask",
+    diff: "wild",
+    min: 15,
+    title: (c) => `Email someone 10 years ahead of you one narrow question`,
+    why: () =>
+      "A narrow question can be answered in one reply. A vague one can't.",
+    steps: [
+      "Pick someone whose path you'd copy",
+      "Find a verified public contact",
+      "Ask one question you can't Google",
+    ],
+    draft: (c) =>
+      `Hi, I'm ${c.name}, working towards ${c.goalLc}. One question, if you have a minute: what was the single move that got you your first real break? I'd be grateful for a one-line answer.`,
+  }),
+  T({
+    id: "apply_long",
+    kind: "apply",
+    diff: "wild",
+    min: 30,
+    title: (c) => `Start one application you think is out of reach`,
+    why: () =>
+      "Long shots compound: even a no puts your name in front of a jury.",
+    steps: [
+      "Find a grant, fellowship, residency or competition",
+      "Read the brief",
+      "Draft the first paragraph today",
+    ],
+    link: (c) =>
+      `https://www.google.com/search?q=${encodeURIComponent(`${c.field} fellowship OR grant OR residency open call 2027`)}`,
+  }),
+  T({
+    id: "pitch",
+    kind: "show",
+    diff: "wild",
+    min: 30,
+    title: (c) => `Pitch a talk, panel or showcase slot`,
+    why: () => "Speakers get approached; attendees do the approaching.",
+    steps: [
+      "Find one call for speakers or submissions",
+      "Write a 3-line pitch",
+      "Submit it",
+    ],
+  }),
+  T({
+    id: "newroom",
+    kind: "explore",
+    diff: "stretch",
+    min: 30,
+    title: () => "Go to one thing far outside your field",
+    why: () => "Novel rooms are where unexpected luck lives.",
+    steps: [
+      "Pick a lecture, club or class in a different world",
+      "Go",
+      "Talk to one person there",
+    ],
+  }),
+  T({
+    id: "newroute",
+    kind: "explore",
+    diff: "easy",
+    min: 10,
+    title: () => "Take a new route and work from a new spot",
+    why: () => "Small novelty raises the odds of noticing something.",
+    steps: [
+      "Pick a café or library you've never tried",
+      "Spend an hour there",
+      "Note one thing you noticed",
+    ],
+  }),
+  T({
+    id: "update",
+    kind: "follow",
+    diff: "easy",
+    min: 5,
+    title: () => "Send a 2-line update to someone who helped you",
+    why: () => "People who helped want to see the story continue.",
+    steps: [
+      "Pick someone who gave advice or a lead",
+      "Tell them what happened",
+      "Send",
+    ],
+    draft: (c) =>
+      `Quick update: I took your advice on ${c.field} and ${c.next || "it's moving"}. Thanks again. ${c.name}`,
+  }),
+  T({
+    id: "whoelse",
+    kind: "follow",
+    diff: "stretch",
+    min: 10,
+    title: () => "Ask your last good chat “who else should I talk to?”",
+    why: () => "Every warm chat can open two more.",
+    steps: [
+      "Reply to your last good conversation",
+      "Ask for one name",
+      "Offer to send a blurb they can forward",
+    ],
+    draft: (c) =>
+      `Thanks again for the chat. One quick ask: is there anyone else you think I should talk to about ${c.goalLc}? Happy to send a blurb you can forward.`,
+  }),
+  T({
+    id: "workshop",
+    kind: "explore",
+    diff: "stretch",
+    min: 15,
+    title: (c) => `Find a workshop or class for the skill you'd improve`,
+    why: () =>
+      "Classes put you next to people at the same stage, which is the best crew pool.",
+    steps: ["Search one workshop", "Check date and cost", "Book or save it"],
+    link: (c) =>
+      `https://www.google.com/search?q=${encodeURIComponent(`${c.field} workshop ${c.city || ""}`)}`,
+  }),
+  T({
+    id: "study",
+    kind: "explore",
+    diff: "easy",
+    min: 10,
+    title: () => "Study one person's path and note their first break",
+    why: () => "Paths repeat. Seeing one makes the next move obvious.",
+    steps: [
+      "Pick someone whose career you'd copy",
+      "Read one interview",
+      "Write down their first break",
+    ],
+  }),
+  T({
+    id: "host",
+    kind: "give",
+    diff: "wild",
+    min: 30,
+    title: (c) => `Host a small ${c.field} night: 4 people, one theme`,
+    why: () => "Hosts become the centre of the circle.",
+    steps: [
+      "Pick a date and a theme",
+      "Invite 4 people",
+      "Ask each to bring one person",
+    ],
+  }),
+  T({
+    id: "linkedin",
+    kind: "show",
+    diff: "easy",
+    min: 10,
+    title: () => "Make yourself findable: update your headline and one project",
+    why: () => "Opportunities search before they ask.",
+    steps: [
+      "Update your headline to the role you want",
+      "Add one recent project",
+      "Turn on open-to if it fits",
+    ],
+  }),
+];
+
+function ctx() {
+  const s = get();
+  const p = s.profile;
+  const fieldMap = {
+    film: "film",
+    music: "music",
+    writing: "writing",
+    design: "design",
+    founder: "startups",
+    tech: "tech",
+    job: "your industry",
+    money: "finance",
+    friends: "your community",
+    love: "your city's social scene",
+    city: "your neighbourhood",
+    health: "sport",
+    general: "your field",
+  };
+  return {
+    name: p.name || "me",
+    goal: p.goal,
+    goalLc: (p.goal || "my next chapter").replace(/^./, (c) => c.toLowerCase()),
+    role: detect(p.goal).role,
+    field: fieldMap[p.domain] || "your field",
+    city: p.city,
+  };
+}
+
+const DIFF_MIN = { easy: 0, stretch: 1, wild: 2 };
+
+// Score: fit + timeliness + effort vs time + novelty + learned yield + boldness.
+export function score(t, opts = {}) {
+  const s = get();
+  const p = s.profile;
+  const recent = Object.values(s.quests).filter(
+    (q) => q.createdAt > Date.now() - 7 * 86400000,
+  );
+  const usedTemplate = recent.some((q) => q.template === t.id);
+  const sameKindYesterday = (s.deals[daysAgo(1)] || []).some(
+    (id) => s.quests[id]?.kind === t.kind,
+  );
+  const fb = s.feedback[t.kind] || { done: 0, skipped: 0, wins: 0 };
+  const yieldScore = fb.wins * 3 + fb.done - fb.skipped * 0.7;
+  const fit = t.domains ? (t.domains.includes(p.domain) ? 2 : 0) : 1;
+  const timely = t.date
+    ? Math.max(0, 3 - (Date.parse(t.date) - Date.now()) / (7 * 86400000))
+    : 0;
+  const effort = t.min <= p.minutes ? 1 : -1.5;
+  const bold = -Math.abs(DIFF_MIN[t.diff] - (p.boldness - 1) * 0.66) * 0.6;
+  const price = t.price === "Free" ? 0.5 : 0;
+  const loveGuard = p.domain === "love" && t.kind === "ask" ? -5 : 0; // exposure only
+  const rnd = opts.seed
+    ? (Math.sin(opts.seed + t.id.length * 13.37) + 1) / 4
+    : 0;
+  return (
+    price +
+    fit +
+    timely +
+    effort +
+    yieldScore * 0.4 +
+    bold +
+    loveGuard +
+    rnd -
+    (usedTemplate ? 3 : 0) -
+    (sameKindYesterday ? 0.8 : 0)
+  );
+}
+
+function build(t, extra = {}) {
+  const c = { ...ctx(), ...extra };
+  return {
+    id: uid(),
+    template: t.id,
+    kind: t.kind,
+    diff: t.diff,
+    min: t.min,
+    title: typeof t.title === "function" ? t.title(c) : t.title,
+    why: typeof t.why === "function" ? t.why(c) : t.why,
+    steps: t.steps,
+    draft: t.draft ? t.draft(c) : null,
+    link: t.link ? t.link(c) : t.url || null,
+    hold: t.date
+      ? { start: t.date, end: t.end, title: t.title, place: t.place }
+      : null,
+    source: t.source || null,
+    price: t.price || null,
+    personId: extra.personId || null,
+    status: "open",
+    createdAt: Date.now(),
+    done: [],
+  };
+}
+
+// Turn live feed items (events, jobs, grants) into candidate templates.
+export function fromOpportunities(items = []) {
+  const freeOnly = get().profile.freeOnly;
+  return items
+    .filter((o) => !(freeOnly && o.price === "Paid"))
+    .slice(0, 40)
+    .map((o) => ({
+      id: "opp:" + (o.url || o.title),
+      kind:
+        o.type === "job" || o.type === "grant"
+          ? "apply"
+          : o.domains?.[0] === "explore"
+            ? "explore"
+            : "show_up",
+      diff:
+        o.type === "grant" ? "wild" : o.type === "job" ? "stretch" : "stretch",
+      min: o.type === "event" ? 10 : 30,
+      title:
+        o.type === "event"
+          ? `Go to ${o.title}`
+          : o.type === "grant"
+            ? `Start the ${o.title} application`
+            : `Apply: ${o.title}${o.org ? " at " + o.org : ""}`,
+      why: () =>
+        o.why ||
+        (o.type === "event"
+          ? `${o.domains?.[0] === "explore" ? "Something outside your field, which is where unexpected luck lives. " : ""}${o.place ? o.place + ", " : ""}${fmtDate(o.date)}${o.price ? " · " + o.price : ""}. From ${o.sourceName || "a public calendar"}; verify details with the organiser.`
+          : `Live listing from ${o.sourceName || "a public feed"}${o.close ? ", closes " + fmtDate(o.close) : ""}.`),
+      steps:
+        o.type === "event"
+          ? [
+              "Check time, price and access",
+              "RSVP or get a ticket",
+              "Pick one person to say hi to",
+            ]
+          : [
+              "Read the listing",
+              "Ask Clover for a tailored first paragraph",
+              "Submit or save a draft",
+            ],
+      url: o.url,
+      date: o.date || o.close,
+      end: o.end,
+      place: o.place,
+      domains: o.domains?.[0] === "explore" ? null : o.domains,
+      price: o.price || null,
+      source: o.sourceName || "Live feed",
+    }));
+}
+export const fmtDate = (d) =>
+  d
+    ? new Date(d).toLocaleDateString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+    : "";
+
+// People due a follow-up at 3, 10 and 30 days become follow-through candidates.
+function peopleCandidates() {
+  const s = get();
+  return s.people
+    .filter(
+      (p) =>
+        p.lastContact &&
+        [3, 10, 30].some(
+          (d) => Math.abs((Date.now() - p.lastContact) / 86400000 - d) < 1.5,
+        ),
+    )
+    .map((p) => ({
+      id: "person:" + p.id,
+      kind: "follow",
+      diff: "easy",
+      min: 5,
+      title: `Follow up with ${p.name}`,
+      why: () =>
+        `You met ${p.where ? "at " + p.where : "recently"}. ${p.hook ? "Remember: " + p.hook + ". " : ""}A short follow-up keeps the tie warm.`,
+      steps: [
+        "Open your last conversation",
+        "Mention one specific thing",
+        "Send",
+      ],
+      draft: () =>
+        `Hi ${p.name.split(" ")[0]}, great to meet ${p.where ? "at " + p.where : ""}. ${p.hook ? "Still thinking about " + p.hook + ". " : ""}Would love to keep in touch.`,
+      personId: p.id,
+    }));
+}
+
+export function deal(opps = [], { reroll = null } = {}) {
+  const s = get();
+  const seed = Date.now() % 1000;
+  const pool = [
+    ...TEMPLATES,
+    ...fromOpportunities(opps),
+    ...peopleCandidates(),
+  ];
+  const picked = [];
+  for (const diff of ["easy", "stretch", "wild"]) {
+    if (reroll && reroll !== diff) continue;
+    const ranked = pool
+      .filter((t) => t.diff === diff && !picked.some((p) => p.kind === t.kind))
+      .map((t) => [score(t, { seed }), t])
+      .sort((a, b) => b[0] - a[0]);
+    if (ranked[0]) picked.push(ranked[0][1]);
+  }
+  return picked.map((t) => build(t, { personId: t.personId }));
+}
+
+// Spawn a quest from a daily-question answer.
+export function spawnFromAnswer(spawn) {
+  const t =
+    TEMPLATES.find((x) => x.id === spawn) ||
+    TEMPLATES.find((x) => x.id === "study");
+  return build(t);
+}
+
+export function questFromText(title, kind = "explore") {
+  return build({
+    id: "custom",
+    kind,
+    diff: "stretch",
+    min: 15,
+    title,
+    why: "You asked Clover for this one.",
+    steps: ["Do the smallest first step", "Log it"],
+  });
+}
+
+// Comfort-zone preview quests for onboarding.
+export const BOLD_PREVIEW = [
+  { label: "Cosy", line: "Send one thank-you note", emoji: "🧸" },
+  { label: "Curious", line: "RSVP to a meetup this month", emoji: "🌱" },
+  { label: "Brave", line: "Volunteer at a festival", emoji: "⚡️" },
+  {
+    label: "Chaos goblin",
+    line: "Email a hero one bold question",
+    emoji: "😈",
+  },
+];
+
+export const STAGES = [
+  { id: 0, label: "Just dreaming", sub: "Haven't started yet", emoji: "💭" },
+  { id: 1, label: "Getting started", sub: "Some first steps", emoji: "🌱" },
+  { id: 2, label: "Building", sub: "Doing it, want more", emoji: "🔨" },
+  {
+    id: 3,
+    label: "Leveling up",
+    sub: "Known, want the next tier",
+    emoji: "🚀",
+  },
+];
+
+// Luck surface: how many different channels you used in 30 days, weighted by count.
+export function surface(s = get()) {
+  const since = Date.now() - 30 * 86400000;
+  const kinds = {};
+  for (const e of s.ledger)
+    if (e.type === "seed" && e.at > since)
+      kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+  const channels = Object.keys(kinds).length;
+  const total = Object.values(kinds).reduce((a, b) => a + b, 0);
+  return {
+    kinds,
+    channels,
+    total,
+    score: Math.round(
+      Math.min(
+        100,
+        channels * 9 +
+          Math.sqrt(total) * 8 +
+          s.ledger.filter((e) => e.type === "win").length * 6,
+      ),
+    ),
+  };
+}

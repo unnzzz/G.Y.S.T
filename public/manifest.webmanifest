@@ -3,18 +3,20 @@
   "short_name": "GYST",
   "id": "/",
   "scope": "/",
-  "start_url": "/#app",
+  "start_url": "/#today",
   "display": "standalone",
-  "theme_color": "#fff7e8",
-  "background_color": "#fff7e8",
+  "theme_color": "#fcfbf8",
+  "background_color": "#fcfbf8",
   "icons": [
-    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
-  ],
-  "share_target": {
-    "action": "/receive",
-    "method": "POST",
-    "enctype": "application/x-www-form-urlencoded",
-    "params": { "title": "title", "text": "text", "url": "url" }
-  }
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
 }
