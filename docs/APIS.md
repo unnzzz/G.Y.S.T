@@ -25,6 +25,12 @@ GYST runs with **zero keys** (on-device Clover, campus calendars, Remotive jobs,
 |-----|------|--------|---------|
 | **TMDB** | Film daily questions: "what did you watch?" → crew credits → "tell them why" quest. `/api/film?q=` | themoviedb.org developer key (free non-commercial; commercial needs TMDB terms). Credit TMDB in About | `TMDB_TOKEN` |
 
+## Networks
+
+Working now, no keys: LinkedIn connections (the user's own Connections.csv data export), Google/iPhone/Outlook contacts (.csv or .vcf), GitHub (public REST API), library/museum/university calendars (.ics), a work link. All stay on the device.
+
+Need the app's own keys (OAuth client) before they can switch on: Google Calendar and Gmail (Google Cloud OAuth, sensitive scopes need Google verification), LinkedIn sign-in (OpenID Connect gives name, email and photo only; connections need the data export above), Instagram (Meta Graph API, business or creator accounts only), Eventbrite (OAuth token for the user's own orders), Meetup (GraphQL API, Meetup Pro).
+
 ## Later (after the loop is proven)
 
 | API | Why later |

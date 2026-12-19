@@ -562,6 +562,8 @@ function ctx() {
   };
 }
 
+import { questsForDomain } from "./goalquests.js";
+
 const DIFF_MIN = { easy: 0, stretch: 1, wild: 2 };
 
 // Score: fit + timeliness + effort vs time + novelty + learned yield + boldness.
@@ -620,6 +622,16 @@ function build(t, extra = {}) {
       : null,
     source: t.source || null,
     price: t.price || null,
+    // Live listing details, kept so the quest screen can show who, where, when, tickets.
+    url: t.url || null,
+    date: t.date || null,
+    time: t.time || null,
+    address: t.address || null,
+    mapUrl: t.mapUrl || null,
+    ticketUrl: t.ticketUrl || null,
+    priceText: t.priceText || null,
+    organizer: t.organizer || null,
+    sample: t.sample ? t.sample(c) : null,
     personId: extra.personId || null,
     status: "open",
     createdAt: Date.now(),
@@ -697,6 +709,33 @@ export const fmtDate = (d) =>
     : "";
 
 // People due a follow-up at 3, 10 and 30 days become follow-through candidates.
+// People you already know who work in your field (from imports or tagged by you)
+// become specific asks: their name, their role, a draft that mentions both.
+function networkCandidates() {
+  const s = get();
+  return s.people
+    .filter((p) => p.inField && !p.lastContact)
+    .slice(0, 6)
+    .map((p) => ({
+      id: "net:" + p.id,
+      kind: "ask",
+      diff: "stretch",
+      min: 10,
+      domains: [s.profile.domain],
+      title: `Ask ${p.name} for 15 minutes${p.role ? ` (${p.role})` : ""}`,
+      why: () =>
+        `You're already connected${p.where ? " on " + p.where : ""} and they work in your field. A warm ask beats a cold one ten to one.`,
+      steps: [
+        `Open ${p.name.split(" ")[0]}'s profile and note one thing they've worked on`,
+        "Send the 3-line note below",
+        "If they say yes, book it this week",
+      ],
+      draft: (c) =>
+        `Hi ${p.name.split(" ")[0]},\n\nWe're connected and I've been following your work${p.role ? " as " + p.role.split(" at ")[0].toLowerCase() : ""}. I'm working towards ${c.goalLc} and would love 15 minutes of your advice on one question. Any chance this week or next?\n\n${c.name}`,
+      personId: p.id,
+    }));
+}
+
 function peopleCandidates() {
   const s = get();
   return s.people
@@ -729,15 +768,22 @@ function peopleCandidates() {
 export function deal(opps = [], { reroll = null } = {}) {
   const s = get();
   const seed = Date.now() % 1000;
+  // Goal first: when the goal has its own library, the deal draws from it, live listings
+  // and people follow-ups. Generic templates only fill a difficulty the library lacks.
+  const own = questsForDomain(s.profile.domain);
   const pool = [
-    ...TEMPLATES,
+    ...(own.length >= 4 ? own : [...own, ...TEMPLATES]),
     ...fromOpportunities(opps),
     ...peopleCandidates(),
+    ...networkCandidates(),
   ];
   const picked = [];
   for (const diff of ["easy", "stretch", "wild"]) {
     if (reroll && reroll !== diff) continue;
-    const ranked = pool
+    const base = pool.some((t) => t.diff === diff)
+      ? pool
+      : [...pool, ...TEMPLATES];
+    const ranked = base
       .filter((t) => t.diff === diff && !picked.some((p) => p.kind === t.kind))
       .map((t) => [score(t, { seed }), t])
       .sort((a, b) => b[0] - a[0]);

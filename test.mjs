@@ -64,6 +64,26 @@ await page.click('.obPage:last-child [data-m="m0"]');
 await page.click('.obPage:last-child [data-c="peers"]');
 await typeIn("#lnk", "https://vimeo.com/adi");
 await next();
+await wait(600);
+// Networks: upload a LinkedIn Connections.csv (with LinkedIn's note lines on top).
+await shot("network");
+await page
+  .locator('.obPage:last-child [data-net="LinkedIn"] input[type=file]')
+  .setInputFiles({
+    name: "Connections.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      'Notes:\n"When exporting your connection data, you may notice..."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nJordan,Lee,https://www.linkedin.com/in/jordanlee,,Ann Arbor Film Festival,Film Programmer,01 Mar 2025\nSam,"Reyes, Jr.",https://www.linkedin.com/in/samreyes,sam@example.org,Halfmoon Films,Producer,02 Apr 2025\nPat,Moore,https://www.linkedin.com/in/patmoore,,Acme Bank,Analyst,03 May 2025\n',
+    ),
+  });
+await wait(600);
+assert.match(
+  await page
+    .locator('.obPage:last-child [data-net="LinkedIn"] .st')
+    .textContent(),
+  /3 people added · 2 in your field/,
+);
+await next();
 await wait(2200);
 await shot("map");
 const mapText = await page.locator(".obPage:last-child .targets").textContent();
@@ -111,6 +131,11 @@ await page.reload();
 await wait(1200);
 // Today
 await shot("today");
+// The deal comes from the film library or the film people just imported.
+assert.match(
+  await page.locator(".hand").textContent(),
+  /festival|FilmFreeway|crew|screening|Letterboxd|teaser|editor|producer|film|Jordan|Sam/i,
+);
 if (errors.length) console.log(errors);
 assert.equal(await page.locator(".qcard").count(), 3);
 await shot("today");

@@ -18,12 +18,9 @@ import { esc } from "./ui.js";
 // Clover is drawn like the app's sculptures: four inflated, glossy heart leaves in the
 // palette (lilac, butter, coral-peach, mint) around a pearl face. No outlines, soft light
 // from the top left, so it sits next to pearl/loop/twist instead of looking like clip art.
-const LEAVES = [
-  { a: -45, hi: "#fbf7ff", mid: "#d4b8ff", lo: "#9d83f2" }, // lilac, top left
-  { a: 45, hi: "#fffdf0", mid: "#ffe08a", lo: "#f2b552" }, // butter, top right
-  { a: 135, hi: "#fff4ee", mid: "#ffb899", lo: "#ff8370" }, // peach to coral, bottom right
-  { a: 225, hi: "#f2fff9", mid: "#a6e9c9", lo: "#52c296" }, // mint, bottom left
-];
+// One colour family (sage mint, the palette's mint) so Clover reads calm and premium.
+const LEAF = { hi: "#f7fffb", mid: "#c6ecda", lo: "#83c9ab" };
+const LEAVES = [-45, 45, 135, 225].map((a) => ({ a, ...LEAF }));
 const HEART =
   "M0 -3C-5 -8 -25 -15 -25 -31C-25 -42 -15 -48 -6.5 -44C-3.5 -42.5 -1.2 -39.5 0 -36C1.2 -39.5 3.5 -42.5 6.5 -44C15 -48 25 -42 25 -31C25 -15 5 -8 0 -3Z";
 const MOUTH = {
@@ -50,7 +47,7 @@ export function cloverSVG(mood = "happy", size = 64) {
   };
   const defs = LEAVES.map((l, k) => {
     const [x, y] = at(l, 25);
-    return `<radialGradient id="cl${k}" gradientUnits="userSpaceOnUse" gradientTransform="rotate(${-l.a})" cx="${(x - 8).toFixed(1)}" cy="${(y - 9).toFixed(1)}" r="34"><stop offset="0" stop-color="${l.hi}"/><stop offset=".5" stop-color="${l.mid}"/><stop offset="1" stop-color="${l.lo}"/></radialGradient><linearGradient id="cs${k}" gradientUnits="userSpaceOnUse" gradientTransform="rotate(${-l.a})" x1="-48" y1="-48" x2="48" y2="48"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#a9b8ff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#ffc2e0" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+    return `<radialGradient id="cl${k}" gradientUnits="userSpaceOnUse" gradientTransform="rotate(${-l.a})" cx="${(x - 8).toFixed(1)}" cy="${(y - 9).toFixed(1)}" r="34"><stop offset="0" stop-color="${l.hi}"/><stop offset=".5" stop-color="${l.mid}"/><stop offset="1" stop-color="${l.lo}"/></radialGradient><linearGradient id="cs${k}" gradientUnits="userSpaceOnUse" gradientTransform="rotate(${-l.a})" x1="-48" y1="-48" x2="48" y2="48"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#d4b8ff" stop-opacity=".12"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
   }).join("");
   const leaves = LEAVES.map(
     (l, k) =>
@@ -62,14 +59,14 @@ export function cloverSVG(mood = "happy", size = 64) {
   }).join("");
   return `<svg class="clover mood-${mood}" width="${size}" height="${size * 1.1}" viewBox="0 0 104 114" aria-hidden="true">
 <defs>${defs}
-<radialGradient id="cpearl" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fff7e8"/><stop offset="1" stop-color="#e9dcff"/></radialGradient>
-<linearGradient id="cstem" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b8ff"/><stop offset="1" stop-color="#d4b8ff"/></linearGradient>
+<radialGradient id="cpearl" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fbfffd"/><stop offset=".7" stop-color="#dcf5e9"/><stop offset="1" stop-color="#c6ecda" stop-opacity="0"/></radialGradient>
+<linearGradient id="cstem" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd6bf"/><stop offset="1" stop-color="#7fc2a6"/></linearGradient>
 <filter id="cblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
 <filter id="csoft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#2e1f47" flood-opacity=".16"/></filter></defs>
 <g class="body"><path d="M53 70Q56 92 66 106" fill="none" stroke="url(#cstem)" stroke-width="6" stroke-linecap="round"/>
 <g filter="url(#csoft)"><g transform="translate(52 52)">${leaves}${gloss}</g>
-<circle cx="52" cy="53" r="14.5" fill="url(#cpearl)"/><ellipse cx="47" cy="45.5" rx="5" ry="2.6" fill="#fff" opacity=".9" filter="url(#cblur)"/></g>
-<g fill="#ff8f86" opacity=".45"><ellipse cx="42.6" cy="56.4" rx="2.6" ry="1.5"/><ellipse cx="61.4" cy="56.4" rx="2.6" ry="1.5"/></g>
+<circle cx="52" cy="52" r="13" fill="url(#cpearl)"/></g>
+<g fill="#f4a3a0" opacity=".35"><ellipse cx="42.6" cy="56.4" rx="2.6" ry="1.5"/><ellipse cx="61.4" cy="56.4" rx="2.6" ry="1.5"/></g>
 ${eyes}${MOUTH[mood] || MOUTH.happy}</g></svg>`;
 }
 

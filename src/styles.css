@@ -4004,13 +4004,9 @@ body.night .check.on {
 }
 .helloGlow {
   position: absolute;
-  inset: 8%;
+  inset: 10%;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 30% 30%, #d4b8ff88, transparent 60%),
-    radial-gradient(circle at 72% 32%, #ffd96688, transparent 60%),
-    radial-gradient(circle at 70% 72%, #ffad8777, transparent 60%),
-    radial-gradient(circle at 30% 72%, #8eddb877, transparent 60%);
+  background: radial-gradient(circle at 50% 45%, #c6ecda88, transparent 65%);
   filter: blur(18px);
   animation: float 6s ease-in-out infinite;
 }
@@ -4143,4 +4139,137 @@ body.night .spec .card {
 body.night .facts dd,
 body.night .spec .card p {
   color: #f4effc;
+}
+.sampleNote {
+  font-size: 12.5px;
+  color: #6f6680;
+  background: #fff7e8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 0 0 10px;
+}
+.sampleNote b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffd966;
+  color: #2e1f47;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+body.night .sampleNote {
+  background: #2a1e45;
+}
+
+/* ---------- Networks, what Clover knows, sample data ---------- */
+.nets {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+.net {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--line);
+  text-align: left;
+}
+.net.on {
+  box-shadow: 0 0 0 2px #8eddb8;
+}
+.netIc {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #f4f0ff;
+  font-weight: 800;
+  font-size: 15px;
+  color: #2e1f47;
+}
+.net[data-net="LinkedIn"] .netIc {
+  background: #0a66c2;
+  color: #fff;
+  font-family: Georgia, serif;
+}
+.netTx {
+  flex: 1;
+  min-width: 0;
+}
+.netTx b {
+  display: block;
+  font-size: 15px;
+}
+.netTx small {
+  display: block;
+  font-size: 12.5px;
+  color: #6f6680;
+  margin-top: 2px;
+}
+.ghRow {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ghRow input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+}
+.fileBtn {
+  cursor: pointer;
+}
+.knows {
+  display: grid;
+  gap: 1px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--line);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.knows > div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #fff;
+  font-size: 13.5px;
+}
+.knows span {
+  color: #8b8396;
+  font-weight: 600;
+}
+.sampleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+}
+.sampleRow small {
+  color: #6f6680;
+  font-size: 12.5px;
+}
+body.night .net,
+body.night .knows > div,
+body.night .ghRow input {
+  background: #2a1e45;
+  color: #f4effc;
+}
+
+.scouting[hidden],
+.scoutOff[hidden] {
+  display: none;
 }

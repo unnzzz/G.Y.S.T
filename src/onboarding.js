@@ -16,8 +16,19 @@ import {
   sector,
 } from "./engine.js";
 import { cloverSVG, aiStatus, apiBase } from "./clover.js";
-import { esc, icon, buzz, confetti, $, $$, reduced, countUp } from "./ui.js";
+import {
+  esc,
+  icon,
+  buzz,
+  confetti,
+  $,
+  $$,
+  reduced,
+  countUp,
+  openLink,
+} from "./ui.js";
 import { loadOpportunities, scheduleReminders } from "./data.js";
+import { networkRows, wireNetworks } from "./networks.js";
 
 const STEPS = [
   "hello",
@@ -25,6 +36,7 @@ const STEPS = [
   "sectors",
   "goal",
   "stage",
+  "network",
   "map",
   "bold",
   "city",
@@ -155,9 +167,9 @@ function render(dir = 1) {
   if (back) back.onclick = () => go(-1);
   const next = $(".next", wrap);
   if (next) next.onclick = () => go(1);
-  WIRE[step]?.(wrap);
   const skip = $(".skip", wrap);
   if (skip) skip.onclick = () => go(1);
+  WIRE[step]?.(wrap);
 }
 
 function go(dir) {
@@ -226,6 +238,16 @@ const VIEWS = {
       { cta: "Build my map" },
     );
   },
+
+  network: () =>
+    frame(
+      `
+    <h2>Bring your <em>people</em></h2>
+    <p class="sub">Clover finds who you already know in ${esc(d.goal ? "“" + d.goal + "”" : "your field")}, so your first quests use real names. Everything stays on this device.</p>
+    ${networkRows({ compact: true })}
+    <p class="tiny netNote"></p>`,
+      { cta: "Continue", skip: true },
+    ),
 
   map: () =>
     frame(
@@ -472,6 +494,34 @@ const WIRE = {
       gain(10);
       go(1);
     };
+  },
+  network: (w) => {
+    say("Optional, but it's how I get specific. LinkedIn takes 2 minutes.");
+    const note = $(".netNote", w);
+    const sync = () => {
+      const p = get().profile;
+      d.circle = [...new Set([...d.circle, ...p.circle])];
+      d.done = [...new Set([...d.done, ...p.done])];
+      const people = get().people.length;
+      const inField = get().people.filter((x) => x.inField).length;
+      note.textContent = people
+        ? `${people} people in your constellation${inField ? `, ${inField} already in your field` : ""}.`
+        : "";
+      if (inField)
+        say(
+          `${inField} of your people already work in your field. I'll use them.`,
+          "wow",
+        );
+    };
+    wireNetworks(w, sync, openLink, d.domain);
+    sync();
+    const next = () => {
+      d.targets = mapFrom(d);
+      gain(get().people.length ? 15 : 5);
+      go(1);
+    };
+    $(".next", w).onclick = next;
+    $(".skip", w) && ($(".skip", w).onclick = next);
   },
   map: (w) => {
     say("Give me a sec, I'm mapping it…", "think");

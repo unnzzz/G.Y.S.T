@@ -22,6 +22,7 @@ import {
   detect,
   targetsFor,
   CIRCLE,
+  milestonesFor,
 } from "./engine.js";
 import { cloverSVG } from "./clover.js";
 import {
@@ -39,6 +40,8 @@ import {
 } from "./ui.js";
 import { go, rerender, openWin, openQuest } from "./app.js";
 import { scheduleReminders, clearOpportunityCache } from "./data.js";
+import { networkRows, wireNetworks } from "./networks.js";
+import { loadSample, clearSample } from "./sample.js";
 
 const day = 86400000;
 const ago = (t) => {
@@ -213,7 +216,7 @@ export function renderPeople(v) {
         return `<button class="star" data-id="${p.id}" style="left:${o.x}%;top:${o.y}%;--w:${w};--k:${k}" aria-label="${esc(p.name)}"><i></i><span>${esc(p.name.split(" ")[0])}</span></button>`;
       })
       .join("")}
-    ${ppl.length ? "" : `<p class="skyEmpty">Your sky is empty. Add someone you met, worked with or admire.</p>`}
+    ${ppl.length ? "" : `<p class="skyEmpty">Your sky is empty. Import LinkedIn or your contacts in Profile, add someone you met, or <button class="textBtn" id="skySample">try it with sample people</button>.</p>`}
   </section>
   <div class="rowBtns"><button class="btn primary" id="addP">${icon("plus")} Add a person</button><button class="btn ghost" id="askP">${icon("spark")} Who should I meet?</button></div>
   ${due.length ? `<section class="card due"><h3>⏰ Due a follow-up</h3>${due.map((p) => personRow(p, true)).join("")}</section>` : ""}
@@ -227,6 +230,11 @@ export function renderPeople(v) {
   }</section>
   <p class="tiny center">Public work channels only. One note per person; a follow-up only after a reply or one polite nudge.</p><div class="spacer"></div>`;
   $("#addP", v).onclick = () => openAddPerson();
+  $("#skySample", v) &&
+    ($("#skySample", v).onclick = () => {
+      loadSample();
+      rerender();
+    });
   $("#askP", v).onclick = () =>
     import("./app.js").then((m) =>
       m.openChat(
@@ -568,6 +576,48 @@ function downscale(file) {
 }
 
 // ---------- Profile & settings ----------
+// Everything Clover uses to pick quests, in plain words, so nothing feels like magic.
+function knows(s) {
+  const p = s.profile;
+  const ms = milestonesFor(p.domain).filter((m) =>
+    (p.done || []).includes(m.id),
+  );
+  const nets = Object.entries(s.networks || {});
+  const inField = s.people.filter((x) => x.inField).length;
+  const rows = [
+    ["Goal", p.goal || "Not set"],
+    [
+      "Already done",
+      ms.length ? ms.map((m) => m.done).join(", ") : "Nothing ticked yet",
+    ],
+    [
+      "In your corner",
+      (p.circle || []).length
+        ? CIRCLE.filter((c) => p.circle.includes(c.id))
+            .map((c) => c.short)
+            .join(", ")
+        : "Not set",
+    ],
+    [
+      "People",
+      `${s.people.length}${inField ? `, ${inField} in your field` : ""}`,
+    ],
+    [
+      "Networks",
+      nets.length ? nets.map(([k]) => k).join(", ") : "None connected",
+    ],
+    ["City", p.city || "Not set"],
+    ["Work link", p.link || "None"],
+    [
+      "Quests done",
+      String(Object.values(s.quests).filter((q) => q.status === "done").length),
+    ],
+  ];
+  return rows
+    .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`)
+    .join("");
+}
+
 export function openProfile() {
   const s = get();
   const p = s.profile;
@@ -599,6 +649,11 @@ export function openProfile() {
     <label><span>Theme</span><select id="st">${["auto", "light", "dark"].map((t) => `<option ${p.theme === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
     <label class="toggle"><span>Quiet week <small>Pause quests, keep progress</small></span><input type="checkbox" id="sq" ${p.quiet ? "checked" : ""}></label>
   </div>
+  <h4 class="mini">What Clover knows about you</h4>
+  <div class="knows">${knows(s)}</div>
+  <h4 class="mini">Connected networks</h4>
+  ${networkRows()}
+  <div class="sampleRow">${s.sampleLoaded ? `<button class="pill" id="noSample">${icon("trash")} Remove sample data</button>` : `<button class="pill" id="trySample">${icon("spark")} Try with sample data</button>`}<small>Fictional people and history for your goal, clearly marked.</small></div>
   <h4 class="mini">Local calendars</h4>
   <div class="feeds">
     <p class="tiny">Libraries, museums, universities and venues publish public event calendars (iCal). Add one and its events, free or paid, join your deal.</p>
@@ -678,6 +733,24 @@ export function openProfile() {
     set((st) => void (st.profile.freeOnly = e.target.checked)),
     clearOpportunityCache()
   );
+  wireNetworks(el, () => rerender(), openLink);
+  $("#trySample", el) &&
+    ($("#trySample", el).onclick = () => {
+      loadSample();
+      close();
+      toast(
+        "Sample people and history added. Remove them any time in Profile.",
+        "good",
+      );
+      rerender();
+    });
+  $("#noSample", el) &&
+    ($("#noSample", el).onclick = () => {
+      clearSample();
+      close();
+      toast("Sample data removed");
+      rerender();
+    });
   $("#redo", el).onclick = () => (
     close(),
     (location.hash = "onboarding"),

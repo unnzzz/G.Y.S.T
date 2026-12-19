@@ -56,6 +56,7 @@ const blank = () => ({
   badges: [],
   feedback: {}, // kind -> {done, skipped, wins}
   lastLetter: 0,
+  networks: {}, // source -> {at, count} or GitHub details
 });
 
 let state = load();
