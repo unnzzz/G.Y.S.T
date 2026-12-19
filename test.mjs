@@ -221,8 +221,9 @@ await typeIn("#winTxt", "Maya replied and invited me to a screening");
 await shot("win");
 await page.click("#saveWin");
 await wait(1500);
-await shot("garden");
-assert.ok((await page.locator(".plant.bloom").count()) >= 1);
+await shot("progress");
+assert.ok((await page.locator(".hist .win").count()) >= 1);
+assert.equal(await page.locator(".pStat b").nth(1).textContent(), "1");
 // Board
 await page.click('[data-tab="board"]');
 await wait(500);
@@ -234,9 +235,27 @@ await typeIn("#ob", "I don't show my work");
 await typeIn("#pl", "If I finish a cut, I post 30 seconds that night");
 await page.click("#save");
 await wait(900);
-await page.locator(".polaroid").first().click({ force: true }); // pins sway on purpose
-await wait(900);
+assert.ok((await page.locator(".dream:not(.add)").count()) >= 1);
 await shot("board");
+// Turn the dream into today's quest
+await page.locator(".dream [data-q]").first().click();
+await wait(900);
+await page.keyboard.press("Escape");
+await wait(400);
+// People: filters and search
+await page.click('[data-tab="people"]');
+await wait(500);
+assert.ok((await page.locator(".prow").count()) >= 1);
+await shot("people-list");
+// Calendar
+await page.click('[data-tab="today"]');
+await wait(500);
+await page.click("[data-go=calendar]");
+await wait(600);
+assert.ok((await page.locator(".calDay").count()) >= 28);
+await shot("calendar");
+await page.click("[data-go=today]");
+await wait(500);
 // Profile + letter
 await page.click('[data-tab="today"]');
 await wait(500);
@@ -244,16 +263,51 @@ await page.click(
   (await page.locator(".avatar").isVisible()) ? ".avatar" : ".tabMe",
 );
 await wait(700);
-await shot("profile");
+await shot("settings");
+for (const pane of ["prefs", "conn", "data"]) {
+  await page.click(`.setNav [data-pane=${pane}]`);
+  await wait(300);
+  assert.ok(await page.locator(`.setPane[data-p=${pane}]`).isVisible());
+}
+await page.click(".setNav [data-pane=prefs]");
+await page.click('[data-seg=minutes] [data-v="30"]');
+await wait(200);
+assert.equal(
+  await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).profile.minutes),
+  30,
+);
+await shot("settings-prefs");
 await page.keyboard.press("Escape");
 await wait(400);
-await page.evaluate(() => import("/src/views.js").catch(() => null));
-await page.click('[data-tab="garden"]');
+// Follow-ups: a quest from yesterday that is still open gets a check-in
+await page.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem("gyst.v2"));
+  const y = new Date(Date.now() - 864e5);
+  const key = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+  s.quests.fu1 = { id: "fu1", kind: "show_up", diff: "stretch", min: 60, title: "Go to Test Screening", why: "", steps: [], status: "open" };
+  (s.deals[key] ||= []).push("fu1");
+  localStorage.setItem("gyst.v2", JSON.stringify(s));
+});
+await page.reload();
+await wait(1200);
+assert.match(await page.locator(".followUp h3").textContent(), /Test Screening/);
+await shot("follow-up");
+await page.click('.followUp [data-fu="done"]');
+await wait(600);
+assert.equal(await page.locator('.followUp[data-type="met"]').count(), 1);
+await page.click('.followUp [data-fu="nobody"]');
 await wait(500);
-await page.click("#letter");
-await wait(800);
-await shot("letter");
-await page.keyboard.press("Escape");
+assert.equal(await page.locator('.followUp[data-id="fu1"]').count(), 0);
+assert.equal(
+  await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).quests.fu1.status),
+  "done",
+);
+if (await page.locator("#letter").count()) {
+  await page.click("#letter");
+  await wait(800);
+  await shot("letter");
+  await page.keyboard.press("Escape");
+}
 // Night
 await page.evaluate(() => document.body.classList.add("night"));
 await page.click('[data-tab="today"]');

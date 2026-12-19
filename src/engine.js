@@ -604,7 +604,7 @@ export function score(t, opts = {}) {
   );
 }
 
-function build(t, extra = {}) {
+export function build(t, extra = {}) {
   const c = { ...ctx(), ...extra };
   return {
     id: uid(),

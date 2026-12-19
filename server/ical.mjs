@@ -107,7 +107,7 @@ export function parseICS(text, sourceName) {
 }
 
 // Only public https hosts. Blocks localhost and private ranges so user-added URLs can't probe the server's network.
-async function safeUrl(raw) {
+export async function safeUrl(raw) {
   let u;
   try {
     u = new URL(raw.replace(/^webcal:/, "https:"));

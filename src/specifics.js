@@ -60,10 +60,16 @@ const cal = (title, start, place) =>
         "Add to calendar",
       )
     : "";
-const src = (u) =>
-  u
-    ? `<a class="src" data-href="${esc(u)}" role="link" tabindex="0">Source: ${esc(host(u))}</a>`
-    : "";
+// Shows whether Clover re-opened the cited page and found these details on it.
+const src = (u, x = {}) => {
+  if (!u) return "";
+  const a = `<a class="src" data-href="${esc(u)}" role="link" tabindex="0">${esc(host(u))}</a>`;
+  if (x.verified)
+    return `<p class="vfy ok">${icon("check")} Checked on ${a}${x.checked?.length ? `: ${esc(x.checked.join(", "))} match` : ""}</p>`;
+  if (x.verified === false)
+    return `<p class="vfy">Couldn't open ${a} to double-check. Confirm before you go.</p>`;
+  return `<p class="vfy">Source: ${a}</p>`;
+};
 
 function eventCard(q) {
   if (!q.date || !q.source) return "";
@@ -106,7 +112,7 @@ function scoutCards(sc, q) {
           (p) => `<article class="card who">
         <span class="pAv">${esc(p.name[0])}</span>
         <div><b>${esc(p.name)}</b><small>${esc([p.role, p.org].filter(Boolean).join(" · "))}</small><p>${esc(p.why)}</p>${p.email ? `<small class="em">${esc(p.email)}</small>` : ""}
-        <div class="acts">${link(p.profileUrl, "link", "Profile")}${mail(p.email, sc.draft?.subject || q.title, sc.draft?.to === p.name ? sc.draft.body : `Hi ${p.name.split(" ")[0]},\n\n\n\n${first}`)}${p.profileUrl ? "" : ""}</div>${src(p.sourceUrl)}</div>
+        <div class="acts">${link(p.profileUrl, "link", "Profile")}${mail(p.email, sc.draft?.subject || q.title, sc.draft?.to === p.name ? sc.draft.body : `Hi ${p.name.split(" ")[0]},\n\n\n\n${first}`)}${p.profileUrl ? "" : ""}</div>${src(p.sourceUrl, p)}</div>
       </article>`,
         )
         .join("")}`
@@ -116,7 +122,7 @@ function scoutCards(sc, q) {
         .map(
           (p) => `<article class="card">
         <div><b>${esc(p.name)}</b><small>${esc(p.address)}</small>${p.hours ? `<small>${esc(p.hours)}</small>` : ""}<p>${esc(p.why)}</p>
-        <div class="acts">${link(mapUrl(p.name + ", " + p.address), "pin", "Directions")}${link(p.url, "link", "Website")}</div>${src(p.sourceUrl)}</div>
+        <div class="acts">${link(mapUrl(p.name + ", " + p.address), "pin", "Directions")}${link(p.url, "link", "Website")}</div>${src(p.sourceUrl, p)}</div>
       </article>`,
         )
         .join("")}`
@@ -126,7 +132,7 @@ function scoutCards(sc, q) {
         .map(
           (e) => `<article class="card">
         <div><b>${esc(e.title)}</b><small>${esc(when(e.date, e.time))}</small><small>${esc([e.venue, e.address].filter(Boolean).join(", "))}</small><small class="price">${esc(e.price)}</small>
-        <div class="acts">${link(e.ticketUrl, "link", /free/i.test(e.price) ? "RSVP" : "Tickets")}${link(mapUrl(e.venue + ", " + e.address), "pin", "Directions")}${cal(e.title, e.date, e.venue + ", " + e.address)}</div>${src(e.sourceUrl)}</div>
+        <div class="acts">${link(e.ticketUrl, "link", /free/i.test(e.price) ? "RSVP" : "Tickets")}${link(mapUrl(e.venue + ", " + e.address), "pin", "Directions")}${cal(e.title, e.date, e.venue + ", " + e.address)}</div>${src(e.sourceUrl, e)}</div>
       </article>`,
         )
         .join("")}`

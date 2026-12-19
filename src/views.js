@@ -56,204 +56,12 @@ const ago = (t) => {
 };
 
 // ---------- Garden ----------
-export function renderGarden(v) {
-  const s = get();
-  const seeds = s.ledger.filter((e) => e.type === "seed");
-  const wins = s.ledger.filter((e) => e.type === "win");
-  const harvested = new Set(wins.map((w) => w.from).filter(Boolean));
-  const sprouting = seeds.filter(
-    (e) => !harvested.has(e.id) && Date.now() - e.at > 2 * day,
-  );
-  const sf = surface();
-  const sectors = s.profile.sectors.length ? s.profile.sectors : ["career"];
-  const kindStats = Object.keys(KINDS).map((k) => {
-    const n = seeds.filter((e) => e.kind === k).length;
-    const w = wins.filter(
-      (x) => seeds.find((e) => e.id === x.from)?.kind === k,
-    ).length;
-    return { k, n, w, rate: n ? w / n : 0 };
-  });
-  const best = [...kindStats]
-    .filter((x) => x.n)
-    .sort((a, b) => b.rate - a.rate || b.n - a.n)[0];
-  const maxN = Math.max(1, ...kindStats.map((x) => x.n));
-  const stage = (e) =>
-    harvested.has(e.id)
-      ? "bloom"
-      : Date.now() - e.at > 2 * day
-        ? "sprout"
-        : "seed";
-  const plant = { seed: "🌰", sprout: "🌱", bloom: "🌸" };
-  const sectorOf = (e) => {
-    const q = s.quests[e.questId];
-    return q?.sector || sectors[0];
-  };
-  v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">Luck ledger</p><h1>Your <em>garden</em></h1><p class="sub">Every action is a seed. When something comes back, the seed that caused it blooms.</p></header>
-  <section class="ledgerStats">
-    <div><b>${seeds.length}</b><small>Seeds planted</small></div>
-    <div><b>${sprouting.length}</b><small>Sprouting</small></div>
-    <div class="gold"><b>${wins.length}</b><small>Harvested</small></div>
-  </section>
-  <section class="beds">
-    ${sectors
-      .map((id) => {
-        const sec = sector(id);
-        const mine = seeds.filter(
-          (e) => sectorOf(e) === id || sectors.length === 1,
-        );
-        return `<div class="bed c-${sec.color}"><div class="bedHead"><span>${sec.emoji} ${sec.label}</span><small>${mine.length} seed${mine.length === 1 ? "" : "s"}</small></div>
-      <div class="soil">${
-        mine.length
-          ? mine
-              .slice(-24)
-              .map(
-                (e, k) =>
-                  `<button class="plant ${stage(e)}" data-id="${e.id}" style="--k:${k};--x:${(k * 37) % 92}%;--y:${(k * 53) % 46}px" title="${esc(e.text)}">${plant[stage(e)]}</button>`,
-              )
-              .join("")
-          : `<p class="empty">Do a quest and your first seed lands here 🌱</p>`
-      }</div></div>`;
-      })
-      .join("")}
-  </section>
-  <svg class="threads" aria-hidden="true"></svg>
-
-  <section class="card">
-    <h3>Which channels pay off for you</h3>
-    <p class="sub">${best ? `Best so far: <b>${KINDS[best.k].icon} ${KINDS[best.k].label}</b>${best.w ? ` (${Math.round(best.rate * 100)}% came back)` : ""}. Clover deals more of what works.` : "After a few quests you'll see what's working."}</p>
-    <div class="bars">${kindStats.map((x) => `<div class="barRow"><span>${KINDS[x.k].icon} ${KINDS[x.k].label}</span><div class="bar"><i style="width:${(x.n / maxN) * 100}%"></i><i class="w" style="width:${(x.w / maxN) * 100}%"></i></div><b>${x.n}${x.w ? ` · ${x.w}🌸` : ""}</b></div>`).join("")}</div>
-    <div class="surfaceMeter"><div><b>${sf.score}</b><small>/100 luck surface</small></div><p class="sub">${sf.channels} of 7 channels used in 30 days. Widening channels raises your odds more than repeating one.</p></div>
-  </section>
-
-  <div class="rowBtns"><button class="btn coral" id="win">🌸 Something came back</button><button class="btn ghost" id="letter">💌 Weekly letter</button></div>
-
-  <section class="card">
-    <h3>Ledger</h3>
-    <ul class="timeline">${
-      [...s.ledger]
-        .reverse()
-        .slice(0, 40)
-        .map(
-          (e) =>
-            `<li class="t-${e.type}"><span class="dot">${{ seed: "🌱", win: "🌸", answer: "💬", checkin: "🌙", rest: "😴", start: "🍀" }[e.type] || "•"}</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}${e.type === "win" && e.from ? ` · traced to “${esc(s.ledger.find((x) => x.id === e.from)?.text || "")}”` : ""}</small></div></li>`,
-        )
-        .join("") ||
-      `<li><div><b>Nothing yet</b><small>Your story starts with one seed.</small></div></li>`
-    }</ul>
-  </section><div class="spacer"></div>`;
-  $("#win", v).onclick = () => openWin();
-  $("#letter", v).onclick = openLetter;
-  $$(".plant", v).forEach(
-    (p) =>
-      (p.onclick = () => {
-        const e = s.ledger.find((x) => x.id === p.dataset.id);
-        const w = wins.find((x) => x.from === e.id);
-        buzz("light");
-        sheet(
-          `<div class="plantSheet"><div class="big">${plant[stage(e)]}</div><h3>${esc(e.text)}</h3><p class="sub">Planted ${ago(e.at)} · ${KINDS[e.kind]?.label || ""}</p>${w ? `<div class="goldThread"><span>✨</span><p><b>Bloomed:</b> ${esc(w.text)}<br><small>${ago(w.at)}</small></p></div>` : `<p class="sub">Still growing. Luck shows up late, sometimes months later.</p><button class="btn coral wide" id="pw">It bloomed! Log what came back</button>`}</div>`,
-        )
-          .el.querySelector("#pw")
-          ?.addEventListener("click", () => openWin(e.id));
-      }),
-  );
-  // Gold threads between bloomed plants and their win entries in the timeline (visual flourish).
-  requestAnimationFrame(() => {
-    const svg = $(".threads", v);
-    const blooms = $$(".plant.bloom", v);
-    if (!svg || !blooms.length) return;
-    const vb = v.getBoundingClientRect();
-    svg.setAttribute("viewBox", `0 0 ${vb.width} ${v.scrollHeight}`);
-    svg.style.height = v.scrollHeight + "px";
-    const target = $(".ledgerStats .gold", v).getBoundingClientRect();
-    svg.innerHTML = blooms
-      .map((b) => {
-        const r = b.getBoundingClientRect();
-        const x1 = r.left - vb.left + r.width / 2,
-          y1 = r.top - vb.top + v.scrollTop + r.height / 2;
-        const x2 = target.left - vb.left + target.width / 2,
-          y2 = target.bottom - vb.top + v.scrollTop;
-        return `<path d="M${x1} ${y1} C ${x1} ${(y1 + y2) / 2}, ${x2} ${(y1 + y2) / 2}, ${x2} ${y2}"/>`;
-      })
-      .join("");
-  });
-}
-
-// ---------- People constellation ----------
-export function renderPeople(v) {
-  const s = get();
-  const ppl = s.people;
-  const warm = (p) =>
-    Math.max(
-      0.25,
-      1 - (Date.now() - (p.lastContact || p.addedAt)) / (60 * day),
-    ) * Math.min(1, 0.5 + (p.warmth || 1) / 6);
-  const due = ppl.filter((p) =>
-    [3, 10, 30].some(
-      (d) =>
-        (Date.now() - p.lastContact) / day >= d &&
-        (Date.now() - p.lastContact) / day < d + 4,
-    ),
-  );
-  const pos = (p, k) => {
-    const h = [...p.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
-    return { x: 12 + ((h >>> 3) % 76), y: 14 + ((h >>> 9) % 64) };
-  };
-  v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">People</p><h1>Your <em>constellation</em></h1><p class="sub">Everyone you've met or reached out to. Stars glow brighter when a tie is warm.</p></header>
-  <section class="sky">
-    <div class="you">${cloverSVG("happy", 40)}<small>you</small></div>
-    <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">${ppl
-      .map((p, k) => {
-        const o = pos(p, k);
-        return `<line x1="50" y1="50" x2="${o.x}" y2="${o.y}" style="opacity:${warm(p) * 0.6}"/>`;
-      })
-      .join("")}</svg>
-    ${ppl
-      .map((p, k) => {
-        const o = pos(p, k);
-        const w = warm(p);
-        return `<button class="star" data-id="${p.id}" style="left:${o.x}%;top:${o.y}%;--w:${w};--k:${k}" aria-label="${esc(p.name)}"><i></i><span>${esc(p.name.split(" ")[0])}</span></button>`;
-      })
-      .join("")}
-    ${ppl.length ? "" : `<p class="skyEmpty">Your sky is empty. Import LinkedIn or your contacts in Profile, add someone you met, or <button class="textBtn" id="skySample">try it with sample people</button>.</p>`}
-  </section>
-  <div class="rowBtns"><button class="btn primary" id="addP">${icon("plus")} Add a person</button><button class="btn ghost" id="askP">${icon("spark")} Who should I meet?</button></div>
-  ${due.length ? `<section class="card due"><h3>⏰ Due a follow-up</h3>${due.map((p) => personRow(p, true)).join("")}</section>` : ""}
-  <section class="card"><h3>Everyone <small class="muted">${ppl.length}</small></h3>${
-    ppl.length
-      ? [...ppl]
-          .sort((a, b) => b.lastContact - a.lastContact)
-          .map((p) => personRow(p))
-          .join("")
-      : `<p class="sub">Tip: tell Clover “Met Maya, an editor, at the film night” and she's filed with follow-ups set.</p>`
-  }</section>
-  <p class="tiny center">Public work channels only. One note per person; a follow-up only after a reply or one polite nudge.</p><div class="spacer"></div>`;
-  $("#addP", v).onclick = () => openAddPerson();
-  $("#skySample", v) &&
-    ($("#skySample", v).onclick = () => {
-      loadSample();
-      rerender();
-    });
-  $("#askP", v).onclick = () =>
-    import("./app.js").then((m) =>
-      m.openChat(
-        "Who should I try to meet this month for my goal, and where would I find them?",
-      ),
-    );
-  $$(".star, .pRow", v).forEach(
-    (b) => (b.onclick = () => openPerson(b.dataset.id)),
-  );
-}
-const personRow = (p, due) =>
-  `<button class="pRow" data-id="${p.id}"><span class="pAv">${esc(p.name[0])}</span><span class="pTxt"><b>${esc(p.name)}</b><small>${esc([p.role, p.where].filter(Boolean).join(" · ") || "Added " + ago(p.addedAt))}</small></span><span class="pMeta">${due ? `<span class="tag">Nudge</span>` : `<small>${ago(p.lastContact)}</small>`}</span></button>`;
-
 export function openAddPerson(prefill = {}) {
   const { el, close } = sheet(
     `<div class="formSheet"><h2>Add a <em>person</em></h2><p class="sub">Where you met and one memory hook make every follow-up feel human.</p>
   <label class="field"><span>Name</span><input id="pn" value="${esc(prefill.name || "")}" placeholder="Maya Chen" autocomplete="off"></label>
   <label class="field"><span>Role or skill</span><input id="pr" placeholder="Editor, producer, recruiter…"></label>
-  <label class="field"><span>Where you met</span><input id="pw" placeholder="AAFF screening, Mar 24"></label>
+  <label class="field"><span>Where you met</span><input id="pw" value="${esc(prefill.where || "")}" placeholder="AAFF screening, Mar 24"></label>
   <label class="field"><span>Memory hook</span><input id="ph" placeholder="Loves long takes, from Detroit"></label>
   <div class="field"><span>They are my…</span><div class="chips" id="pc">${CIRCLE.map((c) => `<button class="chip" data-c="${c.id}" aria-pressed="false">${esc(c.short)}</button>`).join("")}</div></div>
   <label class="field"><span>Work email (optional)</span><input id="pe" type="email" inputmode="email" autocomplete="off" placeholder="maya@studio.com"></label>
@@ -320,7 +128,7 @@ export function openAddPerson(prefill = {}) {
   };
 }
 
-function openPerson(id) {
+export function openPerson(id) {
   const p = get().people.find((x) => x.id === id);
   if (!p) return;
   const s = get();
@@ -388,103 +196,7 @@ function openPerson(id) {
 }
 
 // ---------- Vision board ----------
-export function renderBoard(v) {
-  const s = get();
-  const sectors = s.profile.sectors.length ? s.profile.sectors : ["career"];
-  let active =
-    renderBoard.active && sectors.includes(renderBoard.active)
-      ? renderBoard.active
-      : sectors[0];
-  const pins = s.pins.filter((p) => p.sector === active);
-  const wins = s.ledger.filter((e) => e.type === "win");
-  v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">Vision board</p><h1>Make it <em>manifest</em></h1><p class="sub">Every pin flips into a plan. Dream, outcome, obstacle, if-then. The quests do the rest.</p></header>
-  <div class="segTabs">${sectors.map((id) => `<button class="${id === active ? "on" : ""}" data-s="${id}">${sector(id).emoji} ${sector(id).label}</button>`).join("")}</div>
-  <section class="corkboard">
-    ${pins
-      .map(
-        (
-          p,
-          k,
-        ) => `<div class="pinWrap" style="--r:${[-4, 3, -2, 4, -3, 2][k % 6]}deg;--k:${k}"><div class="polaroid ${p.evidence?.length ? "manifested" : ""}" data-id="${p.id}" role="button" tabindex="0" aria-label="Flip pin"><span class="inner"><span class="pf front">${p.img ? `<img src="${p.img}" alt="">` : `<span class="pq">“${esc(p.wish)}”</span>`}<i class="washi"></i><span class="cap">${esc(p.wish)}</span>${p.evidence?.length ? `<span class="goldStamp">manifested</span>` : ""}</span>
-      <span class="pf backF"><b>WOOP</b><small>Wish</small><p>${esc(p.wish)}</p><small>Best outcome</small><p>${esc(p.outcome || "–")}</p><small>Obstacle</small><p>${esc(p.obstacle || "–")}</p><small>If-then plan</small><p>${esc(p.plan || "–")}</p></span></span></div>
-      <div class="pinActs"><button class="pill sm" data-q="${p.id}">${icon("spark")} Quest it</button><button class="pill sm" data-e="${p.id}">${icon("edit")}</button></div></div>`,
-      )
-      .join("")}
-    <button class="addPin" id="addPin"><span>${icon("plus")}</span>Add a pin<small>Photo, quote or wish</small></button>
-  </section>
-  <section class="card"><h3>Evidence wall</h3><p class="sub">When something comes back, pin it under the dream it belongs to. A pin earns its gold stamp only when the ledger shows the actions behind it.</p>
-  ${
-    wins.length
-      ? `<div class="evidence">${wins
-          .slice(-6)
-          .reverse()
-          .map(
-            (w) =>
-              `<button class="evi" data-w="${w.id}">🌸 ${esc(w.text)}</button>`,
-          )
-          .join("")}</div>`
-      : `<p class="tiny">No wins yet. They're coming.</p>`
-  }</section>
-  <p class="tiny center">Affirmations are optional. Thinking alone doesn't bring results; small actions do.</p><div class="spacer"></div>`;
-  $$(".segTabs button", v).forEach(
-    (b) =>
-      (b.onclick = () => (
-        (renderBoard.active = b.dataset.s),
-        buzz("light"),
-        renderBoard(v)
-      )),
-  );
-  $$(".polaroid", v).forEach((b) => {
-    b.onclick = () => (b.classList.toggle("flipped"), buzz("light"));
-    b.onkeydown = (e) => {
-      e.key === "Enter" && b.onclick();
-    };
-  });
-  $$("[data-q]", v).forEach(
-    (b) =>
-      (b.onclick = () => {
-        const p = s.pins.find((x) => x.id === b.dataset.q);
-        const q = questFromText(
-          p.plan ? `If-then: ${p.plan}` : `One small step toward “${p.wish}”`,
-          "show",
-        );
-        q.why = `From your vision board. Obstacle: ${p.obstacle || "not named yet"}.`;
-        set((st) => {
-          st.quests[q.id] = q;
-          (st.deals[today()] ||= []).push(q.id);
-          award(st, "dreamer");
-        });
-        buzz("success");
-        toast("Pin turned into today's quest 🃏", "good");
-      }),
-  );
-  $$("[data-e]", v).forEach(
-    (b) =>
-      (b.onclick = () =>
-        openPin(
-          s.pins.find((x) => x.id === b.dataset.e),
-          active,
-        )),
-  );
-  $$(".evi", v).forEach(
-    (b) =>
-      (b.onclick = () => {
-        const pinsHere = get().pins.filter((p) => p.sector === active);
-        if (!pinsHere.length) return toast("Add a pin first");
-        set((st) => {
-          const p = st.pins.find((x) => x.id === pinsHere[0].id);
-          p.evidence = [...new Set([...(p.evidence || []), b.dataset.w])];
-        });
-        confetti(innerWidth / 2, innerHeight / 2, 30);
-        toast("Pinned as evidence ✨ Gold stamp earned", "gold");
-        renderBoard(v);
-      }),
-  );
-  $("#addPin", v).onclick = () => openPin(null, active);
-}
-
-function openPin(pin, sec) {
+export function openPin(pin, sec) {
   const p = pin || {
     sector: sec,
     wish: "",
@@ -618,82 +330,147 @@ function knows(s) {
     .join("");
 }
 
-export function openProfile() {
+export function openProfile(pane = "goal") {
   const s = get();
   const p = s.profile;
   const lv = level();
-  const { el, close } = sheet(
-    `<div class="profile">
-  <div class="profHero"><div class="lvlBadge"><span>${lv.index}</span></div><div><h2>${esc(p.name)}</h2><p class="sub">${lv.name} · ${s.xp} XP · ☀️ ${streak()}</p></div></div>
-  <div class="goalCard"><small>Main quest</small><b>${esc(p.goal)}</b><div class="tgts">${s.targets
-    .filter((t) => t.on || t.done)
-    .map(
-      (t) =>
-        `<span class="${t.done ? "done" : ""}">${t.done ? "✓ " : ""}${esc(t.text)}</span>`,
-    )
-    .join(
-      "",
-    )}</div><button class="textBtn" id="redo">${icon("edit")} Change goal or redo setup</button></div>
-  <h4 class="mini">Badges</h4><div class="badges row">${Object.entries(BADGES)
-    .map(
-      ([k, b]) =>
-        `<div class="badge ${s.badges.includes(k) ? "on" : ""}" title="${b.body}"><span>${s.badges.includes(k) ? "🏅" : "🔒"}</span><b>${b.title}</b></div>`,
-    )
-    .join("")}</div>
-  <h4 class="mini">Settings</h4>
-  <div class="settings">
-    <label><span>Boldness</span><select id="sb">${["Cosy", "Curious", "Brave", "Chaos goblin"].map((x, k) => `<option value="${k}" ${p.boldness === k ? "selected" : ""}>${x}</option>`).join("")}</select></label>
-    <label><span>Time per day</span><select id="sm">${[5, 15, 30, 60].map((m) => `<option ${p.minutes === m ? "selected" : ""} value="${m}">${m} min</option>`).join("")}</select></label>
-    <label><span>City</span><input id="sc" value="${esc(p.city)}"></label>
-    <label><span>Morning deal</span><input id="sd" type="time" value="${p.deliverAt}"></label>
-    <label><span>Theme</span><select id="st">${["auto", "light", "dark"].map((t) => `<option ${p.theme === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-    <label class="toggle"><span>Quiet week <small>Pause quests, keep progress</small></span><input type="checkbox" id="sq" ${p.quiet ? "checked" : ""}></label>
-  </div>
-  <h4 class="mini">What Clover knows about you</h4>
-  <div class="knows">${knows(s)}</div>
-  <h4 class="mini">Connected networks</h4>
-  ${networkRows()}
-  <div class="sampleRow">${s.sampleLoaded ? `<button class="pill" id="noSample">${icon("trash")} Remove sample data</button>` : `<button class="pill" id="trySample">${icon("spark")} Try with sample data</button>`}<small>Fictional people and history for your goal, clearly marked.</small></div>
-  <h4 class="mini">Local calendars</h4>
-  <div class="feeds">
-    <p class="tiny">Libraries, museums, universities and venues publish public event calendars (iCal). Add one and its events, free or paid, join your deal.</p>
-    <ul id="feedList">${(p.feeds || []).map((f, k) => `<li><span>📅</span><b>${esc(f.name)}</b><button class="iconBtn sm" data-rm="${k}" aria-label="Remove">${icon("close")}</button></li>`).join("")}</ul>
-    <div class="feedFind">${[
-      ["📚", "library"],
-      ["🏛️", "museum"],
-      ["🎓", "university"],
-    ]
+  const seg = (id, opts, cur) =>
+    `<div class="setSeg" role="radiogroup" data-seg="${id}">${opts
       .map(
-        ([e, w]) =>
-          `<button class="pill sm" data-find="${w}">${e} Find my ${w}'s calendar</button>`,
+        ([v, label]) =>
+          `<button type="button" role="radio" aria-checked="${String(v) === String(cur)}" class="${String(v) === String(cur) ? "on" : ""}" data-v="${v}">${label}</button>`,
       )
-      .join("")}</div>
-    <div class="feedAdd"><input id="fn" placeholder="Name, e.g. Downtown Library"><input id="fu" type="url" placeholder="https://…/events.ics"><button class="pill" id="fa">${icon("plus")} Add</button></div>
-    <label class="toggle inl"><span>Free events only</span><input type="checkbox" id="sf" ${p.freeOnly ? "checked" : ""}></label>
+      .join("")}</div>`;
+  const row = (title, help, control, cls = "") =>
+    `<div class="setRow ${cls}"><div class="setLbl"><b>${title}</b>${help ? `<small>${help}</small>` : ""}</div><div class="setCtl">${control}</div></div>`;
+  const PANES = [
+    ["goal", "user", "Goal & you"],
+    ["prefs", "sliders", "Preferences"],
+    ["conn", "link", "Connections"],
+    ["data", "shield", "Your data"],
+  ];
+  const { el, close } = sheet(
+    `<div class="set">
+  <header class="setHead">
+    <span class="setAv">${esc((p.name || "?")[0])}</span>
+    <div class="setWho"><h2>${esc(p.name || "You")}</h2><p>Level ${lv.index} · ${lv.name} · ${s.xp} XP · ${streak()} day streak</p></div>
+    <button class="iconBtn setX" data-close aria-label="Close settings">${icon("close")}</button>
+  </header>
+  <nav class="setNav" role="tablist" aria-label="Settings sections">${PANES.map(
+    ([id, ic, label]) =>
+      `<button role="tab" data-pane="${id}" aria-selected="${id === pane}" class="${id === pane ? "on" : ""}">${icon(ic)}<span>${label}</span></button>`,
+  ).join("")}</nav>
+  <div class="setBody">
+    <section class="setPane" data-p="goal" ${pane === "goal" ? "" : "hidden"}>
+      <div class="goalCard"><small>Main quest</small><b>${esc(p.goal || "No goal yet")}</b><div class="tgts">${s.targets
+        .filter((t) => t.on || t.done)
+        .map(
+          (t) =>
+            `<span class="${t.done ? "done" : ""}">${t.done ? "✓ " : ""}${esc(t.text)}</span>`,
+        )
+        .join("")}</div><button class="textBtn" id="redo">${icon("edit")} Change goal or redo setup</button></div>
+      <h3 class="setH">What Clover knows about you</h3>
+      <p class="setP">Quests are built from this. Anything missing? Change your goal above or connect a network.</p>
+      <div class="knows">${knows(s)}</div>
+    </section>
+
+    <section class="setPane" data-p="prefs" ${pane === "prefs" ? "" : "hidden"}>
+      <h3 class="setH">Quests</h3>
+      <div class="setGroup">
+        ${row("Boldness", "How far outside your comfort zone quests go", seg("boldness", ["Cosy", "Curious", "Brave", "Bold"].map((x, k) => [k, x]), p.boldness))}
+        ${row("Time per day", "Clover sizes quests to fit", seg("minutes", [5, 15, 30, 60].map((m) => [m, m + " min"]), p.minutes))}
+        ${row("City", "For events, venues and people near you", `<input id="sc" class="setIn" value="${esc(p.city)}" placeholder="e.g. Ann Arbor" autocomplete="address-level2">`)}
+        ${row("Free events only", "Hide paid tickets from your deal", `<label class="switch"><input type="checkbox" id="sf" ${p.freeOnly ? "checked" : ""}><i></i></label>`)}
+      </div>
+      <h3 class="setH">Rhythm</h3>
+      <div class="setGroup">
+        ${row("Morning deal", "When your 3 new quests arrive", `<input id="sd" class="setIn time" type="time" value="${p.deliverAt}">`)}
+        ${row("Quiet week", "Pause quests. Your streak and progress are kept.", `<label class="switch"><input type="checkbox" id="sq" ${p.quiet ? "checked" : ""}><i></i></label>`)}
+      </div>
+      <h3 class="setH">Look</h3>
+      <div class="setGroup">
+        ${row("Theme", "Auto follows your device", seg("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], p.theme || "auto"))}
+      </div>
+    </section>
+
+    <section class="setPane" data-p="conn" ${pane === "conn" ? "" : "hidden"}>
+      <h3 class="setH">Networks</h3>
+      <p class="setP">Bring in people you already know. Clover spots who works in your field and suggests warm intros first.</p>
+      ${networkRows()}
+      <h3 class="setH">Local event calendars</h3>
+      <p class="setP">Libraries, museums, universities and venues publish public calendars. Add one and its events, free or paid, join your deal.</p>
+      <div class="feeds">
+        ${(p.feeds || []).length ? `<ul id="feedList">${p.feeds.map((f, k) => `<li><span>📅</span><b>${esc(f.name)}</b><button class="iconBtn sm" data-rm="${k}" aria-label="Remove ${esc(f.name)}">${icon("close")}</button></li>`).join("")}</ul>` : `<ul id="feedList"></ul>`}
+        <div class="feedAdd"><input id="fn" class="setIn" placeholder="Name, e.g. Downtown Library"><input id="fu" class="setIn" type="url" placeholder="https://…/events.ics"><button class="btn coral" id="fa">${icon("plus")} Add</button></div>
+        <div class="feedFind"><small>Don't have a link?</small>${[
+          ["📚", "library"],
+          ["🏛️", "museum"],
+          ["🎓", "university"],
+        ]
+          .map(([e, w]) => `<button class="pill sm" data-find="${w}">${e} Find my ${w}</button>`)
+          .join("")}</div>
+      </div>
+    </section>
+
+    <section class="setPane" data-p="data" ${pane === "data" ? "" : "hidden"}>
+      <h3 class="setH">Sample data</h3>
+      <div class="setGroup">
+        ${row(s.sampleLoaded ? "Sample data is on" : "Try with sample data", "Fictional people, quests and history for your goal, clearly marked “Sample”.", s.sampleLoaded ? `<button class="btn ghost" id="noSample">${icon("trash")} Remove</button>` : `<button class="btn ghost" id="trySample">${icon("spark")} Add</button>`)}
+      </div>
+      <h3 class="setH">Your data</h3>
+      <div class="setGroup">
+        ${row("Export", "Download everything as a JSON file", `<button class="btn ghost" id="exp">${icon("download")} Export</button>`)}
+        ${row("Delete everything", "Removes all quests, people and progress from this device. Can't be undone.", `<button class="btn ghost danger" id="wipe">${icon("trash")} Delete</button>`, "danger")}
+      </div>
+      <p class="setP small">Your data stays on this device. Clover drafts; you always press send. Event data from Ticketmaster and campus calendars; film data from TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB).</p>
+    </section>
   </div>
-  <div class="rowBtns"><button class="btn ghost" id="exp">${icon("download")} Export my data</button><button class="btn ghost danger" id="wipe">${icon("trash")} Delete everything</button></div>
-  <p class="tiny">Your data stays on this device. Clover drafts; you always press send. Event data from Ticketmaster and campus calendars; film data from TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB).</p>
   </div>`,
-    { tall: true },
+    { tall: true, cls: "setSheet" },
   );
+  $$(".setNav [data-pane]", el).forEach(
+    (b) =>
+      (b.onclick = () => {
+        $$(".setNav [data-pane]", el).forEach((x) => {
+          x.classList.toggle("on", x === b);
+          x.setAttribute("aria-selected", String(x === b));
+        });
+        $$(".setPane", el).forEach((x) => (x.hidden = x.dataset.p !== b.dataset.pane));
+        $(".setBody", el).scrollTop = 0;
+      }),
+  );
+  $$(".setSeg", el).forEach((g) =>
+    $$("button", g).forEach(
+      (b) =>
+        (b.onclick = () => {
+          $$("button", g).forEach((x) => {
+            x.classList.toggle("on", x === b);
+            x.setAttribute("aria-checked", String(x === b));
+          });
+          buzz("light");
+          save();
+        }),
+    ),
+  );
+  const segVal = (id) => $(`[data-seg=${id}] .on`, el)?.dataset.v;
   const save = () => {
     set((st) => {
-      st.profile.boldness = +$("#sb", el).value;
-      st.profile.minutes = +$("#sm", el).value;
+      st.profile.boldness = +segVal("boldness");
+      st.profile.minutes = +segVal("minutes");
       st.profile.city = $("#sc", el).value.trim();
       st.profile.deliverAt = $("#sd", el).value;
-      st.profile.theme = $("#st", el).value;
+      st.profile.theme = segVal("theme");
       st.profile.quiet = $("#sq", el).checked;
     });
-    const h = new Date().getHours();
+    const pref = get().profile.theme;
     document.body.classList.toggle(
       "night",
-      get().profile.theme === "dark" ||
-        (get().profile.theme === "auto" && (h >= 20 || h < 6)),
+      pref === "dark" ||
+        (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches),
     );
     scheduleReminders();
   };
-  $$("select,input", $(".settings", el)).forEach((x) => (x.onchange = save));
+  ["#sc", "#sd", "#sq"].forEach((q) => ($(q, el).onchange = save));
   $$("[data-find]", el).forEach(
     (b) =>
       (b.onclick = () =>
@@ -718,7 +495,7 @@ export function openProfile() {
     buzz("success");
     toast("Calendar added 📅 Its events join tomorrow's deal", "good");
     close();
-    openProfile();
+    openProfile("conn");
   };
   $$("[data-rm]", el).forEach(
     (b) =>
@@ -726,7 +503,7 @@ export function openProfile() {
         set((st) => void st.profile.feeds.splice(+b.dataset.rm, 1));
         clearOpportunityCache();
         close();
-        openProfile();
+        openProfile("conn");
       }),
   );
   $("#sf", el).onchange = (e) => (
@@ -739,7 +516,7 @@ export function openProfile() {
       loadSample();
       close();
       toast(
-        "Sample people and history added. Remove them any time in Profile.",
+        "Sample people and history added. Remove them any time in Settings → Your data.",
         "good",
       );
       rerender();
@@ -771,7 +548,7 @@ export function openProfile() {
       location.reload();
     } else {
       $("#wipe", el).dataset.armed = 1;
-      $("#wipe", el).textContent = "Tap again to delete for good";
+      $("#wipe", el).textContent = "Tap again to confirm";
     }
   };
 }

@@ -1,0 +1,398 @@
+// Calendar, Progress, People and Manifest board.
+// Each screen says in one line what it is for, works with sample data, and leads to one action.
+import { get, set, today, streak, award, addXP, XP } from "./store.js";
+import { KINDS, questFromText } from "./engine.js";
+import { esc, icon, $, $$, buzz, toast, openLink, mailLink } from "./ui.js";
+import { openQuest, openWin, go, rerender } from "./app.js";
+import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
+import { loadSample } from "./sample.js";
+
+const DAY = 86400000;
+const ago = (t) => {
+  if (!t) return "not yet";
+  const d = Math.floor((Date.now() - t) / DAY);
+  return d <= 0
+    ? "today"
+    : d === 1
+      ? "yesterday"
+      : d < 30
+        ? `${d} days ago`
+        : `${Math.floor(d / 30)} mo ago`;
+};
+const iso = (d) => today(d);
+const sampleBtn = (id = "loadSample") =>
+  get().sampleLoaded
+    ? ""
+    : `<button class="pill" id="${id}">${icon("spark")} Fill with sample data</button>`;
+const wireSample = (v, id = "loadSample") =>
+  $("#" + id, v) &&
+  ($("#" + id, v).onclick = () => {
+    loadSample();
+    buzz("success");
+    toast("Sample data added. Remove it any time in Settings → Your data.", "good");
+    rerender();
+  });
+
+// ---------------- Calendar ----------------
+// Every quest by day: dealt cards (done, skipped, open) and dated quests (events).
+function questsByDay(s = get()) {
+  const map = {};
+  const add = (day, q) => {
+    (map[day] ||= []).some((x) => x.id === q.id) || map[day].push(q);
+  };
+  for (const [day, ids] of Object.entries(s.deals))
+    ids.forEach((id) => s.quests[id] && add(day, s.quests[id]));
+  for (const q of Object.values(s.quests)) {
+    if (q.date) add(iso(new Date(q.date)), q);
+    else if (q.hold?.start) add(iso(new Date(q.hold.start)), q);
+  }
+  return map;
+}
+const stateOf = (q) =>
+  q.status === "done"
+    ? "done"
+    : q.status === "skipped"
+      ? "skipped"
+      : q.date && Date.parse(q.date) > Date.now()
+        ? "planned"
+        : "open";
+const timeOf = (q) =>
+  q.date && q.date.length > 10
+    ? new Date(q.date).toLocaleTimeString(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : `${q.min} min`;
+
+export function renderCalendar(v) {
+  const s = get();
+  const byDay = questsByDay(s);
+  const base = new Date();
+  base.setDate(1);
+  base.setMonth(base.getMonth() + (renderCalendar.offset || 0));
+  const month = base.getMonth();
+  const start = new Date(base);
+  start.setDate(1 - ((base.getDay() + 6) % 7)); // weeks start Monday
+  const sel = renderCalendar.sel || today();
+  const cells = [];
+  for (let k = 0; k < 42; k++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + k);
+    const key = iso(d);
+    const qs = byDay[key] || [];
+    cells.push(`<button class="calDay ${d.getMonth() !== month ? "out" : ""} ${key === today() ? "now" : ""} ${key === sel ? "sel" : ""}" data-d="${key}" aria-label="${d.toDateString()}, ${qs.length} quests">
+      <span class="n">${d.getDate()}</span>
+      <span class="dots">${qs
+        .slice(0, 4)
+        .map((q) => `<i class="${stateOf(q)}"></i>`)
+        .join("")}</span>
+      <span class="cts">${qs
+        .slice(0, 2)
+        .map((q) => `<span class="ct ${stateOf(q)}">${esc(q.title.replace(/^Go to /, ""))}</span>`)
+        .join("")}${qs.length > 2 ? `<span class="ctMore">+${qs.length - 2} more</span>` : ""}</span>
+    </button>`);
+    if (
+      k === 34 &&
+      start.getMonth() !== month &&
+      new Date(start.getTime() + 35 * DAY).getMonth() !== month
+    )
+      break;
+  }
+  const list = (byDay[sel] || []).sort((a, b) =>
+    String(a.date || "").localeCompare(String(b.date || "")),
+  );
+  const upcoming = Object.entries(byDay)
+    .filter(([k]) => k > today())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(0, 8)
+    .flatMap(([, qs]) => qs);
+  const done30 = Object.values(s.quests).filter(
+    (q) => q.status === "done" && q.doneAt > Date.now() - 30 * DAY,
+  ).length;
+  v.innerHTML = `
+  <header class="pageHead"><p class="eyebrow">Calendar</p><h1>Every <em>quest</em></h1><p class="sub">What you did, what you skipped, and what's coming up. Tap a day to see its quests.</p></header>
+  <div class="segTabs"><button data-go="today">Today</button><button class="on">Calendar</button></div>
+  <section class="card calCard">
+    <div class="calHead"><button class="iconBtn" id="prevM" aria-label="Previous month">${icon("back")}</button><b>${base.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</b><button class="iconBtn calNext" id="nextM" aria-label="Next month">${icon("back")}</button></div>
+    <div class="calGrid">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span class="wd">${d}</span>`).join("")}${cells.join("")}</div>
+    <div class="legend"><span><i class="done"></i>Done</span><span><i class="open"></i>Open</span><span><i class="planned"></i>Planned</span><span><i class="skipped"></i>Skipped</span><span class="tot">${done30} done in 30 days</span></div>
+  </section>
+  <section class="card">
+    <h3>${new Date(sel + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h3>
+    ${list.length ? `<ul class="qList">${list.map(qRow).join("")}</ul>` : `<p class="tiny">No quests on this day.</p>`}
+  </section>
+  ${upcoming.length ? `<section class="card"><h3>Coming up</h3><ul class="qList">${upcoming.map(qRow).join("")}</ul></section>` : ""}
+  ${Object.keys(byDay).length < 3 ? `<div class="emptyCta"><p>Your calendar fills as you play. Want to see how it looks?</p>${sampleBtn()}</div>` : ""}
+  <div class="spacer"></div>`;
+  $("[data-go=today]", v).onclick = () => go("today");
+  $("#prevM", v).onclick = () => (
+    (renderCalendar.offset = (renderCalendar.offset || 0) - 1),
+    renderCalendar(v)
+  );
+  $("#nextM", v).onclick = () => (
+    (renderCalendar.offset = (renderCalendar.offset || 0) + 1),
+    renderCalendar(v)
+  );
+  $$(".calDay", v).forEach((b) => {
+    b.onclick = () => {
+      renderCalendar.sel = b.dataset.d;
+      buzz("light");
+      renderCalendar(v);
+    };
+  });
+  $$("[data-q]", v).forEach((b) => {
+    b.onclick = () => openQuest(b.dataset.q);
+  });
+  wireSample(v);
+}
+const qRow = (q) => `<li><button class="qRow s-${stateOf(q)}" data-q="${q.id}">
+  <span class="qDot"></span>
+  <span class="qT"><b>${esc(q.title)}</b><small>${KINDS[q.kind]?.icon || ""} ${KINDS[q.kind]?.label || ""} · ${esc(timeOf(q))}${q.address ? " · " + esc(q.address) : ""}${q.isSample ? ' · <em class="sTag">Sample</em>' : ""}</small></span>
+  <span class="qS">${{ done: "Done", skipped: "Skipped", planned: q.date ? new Date(q.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Planned", open: "Open" }[stateOf(q)]}</span>
+</button></li>`;
+
+// ---------------- Progress (was "Garden") ----------------
+export function renderProgress(v) {
+  const s = get();
+  const since = Date.now() - 30 * DAY;
+  const done = s.ledger.filter((e) => e.type === "seed");
+  const wins = s.ledger.filter((e) => e.type === "win");
+  const kinds = Object.entries(KINDS)
+    .map(([k, m]) => ({
+      k,
+      m,
+      done: done.filter((e) => e.kind === k && e.at > since).length,
+      wins: wins.filter((w) => w.kind === k).length,
+    }))
+    .filter((x) => x.done || x.wins)
+    .sort((a, b) => b.wins - a.wins || b.done - a.done);
+  const max = Math.max(1, ...kinds.map((x) => x.done));
+  const best = kinds.find((x) => x.wins);
+  const timeline = [...s.ledger]
+    .filter((e) => e.type === "seed" || e.type === "win")
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 20);
+  const seedText = (id) => s.ledger.find((e) => e.id === id)?.text;
+  v.innerHTML = `
+  <header class="pageHead"><p class="eyebrow">Progress</p><h1>What's <em>working</em></h1><p class="sub">Every quest you finish is logged here. When something good comes back, a reply, an invite or a gig, log it and link it to the quest that caused it. Clover then deals more of what works for you.</p></header>
+  <section class="pStats">
+    <div class="pStat"><b>${done.filter((e) => e.at > since).length}</b><small>Quests done<br>last 30 days</small></div>
+    <div class="pStat"><b>${wins.length}</b><small>Things that<br>came back</small></div>
+    <div class="pStat"><b>${s.people.length}</b><small>People in<br>your network</small></div>
+    <div class="pStat"><b>${streak()}</b><small>Day<br>streak</small></div>
+  </section>
+  <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
+  <section class="card">
+    <h3>Which kinds of quests pay off</h3>
+    <p class="sub">${best ? `So far, <b>${best.m.icon} ${best.m.label}</b> quests bring the most back. Clover is dealing more of them.` : "Finish a few quests and log what comes back. This shows which kinds work for you."}</p>
+    ${kinds.length ? `<div class="payBars">${kinds.map((x) => `<div class="payRow"><span class="bl">${x.m.icon} ${x.m.label}</span><span class="bt"><i style="width:${(x.done / max) * 100}%"></i></span><span class="bn">${x.done} done${x.wins ? ` · <b>${x.wins} back</b>` : ""}</span></div>`).join("")}</div>` : ""}
+  </section>
+  <section class="card">
+    <h3>History</h3>
+    ${
+      timeline.length
+        ? `<ul class="hist">${timeline
+            .map((e) =>
+              e.type === "win"
+                ? `<li class="win"><span class="hi">🌸</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}${e.from && seedText(e.from) ? ` · came from “${esc(seedText(e.from))}”` : ""}${e.sample ? ' · <em class="sTag">Sample</em>' : ""}</small></div></li>`
+                : `<li><span class="hi">✓</span><div><b>${esc(e.text)}</b><small>${KINDS[e.kind]?.label || "Quest"} · ${ago(e.at)}${e.sample ? ' · <em class="sTag">Sample</em>' : ""}</small></div></li>`,
+            )
+            .join("")}</ul>`
+        : `<div class="emptyCta"><p>Nothing yet. Do today's first quest and it shows up here.</p>${sampleBtn()}</div>`
+    }
+  </section><div class="spacer"></div>`;
+  $("#came", v).onclick = () => openWin();
+  wireSample(v);
+}
+
+// ---------------- People ----------------
+const FILTERS = [
+  ["all", "All"],
+  ["field", "In your field"],
+  ["due", "Follow up"],
+  ["new", "Not contacted"],
+];
+const isDue = (p) =>
+  p.lastContact &&
+  [3, 10, 30].some(
+    (d) => Math.abs((Date.now() - p.lastContact) / DAY - d) < 1.5,
+  );
+
+export function renderPeople(v) {
+  const s = get();
+  const f = renderPeople.f || "all";
+  const qText = (renderPeople.q || "").toLowerCase();
+  const list = s.people
+    .filter((p) =>
+      f === "field"
+        ? p.inField
+        : f === "due"
+          ? isDue(p)
+          : f === "new"
+            ? !p.lastContact
+            : true,
+    )
+    .filter(
+      (p) =>
+        !qText ||
+        `${p.name} ${p.role} ${p.where} ${p.email}`
+          .toLowerCase()
+          .includes(qText),
+    )
+    .sort(
+      (a, b) =>
+        (b.inField ? 1 : 0) - (a.inField ? 1 : 0) ||
+        (b.warmth || 0) - (a.warmth || 0),
+    );
+  const counts = {
+    all: s.people.length,
+    field: s.people.filter((p) => p.inField).length,
+    due: s.people.filter(isDue).length,
+    new: s.people.filter((p) => !p.lastContact).length,
+  };
+  v.innerHTML = `
+  <header class="pageHead"><p class="eyebrow">People</p><h1>Your <em>network</em></h1><p class="sub">Everyone you've met or imported. People in your field come first. Tap someone for a ready-written note.</p></header>
+  <div class="peopleBar">
+    <label class="search">${icon("people")}<input id="pq" placeholder="Search name, role, where you met" value="${esc(renderPeople.q || "")}"></label>
+    <button class="btn primary" id="addP">${icon("plus")} Add</button>
+    <button class="pill" id="impP">${icon("link")} Import</button>
+  </div>
+  <div class="chips filt">${FILTERS.map(([k, l]) => `<button class="chip ${k === f ? "on" : ""}" data-f="${k}" aria-pressed="${k === f}">${l} <span>${counts[k]}</span></button>`).join("")}</div>
+  ${
+    list.length
+      ? `<ul class="plist">${list
+          .map(
+            (p) => `<li class="prow">
+      <button class="pmain" data-p="${p.id}"><span class="pAv ${p.inField ? "field" : ""}">${esc(p.name[0])}</span>
+        <span class="pt"><b>${esc(p.name)}${p.sample ? ' <em class="sTag">Sample</em>' : ""}</b><small>${esc(p.role || "No role yet")}</small><small class="mt">${esc(p.where || "")}${p.where ? " · " : ""}last contact ${ago(p.lastContact)}</small></span>
+        <span class="warm" aria-label="Warmth ${p.warmth || 1} of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= (p.warmth || 1) ? "on" : ""}"></i>`).join("")}</span>
+      </button>
+      <span class="pacts">${p.email ? `<button class="iconBtn sm" data-mail="${p.id}" aria-label="Email ${esc(p.name)}">${icon("mail")}</button>` : ""}${p.link ? `<button class="iconBtn sm" data-link="${p.id}" aria-label="Open profile">${icon("link")}</button>` : ""}<button class="pill sm" data-ask="${p.id}">Make a quest</button></span>
+    </li>`,
+          )
+          .join("")}</ul>`
+      : s.people.length
+        ? `<p class="tiny center">No one matches. Try another filter.</p>`
+        : `<div class="emptyCta"><p>No one here yet. Import your LinkedIn connections or contacts, add someone you met, or see it with sample people.</p><div class="row">${sampleBtn()}<button class="pill" id="impP2">${icon("link")} Import contacts</button></div></div>`
+  }
+  <p class="tiny center">Public work contacts only. One note per person; a follow-up only after a reply or one polite nudge.</p><div class="spacer"></div>`;
+  const q = $("#pq", v);
+  q.oninput = () => {
+    renderPeople.q = q.value;
+    clearTimeout(q.t);
+    q.t = setTimeout(() => {
+      renderPeople(v);
+      const n = $("#pq", v);
+      n.focus();
+      n.setSelectionRange(n.value.length, n.value.length);
+    }, 200);
+  };
+  $$("[data-f]", v).forEach((b) => {
+    b.onclick = () => (
+      (renderPeople.f = b.dataset.f),
+      buzz("light"),
+      renderPeople(v)
+    );
+  });
+  $$("[data-p]", v).forEach((b) => {
+    b.onclick = () => openPerson(b.dataset.p);
+  });
+  const find = (id) => get().people.find((x) => x.id === id);
+  $$("[data-mail]", v).forEach((b) => {
+    b.onclick = () => {
+      const p = find(b.dataset.mail);
+      location.href = mailLink(
+        p.email,
+        "Hello from " + (get().profile.name || ""),
+        `Hi ${p.name.split(" ")[0]},\n\n\n\n${get().profile.name || ""}`,
+      );
+    };
+  });
+  $$("[data-link]", v).forEach((b) => {
+    b.onclick = () => openLink(find(b.dataset.link).link);
+  });
+  $$("[data-ask]", v).forEach((b) => {
+    b.onclick = () => {
+      const p = find(b.dataset.ask);
+      const qq = questFromText(`Ask ${p.name} one specific question`, "ask");
+      qq.personId = p.id;
+      qq.why = `${p.role ? p.role + ". " : ""}A short, specific question is the easiest yes.`;
+      qq.draft = `Hi ${p.name.split(" ")[0]},\n\nI'm working towards ${(get().profile.goal || "my next step").toLowerCase()} and would value your take on one question: [question]. Two lines back would be plenty.\n\n${get().profile.name || ""}`;
+      set((st) => {
+        st.quests[qq.id] = qq;
+        (st.deals[today()] ||= []).push(qq.id);
+      });
+      toast(`Quest added to today: ask ${esc(p.name)}`, "good");
+      openQuest(qq.id);
+    };
+  });
+  $("#addP", v).onclick = () => openAddPerson();
+  [$("#impP", v), $("#impP2", v)].forEach(
+    (b) => b && (b.onclick = () => openProfile()),
+  );
+  wireSample(v);
+}
+
+// ---------------- Manifest board ----------------
+export function renderBoard(v) {
+  const s = get();
+  const pins = [...s.pins].sort((a, b) => b.at - a.at);
+  const questsFor = (p) =>
+    Object.values(s.quests).filter((q) => q.pinId === p.id);
+  v.innerHTML = `
+  <header class="pageHead"><p class="eyebrow">Manifest board</p><h1>Dreams with a <em>plan</em></h1><p class="sub">Each card is one thing you want, what usually gets in the way, and an if-then plan. Turn any card into today's quest.</p></header>
+  <div class="dreams">
+    ${pins
+      .map((p) => {
+        const qs = questsFor(p);
+        const doneN = qs.filter((q) => q.status === "done").length;
+        return `<article class="dream">
+      <div class="dTop" ${p.img ? `style="background-image:url('${p.img}')"` : ""}><span class="dEm">${p.img ? "" : esc(p.emoji || "🌟")}</span>${p.evidence?.length ? `<span class="dWon">✓ Came true in part</span>` : ""}${p.sample ? '<em class="sTag">Sample</em>' : ""}</div>
+      <div class="dBody">
+        <h3>${esc(p.wish)}</h3>
+        <dl>
+          <div><dt>Best outcome</dt><dd>${esc(p.outcome || "Add one")}</dd></div>
+          <div><dt>What gets in the way</dt><dd>${esc(p.obstacle || "Name it")}</dd></div>
+          <div><dt>If-then plan</dt><dd>${esc(p.plan || "If ___, then I ___")}</dd></div>
+        </dl>
+        <p class="dProg">${doneN} quest${doneN === 1 ? "" : "s"} done toward this${p.evidence?.length ? ` · ${p.evidence.length} win` : ""}</p>
+        <div class="acts"><button class="pill strong" data-q="${p.id}">${icon("spark")} Make today's quest</button><button class="iconBtn" data-e="${p.id}" aria-label="Edit dream" title="Edit">${icon("edit")}</button></div>
+      </div>
+    </article>`;
+      })
+      .join("")}
+    <button class="dream add" id="addPin"><span>${icon("plus")}</span><b>Add a dream</b><small>Photo, quote or wish. Clover helps you plan it.</small></button>
+  </div>
+  ${pins.length ? "" : `<div class="emptyCta"><p>Not sure what to pin? See it with sample dreams for your goal.</p>${sampleBtn()}</div>`}
+  <p class="tiny center">Wishing alone doesn't move things. The if-then plan and small quests do.</p><div class="spacer"></div>`;
+  const sec = s.profile.sectors[0] || "career";
+  $$("[data-q]", v).forEach((b) => {
+    b.onclick = () => {
+      const p = get().pins.find((x) => x.id === b.dataset.q);
+      const q = questFromText(
+        p.plan ? `If-then: ${p.plan}` : `One small step toward “${p.wish}”`,
+        "show",
+      );
+      q.why = `From your manifest board: “${p.wish}”. What gets in the way: ${p.obstacle || "not named yet"}.`;
+      q.pinId = p.id;
+      set((st) => {
+        st.quests[q.id] = q;
+        (st.deals[today()] ||= []).push(q.id);
+        award(st, "dreamer");
+        addXP(st, XP.pin || 5);
+      });
+      buzz("success");
+      toast("Added to today's quests", "good");
+      openQuest(q.id);
+    };
+  });
+  $$("[data-e]", v).forEach((b) => {
+    b.onclick = () =>
+      openPin(
+        get().pins.find((x) => x.id === b.dataset.e),
+        sec,
+      );
+  });
+  $("#addPin", v).onclick = () => openPin(null, sec);
+  wireSample(v);
+}

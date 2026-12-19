@@ -1,3 +1,4 @@
+import { verifyScout } from "./verify.mjs";
 // Clover's server brain. Claude writes words and proposes actions; the app applies them
 // on the device. Clover never sends messages, never invents opportunities or contacts.
 import Anthropic from "@anthropic-ai/sdk";
@@ -399,7 +400,7 @@ export async function scout({ quest = {}, profile = {} }) {
     typeof e === "string" && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(e)
       ? e
       : null;
-  return {
+  return verifyScout({
     people: out.people
       .filter(sourced)
       .slice(0, 3)
@@ -419,5 +420,5 @@ export async function scout({ quest = {}, profile = {} }) {
     steps: out.steps.slice(0, 5),
     draft: out.draft,
     at: Date.now(),
-  };
+  });
 }

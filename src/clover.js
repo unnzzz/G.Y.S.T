@@ -261,7 +261,7 @@ function local(text) {
     )
   )
     return {
-      reply: `Libraries, museums and unis are luck goldmines: free talks, screenings, workshops, and the people who run them. Add their public calendar in Profile → Local calendars and I'll mix their events into your deal, tagged Free or Paid. Tip: library and museum calendars usually have an “iCal” or “Subscribe” link.`,
+      reply: `Libraries, museums and unis are luck goldmines: free talks, screenings, workshops, and the people who run them. Add their public calendar in Settings → Connections and I'll mix their events into your deal, tagged Free or Paid. Tip: library and museum calendars usually have an “iCal” or “Subscribe” link.`,
       actions: [],
       chips: ["What should I do next?"],
     };

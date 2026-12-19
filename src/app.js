@@ -1,4 +1,5 @@
 // App shell, Today, quest detail, check-in, win logging, Clover chat.
+import { followCard, wireFollow } from "./followups.js";
 import {
   get,
   set,
@@ -37,16 +38,16 @@ import {
   shareText,
   reduced,
 } from "./ui.js";
-import { loadOpportunities } from "./data.js";
+import { loadOpportunities, scheduleReminders } from "./data.js";
 import { renderSpecifics, wireSpecifics, scoutQuest } from "./specifics.js";
 import { listenForShares } from "./inbox.js";
 import {
-  renderGarden,
+  renderCalendar,
+  renderProgress,
   renderPeople,
   renderBoard,
-  openProfile,
-  openLetter,
-} from "./views.js";
+} from "./screens.js";
+import { openProfile, openLetter, openAddPerson } from "./views.js";
 
 let tab = "today";
 let main;
@@ -58,7 +59,7 @@ export function startApp(el) {
     <div class="view" id="view"></div>
     <nav class="tabs" aria-label="Main">
       <div class="brand"><img src="./logo.svg" alt="" width="28" height="28"><b>GYST</b></div>
-      ${tabBtn("today", "Today")}${tabBtn("garden", "Garden")}
+      ${tabBtn("today", "Today")}${tabBtn("progress", "Progress")}
       <button class="tabClover" aria-label="Ask Clover">${cloverSVG("happy", 46)}<span>Ask Clover</span></button>
       ${tabBtn("people", "People")}${tabBtn("board", "Board")}
       <button class="tabMe" aria-label="Profile and settings"><span class="pAv">${esc((get().profile.name || "?")[0])}</span><span>${esc(get().profile.name || "Profile")}</span></button>
@@ -74,6 +75,12 @@ export function startApp(el) {
   go(location.hash.slice(1) || "today", true);
   subscribe(() => paintStats());
   listenForShares(rerender);
+  // Follow-ups appear when a quest's time passes, so re-check when the app comes back or every few minutes.
+  const recheck = () =>
+    tab === "today" && !document.querySelector(".sheet, dialog[open]") && rerender();
+  document.addEventListener("visibilitychange", () => !document.hidden && recheck());
+  setInterval(recheck, 5 * 60e3);
+  scheduleReminders();
   // Find real people, places and tickets for today's cards in the background.
   aiStatus().then(
     (ok) =>
@@ -87,11 +94,16 @@ const tabBtn = (id, label) =>
   `<button data-tab="${id}" aria-label="${label}">${icon(id)}<span>${label}</span></button>`;
 
 export function go(t, first = false) {
-  if (!["today", "garden", "people", "board"].includes(t)) t = "today";
+  if (t === "garden") t = "progress";
+  if (!["today", "calendar", "progress", "people", "board"].includes(t))
+    t = "today";
   tab = t;
   history.replaceState(null, "", "#" + t);
   $$(".tabs [data-tab]", main).forEach((b) =>
-    b.classList.toggle("on", b.dataset.tab === t),
+    b.classList.toggle(
+      "on",
+      b.dataset.tab === (t === "calendar" ? "today" : t),
+    ),
   );
   const v = $("#view");
   v.classList.remove("enter");
@@ -102,7 +114,8 @@ export function go(t, first = false) {
   if (!first) buzz("light");
   ({
     today: renderToday,
-    garden: renderGarden,
+    calendar: renderCalendar,
+    progress: renderProgress,
     people: renderPeople,
     board: renderBoard,
   })[t](v);
@@ -186,8 +199,10 @@ function renderToday(v) {
     p.quiet
       ? ""
       : `
+  ${followCard()}
+  <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
   <section class="dealHead">
-    <div><h2>Today's <em>deal</em></h2><p class="sub">${doneN === 3 ? "Full house. Legend. 🏆" : doneN ? `${doneN} of 3 done. Keep rolling.` : line("dealt")}</p></div>
+    <div><h2>Today's <em>deal</em></h2><p class="sub">${cards.length && doneN === cards.length ? "Full house. Legend. 🏆" : doneN ? `${doneN} of ${cards.length} done. Keep rolling.` : line("dealt")}</p></div>
     <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
   </section>
   <section class="hand" aria-label="Today's quest cards">
@@ -235,6 +250,9 @@ function questCard(q, k) {
 }
 
 function wireToday(v, cards) {
+  wireFollow(v, { markDone, openWin, openAddPerson, rerender });
+  $("[data-go=calendar]", v) &&
+    ($("[data-go=calendar]", v).onclick = () => go("calendar"));
   $(".avatar", v).onclick = () => openProfile();
   $$("[data-open]", v).forEach(
     (b) =>
@@ -441,7 +459,9 @@ export function openQuest(id) {
   $("#doit", el) && ($("#doit", el).onclick = () => complete(id, el, close));
 }
 
-function complete(id, el, close) {
+// Mark a quest done: seed in the ledger, XP, badges, warmer tie. Used by the quest
+// screen and by follow-ups ("I went").
+export function markDone(id) {
   const q = get().quests[id];
   let leveled = false,
     badges = [];
@@ -478,6 +498,11 @@ function complete(id, el, close) {
     if (qq.diff === "wild") b("long_shot");
     if (streak(s) >= 7) b("week");
   });
+  return { gain, leveled, badges };
+}
+
+function complete(id, el, close) {
+  const { gain, leveled, badges } = markDone(id);
   buzz("success");
   const btn = $("#doit", el).getBoundingClientRect();
   confetti(btn.left + btn.width / 2, btn.top, 34);

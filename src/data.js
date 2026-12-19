@@ -1,3 +1,4 @@
+import { followNotifications } from "./followups.js";
 // Live opportunities and reminders.
 import { get } from "./store.js";
 import { apiBase } from "./clover.js";
@@ -39,9 +40,11 @@ export async function scheduleReminders() {
     const p = get().profile;
     const [h, m] = (p.deliverAt || "08:00").split(":").map(Number);
     await LocalNotifications.cancel({
-      notifications: [{ id: 1 }, { id: 2 }],
+      notifications: [{ id: 1 }, { id: 2 }, ...[...Array(64)].map((_, k) => ({ id: 100 + k }))],
     }).catch(() => {});
     if (p.quiet) return;
+    const follow = followNotifications();
+    if (follow.length) await LocalNotifications.schedule({ notifications: follow });
     await LocalNotifications.schedule({
       notifications: [
         {
