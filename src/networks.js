@@ -72,12 +72,19 @@ const pick = (h, row, ...names) => {
 // LinkedIn and Google/Outlook CSV exports. LinkedIn puts a few note lines above the header.
 export function contactsFromCSV(text, source) {
   const rows = parseCSV(text);
+  const mi = rows.findIndex((r) => r.some((c) => /^conversation id$/i.test(c.trim())));
+  if (mi >= 0) return contactsFromMessages(rows, mi);
   const at = rows.findIndex((r) =>
     r.some((c) => /^(first name|name|given name)$/i.test(c.trim())),
   );
   if (at < 0) return [];
   const h = rows[at];
+  if (h.some((c) => /^conversation id$/i.test(c.trim()))) return contactsFromMessages(rows, at);
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return rows.slice(at + 1).map((r) => {
+    const on = pick(h, r, "connected on");
+    const d = on ? new Date(on) : null;
+    const when = d && !isNaN(d) ? `${MON[d.getMonth()]} ${d.getFullYear()}` : "";
     const first = pick(h, r, "first name", "given name");
     const last = pick(h, r, "last name", "family name");
     return {
@@ -107,8 +114,35 @@ export function contactsFromCSV(text, source) {
       ),
       link: pick(h, r, "url", "profile url", "website 1 - value"),
       source,
+      note: when ? `Connected on LinkedIn, ${when}` : "",
     };
   });
+}
+
+// LinkedIn's messages.csv: who you actually talk to, and when. Merged into people already imported.
+function contactsFromMessages(rows, at) {
+  const h = rows[at];
+  const idx = (n) => h.findIndex((c) => c.trim().toLowerCase() === n);
+  const [iF, iT, iD, iU] = [idx("from"), idx("to"), idx("date"), idx("recipient profile urls")];
+  const seen = new Map();
+  const msgs = rows.slice(at + 1);
+  for (const r of msgs) for (const n of [r[iF], r[iT]]) if (n && !n.includes(",")) seen.set(n.trim(), (seen.get(n.trim()) || 0) + 1);
+  const me = [...seen.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const by = new Map();
+  for (const r of msgs) {
+    const other = (r[iF]?.trim() === me ? r[iT] : r[iF])?.trim();
+    if (!other || other.includes(",") || other === me) continue;
+    const t = Date.parse((r[iD] || "").replace(" UTC", "Z").replace(" ", "T"));
+    const v = by.get(other) || { n: 0, last: 0, link: "" };
+    v.n++;
+    if (t && t > v.last) v.last = t;
+    if (iU >= 0 && r[iF]?.trim() === me && /^https:/.test(r[iU] || "")) v.link = r[iU].split(",")[0];
+    by.set(other, v);
+  }
+  return [...by.entries()].map(([name, v]) => ({
+    name, email: "", company: "", role: "", link: v.link, source: "LinkedIn", last: v.last,
+    note: `${v.n} LinkedIn message${v.n > 1 ? "s" : ""}`, merge: true,
+  }));
 }
 
 // vCard (.vcf) from iPhone, Google or Outlook.
@@ -142,7 +176,20 @@ export function importContacts(list, source, domain) {
       .flatMap((p) => [p.email?.toLowerCase(), p.name.toLowerCase()])
       .filter(Boolean),
   );
+  const merged = new Set();
+  set((st) => {
+    for (const c of list) {
+      if (!c.merge) continue;
+      const p = st.people.find((x) => x.name.toLowerCase() === c.name.toLowerCase());
+      if (!p) continue;
+      if (c.last && (!p.lastContact || c.last > p.lastContact)) p.lastContact = c.last;
+      p.story = [p.story, c.note].filter(Boolean).join(" · ");
+      if (!p.link && c.link) p.link = c.link;
+      merged.add(c.name);
+    }
+  });
   const fresh = list
+    .filter((c) => !merged.has(c.name))
     .filter((c) => c.name && c.name.length < 80)
     .filter(
       (c) =>
@@ -186,7 +233,7 @@ export function importContacts(list, source, domain) {
       st.profile.circle = [...st.profile.circle, "peers"];
     if (fresh.length) addXP(st, XP.person);
   });
-  return { added: fresh.length, inField };
+  return { added: fresh.length, inField, merged: merged.size };
 }
 
 // GitHub: public profile and top repos tell Clover what you've already shipped.
@@ -242,7 +289,7 @@ export const NETWORKS = [
     id: "LinkedIn",
     icon: "in",
     label: "LinkedIn connections",
-    how: "LinkedIn → Settings → Data privacy → Get a copy of your data → Connections. Upload Connections.csv here.",
+    how: "LinkedIn → Settings → Data privacy → Get a copy of your data → pick Connections and Messages. Upload Connections.csv and messages.csv together: you get who they are and when you last spoke.",
     help: "https://www.linkedin.com/mypreferences/d/download-my-data",
     accept: ".csv",
     kind: "file",
@@ -323,7 +370,7 @@ export function networkRows({ compact = false } = {}) {
       <div class="netTx"><b>${esc(n.label)}</b><small class="st">${status(n) || esc(n.how)}</small>
       ${n.kind === "github" ? `<div class="ghRow"><input class="ghIn" placeholder="GitHub username" autocomplete="off" value="${esc(get().networks?.GitHub?.user || "")}"><button class="pill ghGo">Connect</button></div>` : ""}</div>
       ${n.kind === "book" ? (canReadBook() ? `<button class="pill bookBtn">${status(n) ? "Pick more" : "Pick contacts"}</button>` : `<small class="bookNa">On a computer, export a contacts file below. The iPhone app and Chrome on Android can pick directly.</small>`) : ""}
-      ${n.kind === "file" ? `<label class="pill fileBtn">${status(n) ? "Add more" : "Upload"}<input type="file" accept="${n.accept}" hidden></label>${compact ? "" : `<button class="textBtn helpBtn" data-help="${n.help}">How</button>`}` : ""}
+      ${n.kind === "file" ? `<label class="pill fileBtn">${status(n) ? "Add more" : "Upload"}<input type="file" accept="${n.accept}" multiple hidden></label>${compact ? "" : `<button class="textBtn helpBtn" data-help="${n.help}">How</button>`}` : ""}
     </div>`,
   ).join("")}</div>
   ${compact ? "" : `<p class="tiny">Imports stay on this device. Sign-in connections for ${NEEDS_KEYS.join(", ")} need the app's API keys and switch on once they're added.</p>`}`;
@@ -341,14 +388,18 @@ export function wireNetworks(
     const file = row.querySelector("input[type=file]");
     if (file)
       file.onchange = async () => {
-        const f = file.files[0];
-        if (!f) return;
+        const fs = [...file.files];
+        if (!fs.length) return;
         st.textContent = "Reading…";
         try {
-          const list = await readFile(f);
-          const r = importContacts(list, n.id, domain);
+          let r = { added: 0, inField: 0, merged: 0 };
+          // Connections first, so messages and calendars can merge into them.
+          for (const f of fs.sort((a, b) => /messag/i.test(a.name) - /messag/i.test(b.name))) {
+            const x = importContacts(await readFile(f), n.id, domain);
+            r = { added: r.added + x.added, inField: r.inField + x.inField, merged: r.merged + x.merged };
+          }
           buzz("success");
-          st.textContent = `${r.added} people added${r.inField ? ` · ${r.inField} in your field` : ""}`;
+          st.textContent = `${r.added} people added${r.merged ? ` · ${r.merged} updated` : ""}${r.inField ? ` · ${r.inField} in your field` : ""}`;
           row.classList.add("on");
           toast(
             r.inField

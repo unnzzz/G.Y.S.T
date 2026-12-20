@@ -117,3 +117,11 @@ An address book only holds a name, number and sometimes an email. GYST fills in 
 | Sort in bulk (People tab) | Tick many people, set once; same-workplace groups in one tap | optional |
 
 Later, one Google sign-in (Gmail metadata + Calendar) would do the same live; it needs the app's OAuth keys.
+
+## LinkedIn (honest version)
+
+LinkedIn has no public connections or messages API; sign-in only returns your own name and email. The working route is your own data export (Settings → Data privacy → Get a copy of your data → Connections + Messages), read on the device:
+
+- `Connections.csv` → name, company, position, profile link, "Connected on LinkedIn, Mar 2024".
+- `messages.csv` → merged into the same people: "3 LinkedIn messages" and a real last-contact date.
+- Upload both files together; no keys needed.
