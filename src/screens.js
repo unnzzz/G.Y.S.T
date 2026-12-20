@@ -3,6 +3,7 @@
 import { get, set, today, streak, award, addXP, XP } from "./store.js";
 import { KINDS, questFromText } from "./engine.js";
 import { discoverBlock, wireDiscover } from "./finder.js";
+import { contextBanner, wireContextBanner } from "./context.js";
 import { esc, icon, $, $$, buzz, toast, openLink, mailLink, sendMail } from "./ui.js";
 import { openQuest, openWin, go, rerender } from "./app.js";
 import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
@@ -276,9 +277,11 @@ export function renderPeople(v) {
         ? `<p class="tiny center">No one matches. Try another filter.</p>`
         : `<div class="emptyCta"><p>No one here yet. Import your LinkedIn connections or contacts, add someone you met, or see it with sample people.</p><div class="row">${sampleBtn()}<button class="pill" id="impP2">${icon("link")} Import contacts</button></div></div>`
   }
+  ${contextBanner()}
   ${discoverBlock()}
   <p class="tiny center">Public work contacts only. One note per person; a follow-up only after a reply or one polite nudge.</p><div class="spacer"></div>`;
   wireDiscover(v);
+  wireContextBanner(v, () => renderPeople(v));
   const q = $("#pq", v);
   q.oninput = () => {
     renderPeople.q = q.value;

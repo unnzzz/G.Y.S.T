@@ -251,6 +251,9 @@ await shot("people-list");
 await page.locator(".prow .pmain").first().click();
 await wait(700);
 assert.ok(await page.locator("#lookup").isVisible());
+// One tap says how you know them; saved at once.
+await page.click('#howRow [data-how="school"]');
+assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).people.some((p) => p.how === "school")));
 await page.click("#lkGo");
 await page.waitForFunction(() => !document.querySelector("#lkOut .scouting") && document.querySelector("#lkOut").textContent.trim().length > 0, null, { timeout: 40000 });
 await shot("lookup");

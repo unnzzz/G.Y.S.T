@@ -43,6 +43,7 @@ import { go, rerender, openWin, openQuest } from "./app.js";
 import { scheduleReminders, clearOpportunityCache } from "./data.js";
 import { networkRows, wireNetworks } from "./networks.js";
 import { loadSample, clearSample } from "./sample.js";
+import { aboutBlock, wireAbout, howPhrase } from "./context.js";
 import { lookupBlock, wireLookup, emailBadge, channelsBlock, loadChannels } from "./finder.js";
 
 const day = 86400000;
@@ -142,13 +143,14 @@ export function openPerson(id) {
     : /^(become|get|make|start|find|learn|build|launch|write|land|grow|move|meet|save|run|finish|direct|release|publish)\b/i.test(g)
       ? `I'm trying to ${g.charAt(0).toLowerCase() + g.slice(1)}`
       : `I'm working on ${g.charAt(0).toLowerCase() + g.slice(1)}`;
-  const draft = `Hi ${p.name.split(" ")[0]},\n\n${p.where && !imported ? `Great meeting you at ${p.where}. ` : imported ? `We're connected${/linkedin/i.test(p.where) ? " on LinkedIn" : ""}, and I've admired your work${p.role ? ` as ${p.role.replace(/ at .*/, "")}` : ""}. ` : ""}${p.hook ? `Still thinking about ${p.hook}. ` : ""}${goalLine}, and I'd love to keep in touch.\n\n${s.profile.name}`;
+  const draft = `Hi ${p.name.split(" ")[0]},\n\n${p.where && !imported ? `Great meeting you at ${p.where}. ` : imported ? `We're connected${/linkedin/i.test(p.where) ? " on LinkedIn" : ""}, and I've admired your work${p.role ? ` as ${p.role.replace(/ at .*/, "")}` : ""}. ` : ""}${howPhrase(p) ? howPhrase(p) + " " : ""}${p.hook ? `Still thinking about ${p.hook}. ` : ""}${goalLine}, and I'd love to keep in touch.\n\n${s.profile.name}`;
   const seeds = s.ledger.filter((e) => e.personId === id);
   const { el, close } = sheet(
     `<div class="personSheet"><div class="pHero"><span class="pAv big">${esc(p.name[0])}</span><h2>${esc(p.name)}</h2><p class="sub">${esc([p.role, p.where].filter(Boolean).join(" · "))}</p>${p.hook ? `<p class="hook">💡 ${esc(p.hook)}</p>` : ""}</div>
   <div class="warmth"><span>Warmth</span><div>${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= (p.warmth || 1) ? "on" : ""}"></i>`).join("")}</div><small>Last contact ${ago(p.lastContact)}</small></div>
   <div class="draft"><div class="dHead"><b>✉️ Follow-up draft</b></div><textarea id="pd" rows="6">${esc(draft)}</textarea><div class="dActs"><button class="pill" id="cp">${icon("copy")} Copy</button><button class="pill" id="ml">${icon("mail")} Send email</button>${p.link ? `<button class="pill" id="lk">${icon("link")} Profile</button>` : ""}</div></div>
   ${p.email ? `<p class="pEmail">${icon("mail")} ${esc(p.email)} ${emailBadge(p.emailCheck)}</p>` : ""}
+  ${aboutBlock(p)}
   ${lookupBlock(p)}
   ${seeds.length ? `<h4 class="mini">History</h4><ul class="timeline">${seeds.map((e) => `<li><span class="dot">🌱</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}</small></div></li>`).join("")}</ul>` : ""}
   <div class="rowBtns"><button class="btn coral" id="sent">I reached out ${icon("check")}</button><button class="btn ghost" id="quest">Make it a quest</button></div>
@@ -166,6 +168,7 @@ export function openPerson(id) {
       $("#pd", el).value,
     );
   $("#lk", el) && ($("#lk", el).onclick = () => openLink(p.link));
+  wireAbout(el, p, () => ($("#pd", el).value = $("#pd", el).value));
   wireLookup(el, p, () => (close(), openPerson(id), rerender()));
   $("#sent", el).onclick = () => {
     set((s) => {

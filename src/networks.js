@@ -9,6 +9,7 @@
 import { get, set, uid, addXP, XP } from "./store.js";
 import { detect } from "./engine.js";
 import { esc, toast, buzz, native } from "./ui.js";
+import { guessFromEmail } from "./context.js";
 
 // Reads the device address book: the Contacts plugin in the iOS app, the Contact Picker in
 // browsers that have it (Chrome on Android). Desktop browsers don't expose contacts.
@@ -149,13 +150,18 @@ export function importContacts(list, source, domain) {
     )
     .slice(0, 2000)
     .map((c) => {
+      // No typing needed: a work or school email already says where they are.
+      const g = !c.company && !c.role ? guessFromEmail(c.email) : null;
+      if (g) c = { ...c, company: g.org };
       const inField =
         goalDomain !== "general" &&
         detect(`${c.role} ${c.company}`).domain === goalDomain;
       return {
+        how: g ? g.kind : "",
+        guessed: !!g,
         id: uid(),
         name: c.name,
-        role: [c.role, c.company].filter(Boolean).join(" at "),
+        role: g ? `Works at ${g.org}` : [c.role, c.company].filter(Boolean).join(" at "),
         where: source,
         hook: "",
         link: /^https:\/\//.test(c.link) ? c.link : "",
