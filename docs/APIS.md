@@ -102,3 +102,18 @@ Google Calendar and Gmail, Sign in with LinkedIn (`LINKEDIN_CLIENT_ID`), Instagr
 ## Closed or not worth it
 
 Eventbrite (public search shut down 2019), Meetup (Pro + approval), Luma (per-calendar keys only), LinkedIn connections and Instagram personal feeds (no API). GYST works around them with iCal feeds, the share sheet (share any link into GYST on iOS) and quick-add people.
+
+## How we know people (connection data, no extra APIs)
+
+An address book only holds a name, number and sometimes an email. GYST fills in the story without asking per contact:
+
+| Source | What it gives | Needs |
+|---|---|---|
+| Email address | Workplace or school guessed from the domain (acme.com → Acme, .edu → school) | nothing |
+| Calendar export (.ics) | "Met at AAFF screening, Mar 2026 · 3 events together", last-contact date | a file, read on device |
+| Email export (.mbox / .eml, e.g. Google Takeout) | How often and when you wrote, last subject | a file, read on device |
+| LinkedIn Connections.csv | Company, position | a file |
+| One tap on a person | "How do you know them?" | one tap |
+| Sort in bulk (People tab) | Tick many people, set once; same-workplace groups in one tap | optional |
+
+Later, one Google sign-in (Gmail metadata + Calendar) would do the same live; it needs the app's OAuth keys.

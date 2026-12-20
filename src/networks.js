@@ -10,6 +10,7 @@ import { get, set, uid, addXP, XP } from "./store.js";
 import { detect } from "./engine.js";
 import { esc, toast, buzz, native } from "./ui.js";
 import { guessFromEmail } from "./context.js";
+import { contactsFromHistory, isHistoryFile } from "./history.js";
 
 // Reads the device address book: the Contacts plugin in the iOS app, the Contact Picker in
 // browsers that have it (Chrome on Android). Desktop browsers don't expose contacts.
@@ -166,7 +167,8 @@ export function importContacts(list, source, domain) {
         hook: "",
         link: /^https:\/\//.test(c.link) ? c.link : "",
         email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(c.email) ? c.email : "",
-        lastContact: null,
+        lastContact: c.last || null,
+        story: c.note || "",
         addedAt: Date.now(),
         warmth: 1,
         imported: source,
@@ -253,6 +255,15 @@ export const NETWORKS = [
     kind: "book",
   },
   {
+    id: "History",
+    icon: "🗓️",
+    label: "Calendar or email history",
+    how: "Best for how you know people. Upload a calendar (.ics) or email export (.mbox, e.g. Google Takeout). Read on your device only.",
+    help: "https://takeout.google.com/",
+    accept: ".ics,.mbox,.eml",
+    kind: "file",
+  },
+  {
     id: "Contacts",
     icon: "👥",
     label: "Google, iCloud or Outlook contacts file",
@@ -286,6 +297,7 @@ export const NEEDS_KEYS = [
 
 export async function readFile(file) {
   const text = await file.text();
+  if (isHistoryFile(file.name, text)) return contactsFromHistory(file.name, text);
   return /\.vcf$/i.test(file.name) || /BEGIN:VCARD/i.test(text.slice(0, 200))
     ? contactsFromVCF(text)
     : contactsFromCSV(text, "");

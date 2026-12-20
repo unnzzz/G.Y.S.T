@@ -266,7 +266,7 @@ export function renderPeople(v) {
           .map(
             (p) => `<li class="prow">
       <button class="pmain" data-p="${p.id}"><span class="pAv ${p.inField ? "field" : ""}">${esc(p.name[0])}</span>
-        <span class="pt"><b>${esc(p.name)}${p.sample ? ' <em class="sTag">Sample</em>' : ""}</b><small>${esc(p.role || "No role yet")}</small><small class="mt">${esc(p.where || "")}${p.where ? " · " : ""}last contact ${ago(p.lastContact)}</small></span>
+        <span class="pt"><b>${esc(p.name)}${p.sample ? ' <em class="sTag">Sample</em>' : ""}</b><small>${esc(p.role || p.story || "No role yet")}</small><small class="mt">${esc(p.role && p.story ? p.story : p.where || "")}${p.where || p.story ? " · " : ""}last contact ${ago(p.lastContact)}</small></span>
         <span class="warm" aria-label="Warmth ${p.warmth || 1} of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= (p.warmth || 1) ? "on" : ""}"></i>`).join("")}</span>
       </button>
       <span class="pacts">${p.email ? `<button class="iconBtn sm" data-mail="${p.id}" aria-label="Email ${esc(p.name)}">${icon("mail")}</button>` : ""}${p.link ? `<button class="iconBtn sm" data-link="${p.id}" aria-label="Open profile">${icon("link")}</button>` : ""}<button class="pill sm" data-ask="${p.id}">Make a quest</button></span>
