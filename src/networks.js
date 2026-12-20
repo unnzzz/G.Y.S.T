@@ -8,7 +8,31 @@
 // need the app's own API keys; they're listed in docs/APIS.md.
 import { get, set, uid, addXP, XP } from "./store.js";
 import { detect } from "./engine.js";
-import { esc, toast, buzz } from "./ui.js";
+import { esc, toast, buzz, native } from "./ui.js";
+
+// Reads the device address book: the Contacts plugin in the iOS app, the Contact Picker in
+// browsers that have it (Chrome on Android). Desktop browsers don't expose contacts.
+export const canReadBook = () => native || (typeof navigator !== "undefined" && "contacts" in navigator && "select" in navigator.contacts);
+export async function readAddressBook() {
+  if (native) {
+    const { Contacts } = await import("@capacitor-community/contacts");
+    const perm = await Contacts.requestPermissions();
+    if (perm.contacts !== "granted") throw Error("Contacts permission was not given. You can allow it in iPhone Settings → GYST.");
+    const { contacts } = await Contacts.getContacts({
+      projection: { name: true, emails: true, organization: true, urls: true },
+    });
+    return contacts.map((c) => ({
+      name: c.name?.display || [c.name?.given, c.name?.family].filter(Boolean).join(" "),
+      email: c.emails?.[0]?.address || "",
+      company: c.organization?.company || "",
+      role: c.organization?.jobTitle || "",
+      link: c.urls?.[0] || "",
+      source: "AddressBook",
+    })).filter((c) => c.name);
+  }
+  const picked = await navigator.contacts.select(["name", "email"], { multiple: true });
+  return picked.map((c) => ({ name: (c.name || [])[0] || "", email: (c.email || [])[0] || "", company: "", role: "", link: "", source: "AddressBook" })).filter((c) => c.name);
+}
 
 // RFC 4180-ish CSV: quotes, escaped quotes, commas and newlines inside quotes.
 export function parseCSV(text) {
@@ -216,9 +240,16 @@ export const NETWORKS = [
     kind: "file",
   },
   {
+    id: "AddressBook",
+    icon: "📇",
+    label: "Your address book",
+    how: "Pick people straight from your phone's contacts. Nothing leaves your device.",
+    kind: "book",
+  },
+  {
     id: "Contacts",
     icon: "👥",
-    label: "Phone or Google contacts",
+    label: "Google, iCloud or Outlook contacts file",
     how: "Export from Google Contacts (CSV), iPhone (vCard) or Outlook (CSV).",
     help: "https://contacts.google.com/",
     accept: ".csv,.vcf",
@@ -273,6 +304,7 @@ export function networkRows({ compact = false } = {}) {
       <span class="netIc">${n.icon === "in" ? "in" : n.icon}</span>
       <div class="netTx"><b>${esc(n.label)}</b><small class="st">${status(n) || esc(n.how)}</small>
       ${n.kind === "github" ? `<div class="ghRow"><input class="ghIn" placeholder="GitHub username" autocomplete="off" value="${esc(get().networks?.GitHub?.user || "")}"><button class="pill ghGo">Connect</button></div>` : ""}</div>
+      ${n.kind === "book" ? (canReadBook() ? `<button class="pill bookBtn">${status(n) ? "Pick more" : "Pick contacts"}</button>` : `<small class="bookNa">On a computer, export a contacts file below. The iPhone app and Chrome on Android can pick directly.</small>`) : ""}
       ${n.kind === "file" ? `<label class="pill fileBtn">${status(n) ? "Add more" : "Upload"}<input type="file" accept="${n.accept}" hidden></label>${compact ? "" : `<button class="textBtn helpBtn" data-help="${n.help}">How</button>`}` : ""}
     </div>`,
   ).join("")}</div>
@@ -310,6 +342,20 @@ export function wireNetworks(
         } catch {
           st.textContent =
             "Couldn't read that file. Try the CSV or vCard export.";
+        }
+      };
+    const book = row.querySelector(".bookBtn");
+    if (book)
+      book.onclick = async () => {
+        st.textContent = "Opening your contacts…";
+        try {
+          const r = importContacts(await readAddressBook(), n.id, domain);
+          buzz("success");
+          st.textContent = `${r.added} people added${r.inField ? ` · ${r.inField} in your field` : ""}`;
+          row.classList.add("on");
+          onChange(r);
+        } catch (e) {
+          st.textContent = e.message || "Couldn't open contacts.";
         }
       };
     const help = row.querySelector(".helpBtn");

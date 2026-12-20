@@ -73,8 +73,19 @@ const bluesky = {
   about: "Artists, writers and founders who post publicly. Emails only if they list one in their bio.",
   async run(q, f) {
     const term = q.name || [q1(q), q.city].filter(Boolean).join(" ");
-    const j = await getJSON(f, `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors?limit=8&q=${encodeURIComponent(term)}`);
-    return (j.actors || []).map((a) => ({
+    const j = await getJSON(f, `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors?limit=25&q=${encodeURIComponent(term)}`);
+    // Search matches any word, so keep only bios that are actually about the field (and the city, first).
+    const kws = keywordsFor(q.domain).map((k) => k.toLowerCase());
+    const city = (q.city || "").toLowerCase();
+    const actors = q.name
+      ? j.actors || []
+      : (j.actors || [])
+          .filter((a) => kws.some((k) => `${a.displayName} ${a.description}`.toLowerCase().includes(k)))
+          .sort((a, b) => (city && `${b.displayName} ${b.description}`.toLowerCase().includes(city) ? 1 : 0) - (city && `${a.displayName} ${a.description}`.toLowerCase().includes(city) ? 1 : 0));
+    // With a city, people who mention it come first and only a few others fill in.
+    const local = city ? actors.filter((a) => `${a.displayName} ${a.description}`.toLowerCase().includes(city)) : actors;
+    const picked = q.name || !city ? actors.slice(0, 8) : local.length ? local : actors.slice(0, 3);
+    return picked.slice(0, 8).map((a) => ({
       type: "person",
       name: a.displayName || a.handle,
       role: (a.description || "").split("\n")[0].slice(0, 120),
@@ -156,9 +167,16 @@ const hnPeople = {
   kind: "people",
   about: "Monthly thread where people post their skills and contact email.",
   async run(q, f) {
+    if (!q.name && !["tech", "design", "writing", "job", "founder", "money"].includes(q.domain)) return [];
     const story = await hnThread(f, "Who wants to be hired");
     if (!story) return [];
-    return (await hnComments(f, story.objectID, q.name || q1(q))).map((c) => {
+    const kws = keywordsFor(q.domain).map((k) => k.toLowerCase());
+    const hits = (await hnComments(f, story.objectID, q.name || q1(q))).filter((c) =>
+      q.name ? c.author.toLowerCase().includes(q.name.toLowerCase().split(" ")[0]) || strip(c.comment_text).toLowerCase().includes(q.name.toLowerCase()) : kws.some((k) => new RegExp(`\\b${k.toLowerCase()}\\b`).test(strip(c.comment_text).toLowerCase())),
+    );
+    const city = (q.city || "").toLowerCase();
+    hits.sort((a, b) => (city && strip(b.comment_text).toLowerCase().includes(city) ? 1 : 0) - (city && strip(a.comment_text).toLowerCase().includes(city) ? 1 : 0));
+    return hits.slice(0, 10).map((c) => {
       const text = strip(c.comment_text);
       const loc = /location:\s*([^\n]+)/i.exec(text)?.[1]?.trim() || "";
       return {
@@ -224,7 +242,9 @@ const devpost = {
   about: "Upcoming hackathons and challenges, online and in person, many with prizes.",
   async run(q, f) {
     const j = await getJSON(f, `https://devpost.com/api/hackathons?status[]=upcoming&status[]=open&search=${encodeURIComponent(q1(q))}`);
-    return (j.hackathons || []).slice(0, 10).map((h) => ({
+    const kws = keywordsFor(q.domain).map((k) => k.toLowerCase());
+    const onTopic = (h) => kws.some((k) => `${h.title} ${(h.themes || []).map((t) => t.name).join(" ")} ${h.organization_name || ""}`.toLowerCase().includes(k));
+    return (j.hackathons || []).filter(onTopic).slice(0, 10).map((h) => ({
       type: "online",
       title: h.title,
       url: h.url,
@@ -308,7 +328,94 @@ const predicthq = {
   },
 };
 
-export const CHANNELS = [github, bluesky, orcid, openalex, hnPeople, youtube, devpost, hnJobs, seatgeek, predicthq];
+
+// ---------- Places: OpenStreetMap, the open map database ----------
+// Studios, venues, galleries, coworking spaces and more near the user, with whatever contact details
+// the place has published on the map (website, email, phone, address).
+const OSM_TAGS = {
+  film: ['nwr["amenity"~"^(cinema|arts_centre|theatre)$"]', 'nwr["studio"~"^(film|video|television)$"]', 'nwr["craft"="photographer"]'],
+  music: ['nwr["amenity"~"^(music_venue|arts_centre|music_school)$"]', 'nwr["studio"~"^(audio|recording)$"]', 'nwr["shop"="musical_instrument"]'],
+  writing: ['nwr["shop"="books"]', 'nwr["amenity"="library"]', 'nwr["office"="publisher"]'],
+  design: ['nwr["tourism"="gallery"]', 'nwr["shop"="art"]', 'nwr["amenity"="arts_centre"]', 'nwr["office"~"^(architect|graphic_design)$"]'],
+  founder: ['nwr["amenity"="coworking_space"]', 'nwr["office"="coworking"]', 'nwr["office"="venture_capital"]'],
+  tech: ['nwr["leisure"="hackerspace"]', 'nwr["amenity"="coworking_space"]', 'nwr["office"="it"]'],
+  job: ['nwr["office"="employment_agency"]', 'nwr["amenity"="coworking_space"]', 'nwr["amenity"="library"]'],
+  money: ['nwr["amenity"="coworking_space"]', 'nwr["office"~"^(financial_advisor|accountant)$"]'],
+  health: ['nwr["leisure"~"^(fitness_centre|sports_centre)$"]', 'nwr["sport"="climbing"]'],
+  friends: ['nwr["amenity"~"^(community_centre|social_centre)$"]', 'nwr["leisure"="hackerspace"]', 'nwr["amenity"="library"]'],
+  love: ['nwr["amenity"~"^(community_centre|arts_centre)$"]', 'nwr["leisure"="dance"]'],
+  city: ['nwr["amenity"~"^(community_centre|townhall)$"]', 'nwr["amenity"="library"]'],
+  general: ['nwr["amenity"~"^(community_centre|library|arts_centre)$"]', 'nwr["amenity"="coworking_space"]'],
+};
+const geoCache = new Map();
+async function geocode(f, city) {
+  if (geoCache.has(city)) return geoCache.get(city);
+  const j = await getJSON(f, `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(city)}`);
+  const g = j[0] ? { lat: +j[0].lat, lon: +j[0].lon } : null;
+  geoCache.set(city, g);
+  return g;
+}
+const osm = {
+  id: "osm",
+  label: "OpenStreetMap places",
+  kind: "places",
+  about: "Studios, venues, galleries, coworking spaces and more near you, with the website, email and phone they publish.",
+  async run(q, f) {
+    if (!q.city) return [];
+    const g = await geocode(f, q.city);
+    if (!g) return [];
+    const tags = OSM_TAGS[q.domain] || OSM_TAGS.general;
+    const query = `[out:json][timeout:20];(${tags.map((t) => `${t}(around:12000,${g.lat},${g.lon});`).join("")});out center tags 60;`;
+    // The main Overpass server is often busy; fall back to public mirrors.
+    let j = null;
+    let last;
+    for (const ep of (process.env.OVERPASS_URLS || "https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter").split(",")) {
+      try {
+        j = await getJSON(f, ep, {
+          method: "POST",
+          headers: { ...UA, "Content-Type": "application/x-www-form-urlencoded" },
+          body: "data=" + encodeURIComponent(query),
+          signal: T(25000),
+        });
+        break;
+      } catch (e) {
+        last = e;
+      }
+    }
+    if (!j) throw last;
+    return (j.elements || [])
+      .filter((e) => e.tags?.name)
+      .map((e) => {
+        const t = e.tags;
+        const site = https(t.website || t["contact:website"]) || (t.website && /^[\w.-]+\.[a-z]{2,}/i.test(t.website) ? `https://${t.website}` : null);
+        const addr = [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"]].filter(Boolean).join(", ");
+        const kind = t.amenity || t.studio || t.tourism || t.shop || t.office || t.leisure || t.craft || t.sport || "";
+        return {
+          type: "place",
+          name: t.name,
+          role: kind.replace(/_/g, " "),
+          org: "",
+          location: addr,
+          address: addr,
+          url: site || `https://www.openstreetmap.org/${e.type}/${e.id}`,
+          site,
+          email: t.email || t["contact:email"] || null,
+          phone: t.phone || t["contact:phone"] || null,
+          hours: t.opening_hours || null,
+          lat: e.lat ?? e.center?.lat,
+          lon: e.lon ?? e.center?.lon,
+          source: "OpenStreetMap",
+          sourceUrl: `https://www.openstreetmap.org/${e.type}/${e.id}`,
+          why: [t.email || t["contact:email"] ? "Lists an email" : "", site ? "Has a website" : "", t.phone ? "Lists a phone" : ""].filter(Boolean).join(" · ") || "On the map",
+        };
+      })
+      // Places with a way to get in touch first.
+      .sort((a, b) => (b.email ? 2 : 0) + (b.site ? 1 : 0) - ((a.email ? 2 : 0) + (a.site ? 1 : 0)))
+      .slice(0, 24);
+  },
+};
+
+export const CHANNELS = [osm, github, bluesky, orcid, openalex, hnPeople, youtube, devpost, hnJobs, seatgeek, predicthq];
 
 // Channels covered elsewhere, listed so the app can show the full picture.
 export const OTHER_CHANNELS = [
@@ -321,7 +428,8 @@ export const OTHER_CHANNELS = [
   { id: "hunter", label: "Hunter", kind: "people", key: "HUNTER_KEY", about: "Work email for a named person at a company, plus mailbox verification." },
   { id: "linkedin_csv", label: "LinkedIn connections (CSV export)", kind: "people", about: "Your own connections, imported from LinkedIn's data export. LinkedIn offers no API for connections." },
   { id: "linkedin_signin", label: "Sign in with LinkedIn", kind: "people", key: "LINKEDIN_CLIENT_ID", about: "Fills your name, headline, photo and email. LinkedIn's open API covers only your own profile." },
-  { id: "contacts", label: "Phone, Google and Outlook contacts", kind: "people", about: "CSV or vCard upload." },
+  { id: "addressbook", label: "Your phone's address book", kind: "people", about: "Pick contacts straight from your phone in the iPhone app or Chrome on Android. Stays on the device." },
+  { id: "contacts", label: "Google, iCloud and Outlook contacts", kind: "people", about: "CSV or vCard export, for computers." },
   { id: "gmail", label: "Gmail (send and track replies)", kind: "people", key: "GOOGLE_CLIENT_ID", about: "Sends Clover's drafts from your own address after you press send, and spots replies." },
 ];
 
@@ -337,7 +445,7 @@ export function channelStatus() {
 }
 
 const cache = new Map();
-// kind: "people" | "events" | "online". Returns {items, report:[{id,label,count,error?,off?}]}
+// kind: "people" | "places" | "events" | "online". Returns {items, report:[{id,label,count,error?,off?}]}
 export async function search(kind, q, f = fetch, emailOpts) {
   const list = CHANNELS.filter((c) => c.kind === kind);
   const report = [];

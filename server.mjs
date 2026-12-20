@@ -208,7 +208,7 @@ http
       if (pathname === "/api/channels") return json({ channels: channelStatus() });
       if (pathname === "/api/find") {
         const kind = url.searchParams.get("kind");
-        if (!["people", "events", "online"].includes(kind)) return json({ items: [], report: [] });
+        if (!["people", "places", "events", "online"].includes(kind)) return json({ items: [], report: [] });
         const ip = req.socket.remoteAddress;
         const n = (counts.get("f" + ip) || 0) + 1;
         counts.set("f" + ip, n);

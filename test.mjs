@@ -262,6 +262,8 @@ await wait(400);
 await page.keyboard.press("Escape");
 await wait(400);
 assert.ok(await page.locator("#discover").isVisible());
+await page.click("#dsPl");
+await page.waitForFunction(() => !document.querySelector("#dsOut .scouting") && document.querySelector("#dsOut").textContent.trim().length > 0, null, { timeout: 90000 });
 // Calendar
 await page.click('[data-tab="today"]');
 await wait(500);

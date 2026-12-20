@@ -13,6 +13,28 @@ const DISPOSABLE = new Set(
 const ROLE = /^(info|contact|hello|admin|office|events|press|media|team|support|programming|submissions)@/i;
 const cache = new Map();
 
+// true / false, or null when DNS itself is unreachable (then nothing is marked bad by mistake).
+let dnsWorks = null;
+async function acceptsMail(domain, dns, fetchImpl) {
+  const mxFn = dns?.resolveMx || resolveMx;
+  const aFn = dns?.resolve4 || resolve4;
+  if (!dns && dnsWorks === null) dnsWorks = (await resolveMx("gmail.com").catch(() => [])).length > 0;
+  if (dns || dnsWorks) {
+    if ((await mxFn(domain).catch(() => [])).length) return true;
+    return (await aFn(domain).catch(() => [])).length > 0;
+  }
+  // DNS over HTTPS as a fallback for hosts without a working resolver.
+  try {
+    const r = await fetchImpl(`https://dns.google/resolve?type=MX&name=${encodeURIComponent(domain)}`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.Status === 3) return false; // NXDOMAIN
+    return (j.Answer || []).length > 0 || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function checkEmail(raw, { fetchImpl = fetch, dns } = {}) {
   const email = String(raw || "").trim().toLowerCase();
   if (!RE.test(email)) return { email, status: "bad", note: "Not a valid address" };
@@ -24,10 +46,9 @@ export async function checkEmail(raw, { fetchImpl = fetch, dns } = {}) {
   else if (/\.(example|test|invalid|localhost)$|(^|\.)example\.(org|com|net)$/.test(domain))
     v = { email, status: "bad", note: "Example domain" };
   else {
-    const mx = await (dns?.resolveMx || resolveMx)(domain).catch(() => []);
-    let ok = mx.length > 0;
-    if (!ok) ok = (await (dns?.resolve4 || resolve4)(domain).catch(() => [])).length > 0;
-    if (!ok) v = { email, status: "bad", note: "Domain doesn't accept mail" };
+    const ok = await acceptsMail(domain, dns, fetchImpl);
+    if (ok === null) v = { email, status: "unchecked", note: "Mail server not checked" };
+    else if (!ok) v = { email, status: "bad", note: "Domain doesn't accept mail" };
     else v = { email, status: "mail_server", note: ROLE.test(email) ? "Shared inbox" : "Mail server checked" };
     const key = process.env.HUNTER_KEY;
     if (ok && key) {

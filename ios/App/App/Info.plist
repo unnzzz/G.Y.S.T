@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSContactsUsageDescription</key>
+	<string>GYST reads your contacts only when you ask, to find people who already work in your field. Nothing leaves your phone.</string>
     <key>NSCameraUsageDescription</key>
     <string>Take a photo for a vision board pin.</string>
     <key>NSPhotoLibraryUsageDescription</key>

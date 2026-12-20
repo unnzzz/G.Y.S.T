@@ -12,6 +12,7 @@ const CHECK = {
   deliverable: ["ok", "Mailbox confirmed"],
   mail_server: ["ok", "Mail server checked"],
   risky: ["warn", "Can't confirm mailbox"],
+  unchecked: ["warn", "Mail server not checked"],
 };
 export const emailBadge = (c) =>
   c && CHECK[c.status] ? `<span class="mailChk ${CHECK[c.status][0]}">${icon("check")} ${esc(c.note || CHECK[c.status][1])}</span>` : "";
@@ -162,34 +163,56 @@ const reportLine = (report = []) => {
   return [ok.length ? `Searched ${ok.join(", ")}` : "", off.length ? `Needs a key: ${off.join(", ")}` : "", err.length ? `Unreachable right now: ${err.join(", ")}` : ""].filter(Boolean).join(". ");
 };
 
-// ---------- People in your field ----------
+// ---------- People and places in your field ----------
 export function discoverBlock() {
+  const city = get().profile.city;
   return `<section class="card discover" id="discover">
-    <div class="dsHead"><div><h3>Find people in your field</h3><p class="sub">Public profiles from GitHub, Bluesky, ORCID, OpenAlex, Hacker News and more${get().profile.city ? `, near ${esc(get().profile.city)} where the channel knows location` : ""}.</p></div><button class="pill strong" id="dsGo">${icon("search")} Search all channels</button></div>
+    <div class="dsHead"><div><h3>Find people and places</h3><p class="sub">Public profiles from GitHub, Bluesky, ORCID, OpenAlex and Hacker News, and places on OpenStreetMap${city ? ` near ${esc(city)}` : ""}: studios, venues, galleries and spaces in your field, with their contact details.</p></div>
+    <div class="dsBtns"><button class="pill strong" id="dsGo" data-kind="people">${icon("people")} People</button><button class="pill" id="dsPl" data-kind="places">${icon("pin")} Places near me</button></div></div>
     <div id="dsOut"></div>
   </section>`;
 }
 
-export function wireDiscover(v, rerender) {
-  const b = $("#dsGo", v);
-  if (!b) return;
+const mapsUrl = (r) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name}, ${r.address}`)}`;
+const telUrl = (phone) => "tel:" + String(phone).replace(/[^+0-9]/g, "");
+
+export function wireDiscover(v) {
+  if (!$("#dsGo", v)) return;
   const out = $("#dsOut", v);
-  b.onclick = async () => {
-    out.innerHTML = `<div class="scouting"><div class="dots"><i></i><i></i><i></i></div><span>Searching every channel…</span></div>`;
+  $$(".dsBtns [data-kind]", v).forEach((b) => (b.onclick = () => run(b.dataset.kind)));
+  async function run(kind) {
+    const p = get().profile;
+    if (kind === "places" && !p.city) {
+      out.innerHTML = `<p class="tiny">Add your city in Settings → Preferences to find places near you.</p>`;
+      return;
+    }
+    out.innerHTML = `<div class="scouting"><div class="dots"><i></i><i></i><i></i></div><span>${kind === "places" ? `Looking up places near ${esc(p.city)}…` : "Searching every channel…"}</span></div>`;
     let res = null;
     try {
-      const p = get().profile;
-      const r = await fetch(`${apiBase()}/api/find?kind=people&domain=${encodeURIComponent(p.domain)}&city=${encodeURIComponent(p.city || "")}`, { signal: AbortSignal.timeout(30000) });
+      const r = await fetch(
+        `${apiBase()}/api/find?kind=${kind}&domain=${encodeURIComponent(p.domain)}&city=${encodeURIComponent(p.city || "")}`,
+        { signal: AbortSignal.timeout(40000) },
+      );
       if (r.ok) res = await r.json();
     } catch {}
     if (!res) {
-      out.innerHTML = `<p class="tiny">Searching channels needs the GYST server, which isn't reachable from this preview.</p><div class="lkManual">${manualLinks(get().profile.goal || "", get().profile.city || "")}</div>`;
+      out.innerHTML = `<p class="tiny">This needs the GYST server, which isn't reachable from this preview.</p><div class="lkManual">${manualLinks(p.goal || "", p.city || "")}</div>`;
       wireHrefs(out);
       return;
     }
     const have = new Set(get().people.map((x) => x.name.toLowerCase()));
     const list = (res.items || []).filter((x) => !have.has(x.name.toLowerCase())).slice(0, 24);
-    out.innerHTML = (list.length ? list.map((r, k) => resultCard(r, `<button class="pill strong" data-add="${k}">${icon("plus")} Add</button>`)).join("") : `<p class="tiny">Nothing new right now.</p>`) + `<p class="tiny">${esc(reportLine(res.report))}</p>`;
+    const acts = (r, k) =>
+      kind === "places"
+        ? `<button class="pill strong" data-add="${k}">${icon("plus")} Save</button>` +
+          (r.site ? `<button class="pill" data-href="${esc(r.site)}">${icon("link")} Website</button>` : "") +
+          (r.address ? `<button class="pill" data-href="${esc(mapsUrl(r))}">${icon("pin")} Directions</button>` : "") +
+          (r.phone ? `<button class="pill" data-href="${esc(telUrl(r.phone))}">Call</button>` : "")
+        : `<button class="pill strong" data-add="${k}">${icon("plus")} Add</button>`;
+    out.innerHTML =
+      (list.length ? list.map((r, k) => resultCard(r, acts(r, k))).join("") : `<p class="tiny">Nothing new right now.</p>`) +
+      `<p class="tiny">${esc(reportLine(res.report))}</p>`;
     wireHrefs(out);
     $$("[data-add]", out).forEach(
       (btn) =>
@@ -202,31 +225,34 @@ export function wireDiscover(v, rerender) {
               name: r.name,
               role: (r.role || "").slice(0, 80),
               org: r.org || "",
-              where: `Found on ${r.source}`,
+              where: kind === "places" ? r.address || get().profile.city : `Found on ${r.source}`,
               email: r.email || "",
               emailCheck: r.emailCheck || null,
-              link: r.url,
+              phone: r.phone || "",
+              link: r.site || r.url,
+              place: kind === "places",
               warmth: 1,
-              inField: detect(`${r.role} ${r.org}`).domain === goal,
+              inField: kind === "places" || detect(`${r.role} ${r.org}`).domain === goal,
               source: r.source,
               addedAt: Date.now(),
             });
           });
-          btn.replaceWith(Object.assign(document.createElement("span"), { className: "mTag", textContent: "Added" }));
+          btn.replaceWith(Object.assign(document.createElement("span"), { className: "mTag", textContent: "Saved" }));
           buzz("success");
         }),
     );
-  };
+  }
 }
 
 // ---------- Every channel ----------
 const STATIC_CHANNELS = [
-  ["people", "GitHub, Bluesky, ORCID, OpenAlex, Hacker News, YouTube, Hunter, LinkedIn CSV, contacts"],
+  ["people", "Your phone's address book, Google/iCloud/Outlook contacts, LinkedIn connections export, GitHub, Bluesky, ORCID, OpenAlex, Hacker News, YouTube, Hunter, web search"],
+  ["places", "OpenStreetMap: studios, venues, galleries, coworking and community spaces with their published contacts"],
   ["events", "Library, museum, university and venue calendars (iCal, including Meetup and Luma), Ticketmaster, SeatGeek, PredictHQ"],
   ["online", "Devpost hackathons, Hacker News jobs, Grants.gov, Remotive"],
 ];
 export function channelsBlock() {
-  return `<div class="chanList" id="chanList">${STATIC_CHANNELS.map(([k, t]) => `<div class="chanGroup"><b>${{ people: "People", events: "Events", online: "Online and opportunities" }[k]}</b><small>${esc(t)}</small></div>`).join("")}</div>`;
+  return `<div class="chanList" id="chanList">${STATIC_CHANNELS.map(([k, t]) => `<div class="chanGroup"><b>${{ people: "People", places: "Places", events: "Events", online: "Online and opportunities" }[k]}</b><small>${esc(t)}</small></div>`).join("")}</div>`;
 }
 export async function loadChannels(el) {
   const box = $("#chanList", el);
@@ -234,7 +260,7 @@ export async function loadChannels(el) {
   try {
     const r = await fetch(apiBase() + "/api/channels", { signal: AbortSignal.timeout(4000) });
     const { channels } = await r.json();
-    const groups = { people: "People", events: "Events", online: "Online and opportunities", all: "Everything" };
+    const groups = { people: "People", places: "Places", events: "Events", online: "Online and opportunities", all: "Everything" };
     box.innerHTML = Object.entries(groups)
       .map(([k, label]) => {
         const cs = channels.filter((c) => c.kind === k);

@@ -17,7 +17,13 @@ const f = async (u) => {
   if (u.includes("orcid.org")) return R({ "expanded-result": [{ "orcid-id": "0000-0001", "given-names": "Maya", "family-names": "Chen", email: ["mchen@umich.edu"], "institution-name": ["University of Michigan"] }] });
   if (u.includes("openalex.org")) return R({ results: [{ id: "https://openalex.org/A1", display_name: "Wei Zhang", works_count: 30, last_known_institutions: [{ display_name: "MIT" }] }] });
   if (u.includes("search_by_date")) return R({ hits: [{ objectID: "99", title: "Ask HN: Who wants to be hired? (December 2026)" }] });
-  if (u.includes("hn.algolia.com/api/v1/search?")) return R({ hits: [{ objectID: "100", author: "mchen", comment_text: "Location: Ann Arbor<p>Technologies: Premiere, DaVinci<p>Email: maya.c [at] halfmoon [dot] film" }] });
+  if (u.includes("hn.algolia.com/api/v1/search?")) return R({ hits: [{ objectID: "100", author: "mchen", comment_text: "Location: Ann Arbor<p>Technologies: video software, DaVinci<p>Email: maya.c [at] halfmoon [dot] film" }] });
+  if (u.includes("nominatim")) return R([{ lat: "42.28", lon: "-83.74" }]);
+  if (u.includes("overpass-api.de")) return R({ elements: [
+    { type: "node", id: 1, lat: 42.28, lon: -83.74, tags: { name: "Michigan Theater", amenity: "cinema", website: "https://michtheater.org", "addr:housenumber": "603", "addr:street": "E Liberty St", "addr:city": "Ann Arbor", email: "info@michtheater.org" } },
+    { type: "way", id: 2, center: { lat: 42.3, lon: -83.7 }, tags: { name: "Small Studio", studio: "video" } },
+    { type: "node", id: 3, lat: 42.3, lon: -83.7, tags: { amenity: "cinema" } },
+  ] });
   if (u.includes("devpost.com")) return R({ hackathons: [{ title: "Short Film Jam", url: "https://filmjam.devpost.com/", displayed_location: { location: "Online" }, prize_amount: "$<span>5,000</span>", submission_period_dates: "Jan 5 - Feb 1, 2027" }] });
   return { ok: false, status: 404, json: async () => ({}) };
 };
@@ -33,7 +39,9 @@ assert.equal(gh.emailCheck.status, "mail_server");
 assert.equal(gh.site, "https://mayachen.com");
 const bs = people.items.find((p) => p.source === "Bluesky");
 assert.equal(bs.email, null); // domain without mail server is removed
-const hn = people.items.find((p) => p.source === "Hacker News");
+assert.ok(!people.items.some((p) => p.source === "Hacker News")); // tech-only thread, skipped for film
+const techPeople = await search("people", { domain: "tech", city: "Ann Arbor" }, f, opts);
+const hn = techPeople.items.find((p) => p.source === "Hacker News");
 assert.equal(hn.email, "maya.c@halfmoon.film");
 assert.equal(hn.location, "Ann Arbor");
 
@@ -47,7 +55,14 @@ assert.equal(look.items[0].name, "Maya Chen");
 assert.equal(look.items[0].match, "strong");
 assert.ok(!look.items.some((p) => p.name === "Wei Zhang")); // different name dropped
 
+const places = await search("places", { domain: "film", city: "Ann Arbor" }, f, opts);
+assert.equal(places.items.length, 2); // unnamed place dropped
+assert.equal(places.items[0].name, "Michigan Theater"); // has email, ranked first
+assert.equal(places.items[0].address, "603 E Liberty St, Ann Arbor");
+assert.equal(places.items[0].emailCheck.note, "Shared inbox");
+assert.equal(places.items[1].url, "https://www.openstreetmap.org/way/2");
 assert.equal((await checkEmail("x@nomail.org", opts)).status, "bad");
+
 assert.equal((await checkEmail("jo@example.org", opts)).status, "bad");
 assert.equal((await checkEmail("not an email", opts)).status, "bad");
 assert.equal((await checkEmail("events@museum.org", opts)).note, "Shared inbox");

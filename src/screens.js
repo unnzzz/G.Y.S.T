@@ -278,7 +278,7 @@ export function renderPeople(v) {
   }
   ${discoverBlock()}
   <p class="tiny center">Public work contacts only. One note per person; a follow-up only after a reply or one polite nudge.</p><div class="spacer"></div>`;
-  wireDiscover(v, () => renderPeople(v));
+  wireDiscover(v);
   const q = $("#pq", v);
   q.oninput = () => {
     renderPeople.q = q.value;

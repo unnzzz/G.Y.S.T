@@ -42,7 +42,15 @@ The server searches all of these at once (`server/channels.mjs`, routes `/api/fi
 | Hunter | Work email for a named person at a company domain; mailbox verification | Yes, with confidence score | `HUNTER_KEY` (free tier available) |
 | Claude web search | Named people, venues and tickets on any public page; each page is re-opened and checked | Only if printed on the page | `ANTHROPIC_API_KEY` |
 | LinkedIn connections (CSV export) | The user's own connections | Only for connections who allow it in the export | none |
-| Phone, Google, Outlook contacts | CSV or vCard | Yes | none |
+| Your phone's address book | Contacts picked on the device: iPhone app (Contacts permission), Chrome on Android (Contact Picker). Desktop browsers don't allow this | Yes | none |
+| Google, iCloud, Outlook contacts file | CSV or vCard export | Yes | none |
+
+### Places
+
+| Channel | What it finds | Key |
+|---|---|---|
+| OpenStreetMap (Nominatim to find the city, Overpass to query the map, with mirrors) | Studios, cinemas, theatres, galleries, music venues, bookshops, coworking and hacker spaces, community centres near the user, with the website, email, phone, address and hours they publish | none (be polite: one request per second, cache results) |
+| Google Places / Yelp Fusion (not built yet) | Richer business listings and reviews | key needed |
 
 ### Events
 
