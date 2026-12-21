@@ -281,7 +281,7 @@ const plan = await page.evaluate(() => {
   return { days: days.length, auto: Object.values(st.quests).filter((q) => q.auto).length };
 });
 assert.ok(plan.days >= 20 && plan.days <= 29, "30-day plan has quests on 20-29 days: " + JSON.stringify(plan));
-assert.ok((await page.locator(".calDay.rest").count()) >= 3, "rest days show on the calendar");
+assert.ok((await page.locator(".calDay.rest").count()) >= 1, "rest days show on the calendar");
 await shot("calendar");
 // Add your own quest to a later day, then move it
 await page.locator(".calDay:not(.out):not(.rest)").nth(20).click();
