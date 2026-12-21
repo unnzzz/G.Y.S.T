@@ -361,6 +361,34 @@ await wait(400);
 await page.keyboard.press("Escape");
 await wait(400);
 assert.ok(await page.locator("#discover").isVisible());
+// Contacts for this place: a website's published emails become an email quest with a draft.
+await page.route("**/api/contacts*", (r) =>
+  r.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      site: "michtheater.org",
+      pages: ["https://michtheater.org/", "https://michtheater.org/about"],
+      items: [
+        { name: "Jordan Lee", role: "Programming Director", email: "jordan@michtheater.org", emailCheck: { status: "mail_server", note: "Mail server checked" }, sourceUrl: "https://michtheater.org/about" },
+        { name: "", role: "Shared inbox", email: "info@michtheater.org", emailCheck: { status: "mail_server", note: "Shared inbox" }, sourceUrl: "https://michtheater.org/" },
+      ],
+    }),
+  }),
+);
+await page.fill("#siteIn", "michtheater.org");
+await page.click("#siteGo");
+await page.waitForSelector("#siteOut .fCard");
+assert.equal(await page.locator("#siteOut .fCard").count(), 2);
+await shot("site-contacts");
+await page.click('#siteOut [data-cq="0"]');
+await wait(400);
+const sq = await page.evaluate(() => {
+  const st = JSON.parse(localStorage.getItem("gyst.v2"));
+  const q = Object.values(st.quests).find((x) => /^Email Jordan Lee/.test(x.title));
+  const p = st.people.find((x) => x.email === "jordan@michtheater.org");
+  return { q: q && { title: q.title, draft: q.draft, link: q.link, person: q.personId === p?.id }, p: !!p };
+});
+assert.ok(sq.q && sq.p && sq.q.person && /Jordan/.test(sq.q.draft) && sq.q.link.includes("michtheater.org"), JSON.stringify(sq));
 await page.click("#dsPl");
 await page.waitForFunction(() => !document.querySelector("#dsOut .scouting") && document.querySelector("#dsOut").textContent.trim().length > 0, null, { timeout: 90000 });
 // Calendar

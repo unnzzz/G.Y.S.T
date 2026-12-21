@@ -1,5 +1,6 @@
 import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
+import { placeContacts } from "./server/placecontacts.mjs";
 import { cloverReply, breakdown, splitGoals, scout, aiEnabled } from "./server/clover.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds } from "./server/ical.mjs";
@@ -224,6 +225,15 @@ http
         const body = JSON.parse((await readBody(req)) || "{}");
         if (!body.name) return json({ items: [], report: [] });
         return json(await lookupPerson(body));
+      }
+      if (pathname === "/api/contacts") {
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("c" + ip) || 0) + 1;
+        counts.set("c" + ip, n);
+        if (n > 12) return json({ items: [], pages: [], error: "slow down" });
+        const site = (url.searchParams.get("url") || "").trim().slice(0, 300);
+        if (!site) return json({ items: [], pages: [] });
+        return json(await placeContacts(site));
       }
       if (pathname === "/api/film") return json({ items: await tmdbSearch((url.searchParams.get("q") || "").slice(0, 80)) });
       if (pathname === "/api/match" || ((pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/goals" || pathname === "/api/scout") && ai)) {

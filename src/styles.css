@@ -5474,3 +5474,8 @@ body.night * { scrollbar-color: #ffffff33 transparent; }
 body.night *::-webkit-scrollbar-thumb { background: #ffffff2e; background-clip: content-box; }
 .chatChips, .chips.scroll, .tabbar { scrollbar-width: none; }
 .chatChips::-webkit-scrollbar { display: none; }
+
+/* Contacts for this place */
+.siteRow { flex-wrap: wrap; margin-top: 14px; }
+.siteRow .setIn { min-width: 180px; }
+.siteRow .btn { white-space: nowrap; }

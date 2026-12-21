@@ -3,10 +3,10 @@
 // - discoverBlock(): "People in your field near you" on the People tab.
 // - channelsBlock(): the full channel list for Settings → Connections.
 // Nothing is invented: each result links to the public page it came from, and emails show how they were checked.
-import { get, set, uid } from "./store.js";
+import { get, set, uid, today } from "./store.js";
 import { esc, icon, $, $$, toast, buzz, openLink } from "./ui.js";
 import { apiBase, aiStatus } from "./clover.js";
-import { detect } from "./engine.js";
+import { detect, questFromText } from "./engine.js";
 
 const CHECK = {
   deliverable: ["ok", "Mailbox confirmed"],
@@ -169,8 +169,113 @@ export function discoverBlock() {
   return `<section class="card discover" id="discover">
     <div class="dsHead"><div><h3>Find people and places</h3><p class="sub">Public profiles from GitHub, Bluesky, ORCID, OpenAlex and Hacker News, and places on OpenStreetMap${city ? ` near ${esc(city)}` : ""}: studios, venues, galleries and spaces in your field, with their contact details.</p></div>
     <div class="dsBtns"><button class="pill strong" id="dsGo" data-kind="people">${icon("people")} People</button><button class="pill" id="dsPl" data-kind="places">${icon("pin")} Places near me</button></div></div>
+    <div class="lkForm siteRow"><input id="siteIn" class="setIn" type="text" inputmode="url" placeholder="A venue or organisation website, e.g. michtheater.org" aria-label="Website to read contacts from"><button class="btn ghost" id="siteGo">${icon("mail")} Contacts for this place</button></div>
+    <p class="tiny">Clover reads the site's own contact and staff pages. It shows only names and emails that are written there, each with the page it came from and a working-email check.</p>
+    <div id="siteOut"></div>
     <div id="dsOut"></div>
   </section>`;
+}
+
+const lc = (t = "") => (t ? t[0].toLowerCase() + t.slice(1) : t);
+export function contactDraft(c, org) {
+  const me = get().profile;
+  const goal = lc(me.goal || "something I'm working towards").replace(/[.!]+$/, "");
+  if (c.name)
+    return `Hi ${c.name.split(" ")[0]},\n\nI found your details on ${org}'s website. I'm working towards ${goal}, and ${c.role ? "your work as " + c.role.toLowerCase() : "your work"} is close to that. Could I ask you one question, or have 15 minutes of your time in the next couple of weeks?\n\n${me.name || ""}`.trim();
+  return `Hello,\n\nI'm ${me.name || "a local newcomer"}, working towards ${goal}. Who at ${org} would be the right person to talk to about that? A pointer is plenty.\n\nThank you,\n${me.name || ""}`.trim();
+}
+
+// Saves a contact from a website as a person, and (optionally) as today's quest with the draft ready.
+export function saveSiteContact(c, org, { quest = false } = {}) {
+  const have = get().people.find((x) => c.email && x.email === c.email);
+  let pid = have ? have.id : uid();
+  if (!have)
+    set((s) => {
+      s.people.push({
+        id: pid,
+        name: c.name || `${org} (front desk)`,
+        role: (c.role || "").slice(0, 80),
+        org,
+        where: `From ${org}'s website`,
+        email: c.email,
+        emailCheck: c.emailCheck || null,
+        link: c.sourceUrl,
+        warmth: 1,
+        inField: true,
+        source: "Website",
+        addedAt: Date.now(),
+      });
+    });
+  if (!quest) return pid;
+  const q = questFromText(c.name ? `Email ${c.name}${c.role ? " (" + c.role + ")" : ""} at ${org}` : `Email ${org} and ask who to talk to`, "ask");
+  q.why = `${org} publishes this address on its own website. A short, specific note to a named person gets answers far more often than a form.`;
+  q.steps = ["Skim the page this email came from", "Check the draft and add one line of your own", "Send it yourself, then log it here"];
+  q.draft = contactDraft(c, org);
+  q.link = c.sourceUrl;
+  q.source = host(c.sourceUrl);
+  q.personId = pid;
+  q.diff = "easy";
+  q.min = 10;
+  set((s) => {
+    s.quests[q.id] = q;
+    (s.deals[today()] ||= []).push(q.id);
+  });
+  return pid;
+}
+
+function contactCard(c, org, k) {
+  let path = "";
+  try {
+    path = new URL(c.sourceUrl).pathname.replace(/\/$/, "");
+  } catch {}
+  return `<article class="fCard">
+    <span class="pAv">${esc((c.name || "@")[0])}</span>
+    <div class="fBody">
+      <b>${esc(c.name || "Shared inbox")}</b>
+      <small>${esc([c.role, org].filter(Boolean).join(" · ").slice(0, 160))}</small>
+      <small class="em">${esc(c.email)} ${emailBadge(c.emailCheck)}</small>
+      <small class="fSrc">Published on <a data-href="${esc(c.sourceUrl)}" role="link" tabindex="0">${esc(host(c.sourceUrl) + path)}</a></small>
+      <div class="acts"><button class="pill strong" data-cq="${k}">${icon("mail")} Make today's quest</button><button class="pill" data-cs="${k}">${icon("plus")} Save</button></div>
+    </div>
+  </article>`;
+}
+
+export async function loadSiteContacts(out, site, onChange = () => {}) {
+  out.innerHTML = `<div class="scouting"><div class="dots"><i></i><i></i><i></i></div><span>Reading ${esc(site)}…</span></div>`;
+  let res = null;
+  try {
+    const r = await fetch(`${apiBase()}/api/contacts?url=${encodeURIComponent(site)}`, { signal: AbortSignal.timeout(40000) });
+    if (r.ok) res = await r.json();
+  } catch {}
+  if (!res) {
+    out.innerHTML = `<p class="tiny">This needs the GYST server, which isn't reachable from this preview.</p>`;
+    return;
+  }
+  const org = res.site || site;
+  const list = res.items || [];
+  out.innerHTML = list.length
+    ? list.map((c, k) => contactCard(c, org, k)).join("") + `<p class="tiny">Read ${res.pages.length} page${res.pages.length === 1 ? "" : "s"} on ${esc(org)}. You always press send yourself.</p>`
+    : `<p class="tiny">${esc(res.error || `No email addresses are written on ${org}'s public pages.`)} Try its contact page address directly, or ask Clover for a quest to find the right person.</p>`;
+  wireHrefs(out);
+  $$("[data-cq]", out).forEach(
+    (b) =>
+      (b.onclick = () => {
+        saveSiteContact(list[+b.dataset.cq], org, { quest: true });
+        buzz("success");
+        toast("Added to today's quests", "good");
+        b.disabled = true;
+        onChange();
+      }),
+  );
+  $$("[data-cs]", out).forEach(
+    (b) =>
+      (b.onclick = () => {
+        saveSiteContact(list[+b.dataset.cs], org);
+        b.replaceWith(Object.assign(document.createElement("span"), { className: "mTag", textContent: "Saved" }));
+        buzz("success");
+        onChange();
+      }),
+  );
 }
 
 const mapsUrl = (r) =>
@@ -180,6 +285,13 @@ const telUrl = (phone) => "tel:" + String(phone).replace(/[^+0-9]/g, "");
 export function wireDiscover(v) {
   if (!$("#dsGo", v)) return;
   const out = $("#dsOut", v);
+  const siteGo = () => {
+    const site = $("#siteIn", v).value.trim();
+    if (!site) return $("#siteIn", v).focus();
+    loadSiteContacts($("#siteOut", v), site);
+  };
+  $("#siteGo", v).onclick = siteGo;
+  $("#siteIn", v).onkeydown = (e) => e.key === "Enter" && siteGo();
   $$(".dsBtns [data-kind]", v).forEach((b) => (b.onclick = () => run(b.dataset.kind)));
   async function run(kind) {
     const p = get().profile;
@@ -206,7 +318,7 @@ export function wireDiscover(v) {
     const acts = (r, k) =>
       kind === "places"
         ? `<button class="pill strong" data-add="${k}">${icon("plus")} Save</button>` +
-          (r.site ? `<button class="pill" data-href="${esc(r.site)}">${icon("link")} Website</button>` : "") +
+          (r.site ? `<button class="pill" data-href="${esc(r.site)}">${icon("link")} Website</button><button class="pill" data-site="${esc(r.site)}">${icon("mail")} Contacts</button>` : "") +
           (r.address ? `<button class="pill" data-href="${esc(mapsUrl(r))}">${icon("pin")} Directions</button>` : "") +
           (r.phone ? `<button class="pill" data-href="${esc(telUrl(r.phone))}">Call</button>` : "")
         : `<button class="pill strong" data-add="${k}">${icon("plus")} Add</button>`;
@@ -214,6 +326,14 @@ export function wireDiscover(v) {
       (list.length ? list.map((r, k) => resultCard(r, acts(r, k))).join("") : `<p class="tiny">Nothing new right now.</p>`) +
       `<p class="tiny">${esc(reportLine(res.report))}</p>`;
     wireHrefs(out);
+    $$("[data-site]", out).forEach(
+      (b) =>
+        (b.onclick = () => {
+          $("#siteIn", v).value = b.dataset.site;
+          siteGo();
+          $("#siteOut", v).scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }),
+    );
     $$("[data-add]", out).forEach(
       (btn) =>
         (btn.onclick = () => {
