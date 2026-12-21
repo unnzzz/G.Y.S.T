@@ -2,17 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#fcfbf8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>GYST — Make your own luck</title>
-    <link rel="icon" href="/logo.svg" />
+    <link rel="icon" href="/logo.svg?v=2" />
+    <title>GYST · Make your own luck</title>
+    <meta name="description" content="Three small quests a day that put you in more rooms, in front of more people. With Clover, your luck sidekick." />
   </head>
   <body>
-    <main></main>
-    <dialog></dialog>
-    <script type="module" src="/main.js"></script>
+    <div id="root"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

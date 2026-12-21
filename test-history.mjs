@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { contactsFromICS, contactsFromMbox } from "./src/history.js";
+import { guessFromEmail } from "./src/context.js";
+const ev = (i) => `BEGIN:VEVENT\nSUMMARY:AAFF screening\nDTSTART:2026030${i}T180000Z\nATTENDEE;CN=Me:mailto:me@x.com\nATTENDEE;CN="Sam Lee":mailto:sam@acme.com\nEND:VEVENT`;
+const c = contactsFromICS([1, 2, 3].map(ev).join("\n"));
+assert.equal(c.length, 1);
+assert.match(c[0].note, /Met at AAFF screening, Mar 2026 · 3 events/);
+const mb = (f, t, d) => `From a@b Mon Mar 2 10:00:00 2026\nFrom: ${f}\nTo: ${t}\nDate: ${d}\nSubject: Hi\n\nyo\n`;
+const m = contactsFromMbox([mb("Sam <sam@acme.com>", "me@x.com", "Mon, 2 Mar 2026 10:00:00 +0000"), mb("me@x.com", "sam@acme.com, noreply@z.com", "Tue, 3 Mar 2026 10:00:00 +0000"), mb("me@x.com", "sam@acme.com", "Wed, 4 Mar 2026 10:00:00 +0000")].join(""));
+assert.deepEqual(m.map((x) => x.email), ["sam@acme.com"]);
+assert.deepEqual(guessFromEmail("a@acme.co.uk").org, "Acme");
+assert.equal(guessFromEmail("a@gmail.com"), null);
+assert.equal(guessFromEmail("a@umich.edu").kind, "school");
+console.log("ok: history");

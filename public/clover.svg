@@ -1,0 +1,15 @@
+<svg viewBox="0 0 104 114" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <radialGradient id="mint" cx=".48" cy=".45" r=".59">
+  <stop stop-color="#fbffe8"/><stop offset=".28" stop-color="#d9ffc1"/>
+  <stop offset=".53" stop-color="#8bf6ba"/><stop offset=".75" stop-color="#60dcbd"/>
+  <stop offset=".9" stop-color="#8cb8f0"/><stop offset="1" stop-color="#b695fa"/>
+ </radialGradient>
+ <linearGradient id="rim" x2=".28" y2="1"><stop stop-color="#d4ffb9"/><stop offset=".43" stop-color="#76edc2"/><stop offset="1" stop-color="#957bea"/></linearGradient>
+ <linearGradient id="sheen" x2=".44" y2=".9"><stop stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M52 55Q60 99 39 109" fill="none" stroke="url(#rim)" stroke-width="8" stroke-linecap="round"/>
+<path d="M52 29C54 14 59 2 73 3C84 4 89 13 86 22C96 19 103 29 101 38Q99 49 75 51C92 53 102 58 101 71C100 82 92 87 82 85C85 95 75 101 66 98C58 96 53 87 51 72C49 87 43 99 31 98C22 97 16 90 18 81C7 83 2 75 3 66Q5 53 28 50C10 48 1 42 3 29C4 20 13 14 23 17C21 6 30 1 39 4C49 7 51 20 52 29Z" fill="url(#mint)" stroke="url(#rim)" stroke-width="2"/>
+<path d="M9 35C6 25 15 19 23 21C17 23 13 28 9 35ZM58 24C60 7 75 1 81 13Q68 7 58 24Z" fill="url(#sheen)"/>
+<g fill="#ff989f" opacity=".83"><ellipse cx="27" cy="57" rx="6" ry="3.6"/><ellipse cx="77" cy="57" rx="6" ry="3.6"/></g>
+</svg>

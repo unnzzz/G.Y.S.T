@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+globalThis.localStorage = { _: {}, getItem(k) { return this._[k] ?? null; }, setItem(k, v) { this._[k] = v; } };
+globalThis.document = { addEventListener() {}, querySelector: () => null, createElement: () => ({ style: {}, classList: { add() {}, remove() {} } }), body: { append() {} } };
+globalThis.window = globalThis;
+const { contactsFromCSV } = await import("./src/networks.js");
+const conn = `Notes:\n"x"\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nSam,Lee,https://www.linkedin.com/in/sam,,Acme,Editor,15 Mar 2024\n`;
+const c = contactsFromCSV(conn, "LinkedIn");
+assert.equal(c[0].note, "Connected on LinkedIn, Mar 2024");
+assert.equal(c[0].role, "Editor");
+const msg = `CONVERSATION ID,CONVERSATION TITLE,FROM,SENDER PROFILE URL,TO,RECIPIENT PROFILE URLS,DATE,SUBJECT,CONTENT\n1,,Me Me,,Sam Lee,https://www.linkedin.com/in/sam,2026-02-01 10:00:00 UTC,,hi\n2,,Sam Lee,,Me Me,,2026-02-03 10:00:00 UTC,,yo\n3,,Me Me,,Sam Lee,https://www.linkedin.com/in/sam,2026-03-01 10:00:00 UTC,,hi\n`;
+const m = contactsFromCSV(msg, "LinkedIn");
+assert.equal(m.length, 1);
+assert.equal(m[0].name, "Sam Lee");
+assert.match(m[0].note, /3 LinkedIn messages/);
+console.log("ok: linkedin");

@@ -2,12 +2,19 @@ import sharp from "sharp";
 import fs from "node:fs";
 const root = "ios/App/App/Assets.xcassets/";
 for (const size of [1024, 2732, 180]) {
-  const logo = await sharp("public/logo.svg", { density: 1200 })
-    .resize(size === 2732 ? 560 : Math.round(size * 0.8))
+  // The web mark is transparent. Render the standalone device icon on lavender.
+  const svg = fs.readFileSync("public/logo.svg", "utf8");
+  const logo = await sharp(Buffer.from(svg), { density: 420 })
+    .resize(Math.round(size === 2732 ? 490 : size * 0.86))
     .png()
     .toBuffer();
   const png = await sharp({
-    create: { width: size, height: size, channels: 3, background: "#ffda68" },
+    create: {
+      width: size,
+      height: size,
+      channels: 3,
+      background: size === 2732 ? "#faf8fc" : "#d7baff",
+    },
   })
     .composite([{ input: logo }])
     .removeAlpha()

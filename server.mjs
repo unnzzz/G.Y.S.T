@@ -1,0 +1,295 @@
+import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
+import { eventFeed } from "./feeds.mjs";
+import { placeContacts } from "./server/placecontacts.mjs";
+import { imageSearch } from "./server/images.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled } from "./server/clover.mjs";
+import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
+import { icalFeed, configuredFeeds } from "./server/ical.mjs";
+// Single-instance beta server. Keep its private data directory outside dist.
+import http from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
+import { resolve, extname, sep } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+const root = resolve("dist"),
+  storage = resolve(process.env.GYST_DATA || ".data");
+if (storage === root || storage.startsWith(root + sep))
+  throw Error("Private storage must be outside dist");
+await mkdir(storage, { recursive: true, mode: 0o700 });
+const db = new DatabaseSync(storage + "/gyst.sqlite");
+db.exec(
+  "CREATE TABLE IF NOT EXISTS directory(token TEXT PRIMARY KEY, id TEXT UNIQUE, offer TEXT, need TEXT, link TEXT, expires TEXT);CREATE TABLE IF NOT EXISTS responses(a TEXT REFERENCES directory(id) ON DELETE CASCADE,b TEXT REFERENCES directory(id) ON DELETE CASCADE,ans TEXT, PRIMARY KEY(a,b));",
+);
+const purge = () =>
+  db
+    .prepare("DELETE FROM directory WHERE expires<=?")
+    .run(new Date().toISOString());
+const allowed = new Set([
+  "Directing",
+  "Cinematography",
+  "Editing",
+  "Writing",
+  "Sound",
+  "Design",
+  "Engineering",
+  "Marketing",
+  "Mentoring",
+  "Photography",
+  "Music",
+  "Research",
+]);
+const find = (token) =>
+  db.prepare("SELECT * FROM directory WHERE token=?").get(token);
+function match(body) {
+  purge();
+  const { token, action, id, offer, need, link } = body;
+  if (typeof token !== "string" || !/^[a-f0-9-]{72}$/.test(token))
+    throw Error("invalid");
+  const hash = createHash("sha256").update(token).digest("hex");
+  if (action === "leave") {
+    db.prepare("DELETE FROM directory WHERE token=?").run(hash);
+    return { ok: true };
+  }
+  if (action === "join") {
+    if (
+      !allowed.has(offer) ||
+      !allowed.has(need) ||
+      typeof link !== "string" ||
+      link.length > 512 ||
+      new URL(link).protocol !== "https:"
+    )
+      throw Error("invalid");
+    db.prepare("INSERT INTO directory VALUES (?,?,?,?,?,?)").run(
+      hash,
+      randomUUID(),
+      offer,
+      need,
+      link,
+      new Date(Date.now() + 30 * 86400000).toISOString(),
+    );
+  }
+  const p = find(hash);
+  if (!p) return {};
+  if (action === "yes" || action === "no") {
+    const user = db
+      .prepare(
+        "SELECT id FROM directory WHERE id=? AND offer=? AND need=? AND id!=?",
+      )
+      .get(id, p.need, p.offer, p.id);
+    if (!user) throw Error("invalid");
+    db.prepare("INSERT OR REPLACE INTO responses VALUES (?,?,?)").run(
+      p.id,
+      id,
+      action,
+    );
+  }
+  const matches = db
+    .prepare(
+      `SELECT d.id,d.offer,d.need, mine.ans='yes' AS yes, CASE WHEN mine.ans='yes' AND theirs.ans='yes' THEN d.link END AS link
+ FROM directory d LEFT JOIN responses mine ON mine.a=? AND mine.b=d.id LEFT JOIN responses theirs ON theirs.a=d.id AND theirs.b=?
+ WHERE d.offer=? AND d.need=? AND d.id!=? AND coalesce(mine.ans,'')!='no' AND coalesce(theirs.ans,'')!='no' ORDER BY yes DESC LIMIT 20`,
+    )
+    .all(p.id, p.id, p.need, p.offer, p.id);
+  return {
+    profile: { offer: p.offer, need: p.need, expires: p.expires },
+    matches,
+  };
+}
+db.exec(
+  "CREATE TABLE IF NOT EXISTS feed (id INTEGER PRIMARY KEY, retrieved INTEGER, items TEXT)",
+);
+const events = eventFeed(db);
+const cache = db.prepare("SELECT * FROM feed WHERE id=1").get();
+let jobs =
+  cache && Date.now() - cache.retrieved < 24 * 3600000
+    ? JSON.parse(cache.items)
+    : [];
+let received = cache?.retrieved || 0;
+async function refresh() {
+  purge();
+  try {
+    const r = await fetch("https://remotive.com/api/remote-jobs", {
+      signal: AbortSignal.timeout(16000),
+    });
+    if (!r.ok) return;
+    const result = await r.json();
+    jobs = result.jobs
+      .filter(
+        (j) =>
+          /^https:\/\/remotive\.com\//.test(j.url) &&
+          Date.parse(j.publication_date) <= Date.now(),
+      )
+      .map(({ title, url, company_name, publication_date, category }) => ({
+        title,
+        url,
+        company_name,
+        publication_date,
+        category,
+      }));
+    received = Date.now();
+    db.prepare("INSERT OR REPLACE INTO feed VALUES (1,?,?)").run(
+      received,
+      JSON.stringify(jobs),
+    );
+  } catch {
+    console.warn("Job feed unavailable");
+  }
+}
+if (!process.env.GYST_OFFLINE) {
+  refresh();
+  setInterval(refresh, 6 * 3600000).unref();
+}
+const types = {
+  ".webmanifest": "application/manifest+json",
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".png": "image/png",
+  ".woff": "font/woff",
+  ".json": "application/json",
+};
+const ai = aiEnabled();
+async function readBody(req) {
+  let raw = "";
+  req.setEncoding("utf8");
+  for await (const c of req) {
+    raw += c;
+    if (raw.length > 8000) throw Error("too big");
+  }
+  return raw;
+}
+// Beta guardrail: a global hourly cap. Add per-user auth and quotas before public launch.
+const CAP = Number(process.env.GYST_AI_HOURLY || 200);
+let remaining = CAP;
+setInterval(() => {
+  remaining = CAP;
+}, 3600000).unref();
+const counts = new Map();
+setInterval(() => counts.clear(), 60000).unref();
+http
+  .createServer(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (req.headers.origin === "capacitor://localhost") {
+      res.setHeader("Access-Control-Allow-Origin", "capacitor://localhost");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    }
+    const json = (v) => {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(v));
+    };
+    try {
+      const { pathname } = new URL(req.url, "http://localhost");
+      if (req.method === "OPTIONS") {
+        res.writeHead(204);
+        return res.end();
+      }
+      if (pathname === "/api/status") return json({ community: true, ai });
+      if (pathname === "/api/events") return json(events());
+      if (pathname === "/api/jobs")
+        return json(Date.now() - received < 86400000 ? jobs : []);
+      const url = new URL(req.url, "http://localhost");
+      if (pathname === "/api/opportunities") {
+        const q = { goal: url.searchParams.get("goal") || "", domain: url.searchParams.get("domain") || "general", city: url.searchParams.get("city") || "" };
+        let userFeeds = [];
+        try {
+          userFeeds = JSON.parse(url.searchParams.get("feeds") || "[]").filter((f) => typeof f?.url === "string").slice(0, 6);
+        } catch {}
+        const feeds = [...configuredFeeds(), ...userFeeds];
+        const [tm, gr, more, online, ...cals] = await Promise.all([ticketmaster(q), grants(q), search("events", q).then((r) => r.items), search("online", q).then((r) => r.items), ...feeds.map((f) => icalFeed(f.url, f.name))]);
+        // Library, museum and university calendars: on-goal listings rank as fit, the rest as novelty ("explore").
+        const kws = keywordsFor(q.domain).map((k) => k.toLowerCase());
+        const local = cals.flat().map(({ text, tags, ...e }) => ({ ...e, domains: kws.some((k) => (e.title + " " + tags + " " + text).toLowerCase().includes(k)) ? [q.domain] : ["explore"] }));
+        const items = [...campusFor(events(), q), ...jobsFor(Date.now() - received < 86400000 ? jobs : [], q), ...tm, ...more, ...gr, ...online, ...local.filter((e) => e.domains[0] !== "explore"), ...local.filter((e) => e.domains[0] === "explore").slice(0, 8)];
+        return json({ items });
+      }
+      if (pathname === "/api/channels") return json({ channels: channelStatus() });
+      if (pathname === "/api/find") {
+        const kind = url.searchParams.get("kind");
+        if (!["people", "places", "events", "online"].includes(kind)) return json({ items: [], report: [] });
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("f" + ip) || 0) + 1;
+        counts.set("f" + ip, n);
+        if (n > 20) return json({ items: [], report: [], error: "slow down" });
+        const q = { domain: (url.searchParams.get("domain") || "general").slice(0, 20), city: (url.searchParams.get("city") || "").slice(0, 60), radius: Math.min(100, Math.max(1, Number(url.searchParams.get("radius")) || 15)) };
+        return json(await search(kind, q));
+      }
+      if (pathname === "/api/lookup" && req.method === "POST") {
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("l" + ip) || 0) + 1;
+        counts.set("l" + ip, n);
+        if (n > 10) return json({ items: [], report: [], error: "slow down" });
+        const body = JSON.parse((await readBody(req)) || "{}");
+        if (!body.name) return json({ items: [], report: [] });
+        return json(await lookupPerson(body));
+      }
+      if (pathname === "/api/images") {
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("i" + ip) || 0) + 1;
+        counts.set("i" + ip, n);
+        if (n > 60) return json({ items: [], error: "slow down" });
+        return json(await imageSearch(url.searchParams.get("q") || ""));
+      }
+      if (pathname === "/api/contacts") {
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("c" + ip) || 0) + 1;
+        counts.set("c" + ip, n);
+        if (n > 12) return json({ items: [], pages: [], error: "slow down" });
+        const site = (url.searchParams.get("url") || "").trim().slice(0, 300);
+        if (!site) return json({ items: [], pages: [] });
+        return json(await placeContacts(site));
+      }
+      if (pathname === "/api/film") return json({ items: await tmdbSearch((url.searchParams.get("q") || "").slice(0, 80)) });
+      if (pathname === "/api/match" || ((pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/goals" || pathname === "/api/scout") && ai)) {
+        if (
+          req.method !== "POST" ||
+          req.headers["content-type"] !== "application/json"
+        )
+          throw Error();
+        const ip = req.socket.remoteAddress;
+        counts.set(ip, (counts.get(ip) || 0) + 1);
+        if (counts.get(ip) > 120) {
+          res.writeHead(429);
+          return res.end();
+        }
+        let raw = "";
+        req.setEncoding("utf8");
+        for await (const c of req) {
+          raw += c;
+          if (raw.length > 24000) throw Error();
+        }
+        if (pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/goals" || pathname === "/api/scout") {
+          if (remaining <= 0) {
+            res.writeHead(429);
+            return res.end();
+          }
+          remaining--;
+          const body = JSON.parse(raw);
+          if (pathname === "/api/breakdown") return json({ targets: await breakdown(body) });
+          if (pathname === "/api/goals") return json({ goals: await splitGoals(body) });
+          if (pathname === "/api/scout") return json({ scout: await scout(body) });
+          if (typeof body.message !== "string" || !body.message.trim()) throw Error();
+          return json(await cloverReply(body));
+        }
+        return json(match(JSON.parse(raw)));
+      }
+      const file = resolve(
+        root,
+        "." + (pathname === "/" || !extname(pathname) ? "/index.html" : pathname),
+      );
+      const mime = types[extname(file)];
+      if (!file.startsWith(root + sep) || !mime || req.method !== "GET")
+        throw Error();
+      const content = await readFile(file);
+      res.setHeader("Content-Type", mime);
+      res.end(content);
+    } catch {
+      res.writeHead(400);
+      res.end("Request unavailable");
+    }
+  })
+  .listen(Number(process.env.PORT || 3000), "0.0.0.0");

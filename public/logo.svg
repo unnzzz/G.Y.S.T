@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke="#2e1f47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M47 65Q56 87 32 95" stroke-width="7" fill="none"/><path fill="#8eddb8" d="M50 14C70 -7 93 16 82 34C105 42 94 75 71 69C73 93 43 98 36 76C14 90 -3 60 17 47C-3 28 21 5 37 20Q39 5 50 14Z"/><circle cx="49" cy="47" r="23" fill="#ffd966"/><path d="M41 41v5m15-6v5M43 53q7 9 14-2" fill="none"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-46 -46 92 104">
+<title>GYST — four-leaf clover</title>
+<defs>
+<radialGradient id="dew" gradientUnits="userSpaceOnUse" r="47.5" cx="0" cy="0">
+<stop stop-color="#fffefa"/>
+<stop offset=".19" stop-color="#f5ffeb"/>
+<stop offset=".49" stop-color="#b3ffad"/>
+<stop offset=".7" stop-color="#7ceaba"/>
+<stop offset=".87" stop-color="#8ebeea"/>
+<stop offset="1" stop-color="#b881ef"/>
+</radialGradient>
+<linearGradient id="stem" x2="0" y2="1"><stop stop-color="#d0ffc0"/><stop offset=".54" stop-color="#6cdda7"/><stop offset="1" stop-color="#8696ec"/></linearGradient>
+<path id="leaf" d="M0 0C-1-19 2-41 17-43C26-45 33-38 30-30C39-32 46-24 43-15C39-1 18 1 0 0Z" fill="url(#dew)"/>
+</defs>
+<path d="M0 1C0 25 6 40-8 54" stroke="url(#stem)" stroke-width="5.2" stroke-linecap="round" fill="none"/>
+<use href="#leaf"/><use href="#leaf" transform="rotate(90)"/><use href="#leaf" transform="rotate(180)"/><use href="#leaf" transform="rotate(270)"/>
+</svg>
