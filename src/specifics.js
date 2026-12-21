@@ -179,7 +179,7 @@ export function renderSpecifics(q, person) {
         sc
           ? scoutCards(sc, q)
           : `${q.sample ? `<p class="sampleNote"><b>Sample</b> Example people and venues to show how a quest looks. Real quests use live listings and Clover's sourced search.</p>${scoutCards(q.sample, q)}` : ""}<div class="scouting" hidden><div class="dots"><i></i><i></i><i></i></div><span>Clover is finding real people, places and tickets${get().profile.city ? " in " + esc(get().profile.city) : ""}…</span></div>
-      <div class="scoutOff" hidden><h4 class="mini">Find the specifics</h4><p class="tiny">These open real searches for this quest${get().profile.city ? " in " + esc(get().profile.city) : ""}. Add anyone you find in People and Clover will write the note.</p>${searchLinks(q)}</div>`
+      <div class="scoutOff" hidden><h4 class="mini">Search shortcuts</h4><p class="tiny">Clover can't look this up live right now, so these buttons open ready-made searches for this quest${get().profile.city ? " in " + esc(get().profile.city) : ""}. Add anyone you find in People and Clover will write the note.</p>${searchLinks(q)}</div>`
       }
     </section>
   </div>`;
