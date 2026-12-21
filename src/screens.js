@@ -239,6 +239,45 @@ function goalsCard(s) {
       .join("")}</section>`;
 }
 
+// A real nearby listing to show up at, if the feeds have one for your goal.
+function fromOppsShowUp(opps) {
+  try {
+    const q = deal(opps, {}).find((x) => x.kind === "show_up");
+    return q || null;
+  } catch {
+    return null;
+  }
+}
+
+// Luck surface area: how often you show up, and in how many different places and with how many people.
+// Luck needs somewhere to land, so the target is a number of doors a week, not a number of tasks.
+const DOORS_PER_WEEK = 3;
+const DOOR_KINDS = new Set(["show_up", "ask", "show", "apply", "give", "follow"]);
+export function surfaceStats(s, now = Date.now()) {
+  const seeds = s.ledger.filter((e) => e.type === "seed" && DOOR_KINDS.has(e.kind));
+  const weeks = [0, 1, 2, 3].map((w) => seeds.filter((e) => e.at <= now - w * 7 * DAY && e.at > now - (w + 1) * 7 * DAY));
+  const month = weeks.flat();
+  const distinct = new Set(month.map((e) => e.personId || e.text)).size;
+  return { weeks: weeks.map((w) => w.length).reverse(), thisWeek: weeks[0].length, distinct, total: month.length };
+}
+function surfaceCard(s) {
+  const st = surfaceStats(s);
+  const peak = Math.max(DOORS_PER_WEEK, ...st.weeks);
+  const left = Math.max(0, DOORS_PER_WEEK - st.thisWeek);
+  const msg = st.total === 0
+    ? "Luck needs somewhere to land. The more places you show up, the more chances to be seen by the right person. Aim for three doors a week."
+    : left
+      ? `${st.thisWeek} of ${DOORS_PER_WEEK} doors this week. ${left} more and your luck surface is wide open.`
+      : `${st.thisWeek} doors this week. That's a wide luck surface. Keep it going.`;
+  return `<section class="card surfCard">
+    <h3>${icon("compass")} Your luck surface</h3>
+    <p class="sub">${msg}</p>
+    <div class="surfBars" role="img" aria-label="Doors opened per week, last four weeks: ${st.weeks.join(", ")}">${st.weeks.map((n, i) => `<div class="sb ${i === 3 ? "now" : ""}"><i style="height:${Math.max(6, (n / peak) * 100)}%"></i><b>${n}</b><small>${i === 3 ? "This week" : `${3 - i}w ago`}</small></div>`).join("")}</div>
+    <p class="tiny">${st.distinct ? `${st.distinct} different people and places in the last 4 weeks. ` : ""}A door is any quest where you show up, ask, share your work, apply or follow up.</p>
+    ${left ? `<button class="btn coral wide" id="newDoor">${icon("pin")} Show up somewhere new</button>` : ""}
+  </section>`;
+}
+
 export function renderProgress(v) {
   const s = get();
   const since = Date.now() - 30 * DAY;
@@ -269,6 +308,7 @@ export function renderProgress(v) {
     <div class="pStat"><b>${streak()}</b><small>Day streak<br>best ${streakInfo().longest}</small></div>
   </section>
   <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
+  ${surfaceCard(s)}
   ${(s.profile.goals || []).length ? goalsCard(s) : ""}
   <section class="card">
     <h3>Which kinds of quests pay off</h3>
@@ -290,6 +330,23 @@ export function renderProgress(v) {
     }
   </section><div class="spacer"></div>`;
   $("#came", v).onclick = () => openWin();
+  if ($("#newDoor", v))
+    $("#newDoor", v).onclick = async () => {
+      const opps = await loadOpportunities().catch(() => []);
+      const live = fromOppsShowUp(opps);
+      const q = live || questFromText("Show up somewhere you've never been this week", "show_up");
+      if (!live) {
+        q.why = "Luck needs somewhere to land. Each new room, event or group puts you in front of people who can't find you at home.";
+        q.steps = ["Pick one event, class or meetup near you that's new to you", "Go, and say hello to two people", "Log who you met"];
+      }
+      set((st) => {
+        st.quests[q.id] = q;
+        (st.deals[today()] ||= []).push(q.id);
+      });
+      buzz("success");
+      toast("Added to today's quests", "good");
+      openQuest(q.id);
+    };
   $$("[data-gs]", v).forEach((b) => {
     b.onclick = () => {
       const [gid, k] = b.dataset.gs.split(":");

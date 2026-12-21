@@ -1,6 +1,7 @@
 import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
+import { imageSearch } from "./server/images.mjs";
 import { cloverReply, breakdown, splitGoals, scout, aiEnabled } from "./server/clover.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds } from "./server/ical.mjs";
@@ -225,6 +226,13 @@ http
         const body = JSON.parse((await readBody(req)) || "{}");
         if (!body.name) return json({ items: [], report: [] });
         return json(await lookupPerson(body));
+      }
+      if (pathname === "/api/images") {
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("i" + ip) || 0) + 1;
+        counts.set("i" + ip, n);
+        if (n > 60) return json({ items: [], error: "slow down" });
+        return json(await imageSearch(url.searchParams.get("q") || ""));
       }
       if (pathname === "/api/contacts") {
         const ip = req.socket.remoteAddress;

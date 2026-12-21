@@ -8,6 +8,7 @@ import { questFromText } from "./engine.js";
 import { esc, icon, glyph, $, $$, buzz, toast, sheet } from "./ui.js";
 import { openQuest, go, logManifest } from "./app.js";
 import { openPin, downscale } from "./views.js";
+import { openPictures } from "./pics.js";
 
 const COLORS = [
   ["butter", "#FFD966"],
@@ -67,7 +68,8 @@ export function renderVision(v) {
     <div class="ciFoot"><button class="btn coral" id="vizGo">${icon("spark")} Visualize · 30 sec</button><small>${entries.length ? `${entries.length} day${entries.length === 1 ? "" : "s"} manifested` : "One line a day counts for your streak"}</small></div>
     ${entries.length ? `<ul class="ciList">${entries.slice(0, 4).map(([d, t]) => `<li><b>${esc(t)}</b><small>${ago(d)}</small></li>`).join("")}</ul>` : ""}
   </section>
-  <div class="vHead"><h2>Your board</h2><button class="pill strong" id="addTile">${icon("plus")} Add to board</button></div>
+  <div class="vHead"><h2>Your board</h2><div class="vBtns"><button class="pill" id="vPics">${icon("camera")} Find pictures</button><button class="pill strong" id="addTile">${icon("plus")} Add to board</button></div></div>
+  ${tiles.some((t) => t.type === "photo") ? "" : `<section class="card picPrompt"><div><b>Put your goals in pictures</b><p class="sub">Clover finds photos for the look and feel of each goal. Pick the ones that make you feel it, and they play in your 30-second visualization.</p></div><button class="btn coral" id="vPics2">${icon("camera")} Find pictures</button></section>`}
   ${
     tiles.length
       ? `<div class="vBoard">${tiles.map(tileHTML).join("")}</div>`
@@ -93,6 +95,8 @@ export function renderVision(v) {
   };
   $("#vizGo", v).onclick = () => openVisualize();
   $("#addTile", v).onclick = () => openAddTile(sec, () => renderVision(v));
+  $("#vPics", v).onclick = () => openPictures(() => renderVision(v));
+  if ($("#vPics2", v)) $("#vPics2", v).onclick = () => openPictures(() => renderVision(v));
   $$("[data-st]", v).forEach((b) => (b.onclick = () => (addTile({ type: "word", text: starters(get())[+b.dataset.st], color: "butter", size: "m" }), renderVision(v))));
   $$(".vTile", v).forEach((el) => {
     const open = () => {
@@ -139,6 +143,8 @@ function openAddTile(sec, after) {
       <button class="btn primary wide" id="vtAdd">Add words</button>
     </div>
     <div class="vPane" data-pane="photo" hidden>
+      <button class="btn coral wide" id="vtFind">${icon("camera")} Find pictures for my goals</button>
+      <p class="tiny center">or use your own</p>
       <label class="photoDrop" id="vtDrop"><span>${icon("plus")} Choose a photo</span><input type="file" accept="image/*" id="vtImg" hidden></label>
       <label class="field"><span>Caption (optional)</span><input id="vtCap" maxlength="80" placeholder="Premiere night"></label>
       <button class="btn primary wide" id="vtPhoto" disabled>Add photo</button>
@@ -179,11 +185,12 @@ function openAddTile(sec, after) {
     after();
   };
   $("#tGoal", el).onclick = () => (close(), openPin(null, sec));
+  $("#vtFind", el).onclick = () => (close(), openPictures(after));
 }
 
 function openTile(t, after) {
   const { el, close } = sheet(`<div class="formSheet"><h2>Edit <em>tile</em></h2>
-    ${t.type === "photo" ? `<div class="photoDrop has"><img src="${t.img}" alt=""></div>` : ""}
+    ${t.type === "photo" ? `<div class="photoDrop has"><img src="${esc(t.img)}" alt=""></div>${t.credit ? `<p class="tiny">${esc(t.credit)}${t.creditUrl ? ` · <a data-href="${esc(t.creditUrl)}" role="link" tabindex="0">source</a>` : ""}</p>` : ""}` : ""}
     <label class="field"><span>${t.type === "photo" ? "Caption" : "Words"}</span><textarea id="etT" rows="2" maxlength="140">${esc(t.text || "")}</textarea></label>
     <h4 class="mini">Size</h4><div class="chips" id="etS">${SIZES.map(([k, l]) => `<button class="chip ${t.size === k ? "on" : ""}" data-v="${k}">${l}</button>`).join("")}</div>
     ${t.type === "word" ? `<div class="swatches" id="etC">${COLORS.map(([k, c]) => `<button type="button" class="${t.color === k ? "on" : ""}" data-c="${k}" style="background:${c}" aria-label="${k}"></button>`).join("")}</div>` : ""}
@@ -222,13 +229,21 @@ function openTile(t, after) {
 // 30 seconds with your board: one tile at a time, then it counts.
 function openVisualize() {
   const s = get();
-  const tiles = tilesOf(s).sort(() => Math.random() - 0.5).slice(0, 5);
+  const all = tilesOf(s).sort(() => Math.random() - 0.5);
+  // Pictures lead; words fill in between so each picture is paired with a line.
+  const pics = all.filter((t) => t.type === "photo");
+  const rest = all.filter((t) => t.type !== "photo");
+  const tiles = [];
+  while (tiles.length < 5 && (pics.length || rest.length)) {
+    if (pics.length) tiles.push(pics.shift());
+    if (tiles.length < 5 && rest.length) tiles.push(rest.shift());
+  }
   if (!tiles.length) return toast("Add one line or photo first", "info");
   const per = 6;
   let k = 0;
   let left = tiles.length * per;
   const total = left;
-  const show = (t) => (t.type === "photo" ? `<img src="${t.img}" alt=""><p>${esc(t.text || "")}</p>` : `<p class="big">${esc(t.text)}</p>`);
+  const show = (t) => (t.type === "photo" ? `<img src="${esc(t.img)}" alt=""><p>${esc(t.text || "")}</p>${t.credit ? `<small class="vCredit">${esc(t.credit)}</small>` : ""}` : `<p class="big">${esc(t.text)}</p>`);
   const { el, close } = sheet(`<div class="visSheet"><p class="eyebrow">Breathe in. Picture it as already true.</p><div class="visStage" id="vs">${show(tiles[0])}</div><div class="visBar"><i id="vb"></i></div><p class="tiny" id="vt">${left}s</p><button class="btn coral wide" id="vDone" hidden>I felt it ${icon("check")}</button><button class="textBtn" id="vSkip">Close</button></div>`, { tall: true, cls: "visWrap", onClose: () => clearInterval(timer) });
   const timer = setInterval(() => {
     left--;

@@ -283,6 +283,7 @@ await typeIn("#winTxt", "Maya replied and invited me to a screening");
 await shot("win");
 await page.click("#saveWin");
 await wait(1500);
+assert.ok(await page.locator(".surfCard .surfBars .sb").count() === 4, "luck surface card shows 4 weeks");
 await shot("progress");
 assert.ok((await page.locator(".hist .win").count()) >= 1);
 assert.equal(await page.locator(".pStat b").nth(1).textContent(), "1");
@@ -302,6 +303,28 @@ await page.click("#vtAdd");
 await wait(600);
 assert.equal(await page.locator(".vTile.word.k-mint").count(), 1);
 await shot("vision-tiles");
+// Pictures for the goals: search, tap two, they join the board and play in the visualization.
+const svg = (c) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="${c}"/></svg>`);
+await page.route("**/api/images*", (r) =>
+  r.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      source: "Openverse",
+      items: ["#FFAD87", "#A9B8FF", "#8EDDB8", "#D4B8FF"].map((c, k) => ({ id: "t" + k, thumb: svg(c), full: svg(c), title: "Film set " + k, by: "Test Person", page: "https://example.org/p" + k, source: "Openverse · CC BY" })),
+    }),
+  }),
+);
+assert.ok(await page.locator(".picPrompt").isVisible(), "board without pictures invites you to add some");
+await page.click("#vPics");
+await page.waitForSelector(".picTile");
+assert.ok((await page.locator(".picRow").count()) >= 1, "ideas per goal");
+await shot("pictures");
+await page.locator(".picTile").nth(0).click();
+await page.locator(".picTile").nth(1).click();
+await page.click("#picDone");
+await wait(600);
+assert.equal(await page.locator(".vTile.photo").count(), 2);
+assert.equal(await page.locator(".picPrompt").count(), 0);
 await page.click("#vizGo");
 await wait(800);
 await shot("visualize");
