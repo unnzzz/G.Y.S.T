@@ -231,7 +231,7 @@ function local(text) {
     const lv = level();
     const wins = s.ledger.filter((e) => e.type === "win").length;
     return {
-      reply: `You're level ${lv.index} (${lv.name}), ${lv.toNext} XP to ${lv.next || "the top"}. Streak: ${streak()} days. Seeds this month: ${sf.total} across ${sf.channels} channels, ${wins} win${wins === 1 ? "" : "s"}. Luck surface: ${sf.score}/100.${sf.channels < 3 ? " Try a new kind of quest to widen it." : ""}`,
+      reply: `You're level ${lv.index} (${lv.name}), ${lv.toNext} XP to ${lv.next || "the top"}. Streak: ${streak()} day${streak() === 1 ? "" : "s"}. Seeds this month: ${sf.total} across ${sf.channels} channels, ${wins} win${wins === 1 ? "" : "s"}. Luck surface: ${sf.score}/100.${sf.channels < 3 ? " Try a new kind of quest to widen it." : ""}`,
       actions: [],
       chips: ["What should I do next?"],
     };
@@ -320,6 +320,7 @@ function context() {
   return {
     name: s.profile.name,
     goal: s.profile.goal,
+    desire: s.profile.desire,
     sectors: s.profile.sectors,
     stage: s.profile.stage,
     boldness: Math.round(autoBold(s)),

@@ -30,6 +30,7 @@ const blank = () => ({
     name: "",
     sectors: [],
     goal: "",
+    desire: "",
     domain: "general",
     stage: 1,
     boldness: 2,

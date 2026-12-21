@@ -61,9 +61,13 @@ await wait(500);
 await shot("sectors");
 await next();
 await wait(500);
-await typeIn("#goal", "Become a film director");
+assert.match(await page.locator(".obPage:last-child h2").textContent(), /desire/i);
+assert.equal(await page.locator("#voice").count(), 1);
+await typeIn("#goal", "Become a film director. I want my short to play at a festival.");
+await page.click('[data-add="Why it matters: "]');
 await wait(600);
 await shot("goal");
+assert.match(await page.inputValue("#goal"), /Why it matters: $/);
 assert.match(await page.locator(".detect").textContent(), /Film/);
 await next();
 await wait(500);
@@ -244,6 +248,8 @@ await shot("people");
 // Clover chat
 await page.click(".tabClover");
 await wait(700);
+assert.equal(await page.locator(".starters button").count(), 4);
+await shot("chat-start");
 await typeIn(
   ".composer textarea",
   "Met Sam Ortiz, a producer, at the film night",

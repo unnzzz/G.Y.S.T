@@ -819,7 +819,7 @@ export async function openChat(prefill = "") {
         ? ""
         : `<span class="mAv">${cloverSVG("happy", 26)}</span>`) +
       `<p>${esc(m.text).replace(/\n/g, "<br>")}</p>` +
-      (m.receipt ? `<span class="receipt">${m.receipt}</span>` : "");
+      (m.receipt ? `<span class="receipt">${icon("check_circle")} ${esc(m.receipt)}</span>` : "");
     log.append(b);
     log.scrollTop = log.scrollHeight;
   };
@@ -833,21 +833,29 @@ export async function openChat(prefill = "") {
   if (!s.chat.length) {
     const hi = {
       from: "clover",
-      text: `Hey ${s.profile.name || "there"} I'm your luck sidekick. I can draft messages, give you a quest, log someone you met (“Met Sam, a producer, at the screening”), or trace a win.`,
+      text: `Hey ${s.profile.name || "there"}, I'm Clover, your luck sidekick. Tell me what's going on, or tap one of these to start.`,
     };
     bubble(hi);
     set((st) => void st.chat.push(hi));
   }
-  setChips([
-    "What should I do next?",
-    "Draft a follow-up",
-    "How am I doing?",
-    "I got a reply!",
-  ]);
+  const STARTERS = [
+    ["spark", "Give me a quest", "What should I do next?"],
+    ["mail", "Draft a message", "Draft a follow-up"],
+    ["users", "I met someone", "I met someone new"],
+    ["bloom", "Something came back", "I got a reply!"],
+  ];
+  if (s.chat.length <= 1) {
+    const st = document.createElement("div");
+    st.className = "starters";
+    st.innerHTML = STARTERS.map(([ic, l], i) => `<button data-i="${i}"><span>${icon(ic)}</span><b>${l}</b></button>`).join("");
+    log.append(st);
+    $$("button", st).forEach((b) => (b.onclick = () => send(STARTERS[b.dataset.i][2])));
+  } else setChips(["What should I do next?", "Draft a follow-up", "How am I doing?", "I got a reply!"]);
 
   async function send(text) {
     text = text.trim();
     if (!text) return;
+    $(".starters", el)?.remove();
     ta.value = "";
     ta.style.height = "";
     const me = { from: "me", text, at: Date.now() };

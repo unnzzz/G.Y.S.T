@@ -1,6 +1,7 @@
 // Onboarding: 7 quick answers, ~60 seconds, every tap gives Clover more signal.
 // Name → life sectors → main goal → stage → (luck map payoff) → your story → what you have → time → city → how you meet people → first deal.
 // Every answer is a tap; each one shapes the plan (see INTAKE and the score in engine.js).
+import { dictate } from "./voice.js";
 import { get, set, today, addXP } from "./store.js";
 import {
   SECTORS,
@@ -49,6 +50,11 @@ const STEPS = [
 ];
 let i = 0;
 let d; // draft profile
+// The first sentence of what someone desires, short enough to quote back in a heading.
+const shortGoal = (t) => {
+  const first = (t.split(/(?<=[.!?])\s|\n/)[0] || "").trim();
+  return first.length > 120 ? first.slice(0, 117).replace(/\s+\S*$/, "") + "…" : first;
+};
 let xp = 0;
 let root;
 let onDone;
@@ -302,12 +308,14 @@ const VIEWS = {
     ].slice(0, 6);
     return frame(
       `
-    <h2>What's the <em>main quest?</em></h2>
-    <p class="sub">One goal in ${esc(sector(lead).label.toLowerCase())}. Say it how you'd tell a friend.</p>
-    <label class="field area"><textarea id="goal" rows="2" maxlength="120" placeholder="I want to…">${esc(d.goal)}</textarea></label>
+    <h2>What do you <em>desire</em> the most?</h2>
+    <p class="sub">The more you tell me, the better your quests fit. Say it how you'd tell a friend: what you want in ${esc(sector(lead).label.toLowerCase())}, why it matters, what's in the way.</p>
+    <label class="field area"><textarea id="goal" rows="5" maxlength="1200" placeholder="I want to…">${esc(d.desire || d.goal)}</textarea></label>
+    <div class="voiceRow"><button type="button" class="pill micBtn" id="voice">${icon("mic")}<span class="vOff">Talk instead</span><span class="vOn">Listening… tap to stop</span></button>
+    <div class="addMore"><button type="button" class="chip" data-add="Why it matters: ">${icon("plus")} Why it matters</button><button type="button" class="chip" data-add="What's in the way: ">${icon("plus")} What's in the way</button><button type="button" class="chip" data-add="What I've tried: ">${icon("plus")} What I've tried</button></div></div>
     <div class="detect" aria-live="polite"></div>
     <div class="chips">${ideas.map((g) => `<button class="chip" data-g="${esc(g)}">${icon("plus")} ${esc(g)}</button>`).join("")}</div>`,
-      { disabled: d.goal.length < 4 },
+      { disabled: (d.desire || d.goal).length < 4 },
     );
   },
 
@@ -486,8 +494,9 @@ const WIRE = {
       health: "Health · crews, rhythm, coaches",
     };
     const update = () => {
-      d.goal = ta.value.trim();
-      const g = detect(d.goal);
+      d.desire = ta.value.trim();
+      d.goal = shortGoal(d.desire);
+      const g = detect(d.desire);
       det.innerHTML =
         d.goal.length > 3
           ? `<span class="tag pop">${icon(LABEL_IC[g.domain] || "spark")} ${labels[g.domain] || "Got it. I'll find rooms, people and long shots"}</span>`
@@ -499,11 +508,20 @@ const WIRE = {
       ta.t = setTimeout(update, 220);
       enable(w, ta.value.trim().length > 3);
     };
-    ta.onkeydown = (e) => {
-      e.key === "Enter" &&
-        (e.preventDefault(), d.goal.length > 3 && $(".next", w).click());
-    };
-    $$(".chip", w).forEach(
+    dictate($("#voice", w), ta, () => {
+      clearTimeout(ta.t);
+      ta.t = setTimeout(update, 220);
+      ta.scrollTop = ta.scrollHeight;
+    });
+    $$("[data-add]", w).forEach(
+      (b) =>
+        (b.onclick = () => {
+          ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + b.dataset.add;
+          ta.focus();
+          update();
+        }),
+    );
+    $$(".chip[data-g]", w).forEach(
       (c) =>
         (c.onclick = () => {
           ta.value = c.dataset.g;
@@ -517,7 +535,7 @@ const WIRE = {
     );
     update();
     $(".next", w).onclick = () => {
-      const g = detect(d.goal);
+      const g = detect(d.desire || d.goal);
       d.domain = g.domain;
       if (g.sector && !d.sectors.includes(g.sector) && d.sectors.length < 3)
         d.sectors.push(g.sector);
