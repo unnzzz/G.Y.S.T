@@ -5461,3 +5461,16 @@ body.night .goalCard { background: #2a1f44; }
 body.night .netMap { background: radial-gradient(circle, #2a1f44, #1e1433 70%); }
 body.night .netMap .og rect { fill: #2a1f44; } body.night .netMap .og text { fill: #fff; } body.night .netMap .og.field text { fill: #2e1f47; }
 body.night .wp { background: #2a1f44; }
+
+/* ---------- Scroll bars: thin, rounded, only visible when needed ---------- */
+* { scrollbar-width: thin; scrollbar-color: #2e1f4733 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #2e1f4726; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: #2e1f4755; background-clip: content-box; }
+*::-webkit-scrollbar-corner { background: transparent; }
+.log { padding-right: 4px; scrollbar-gutter: stable; }
+body.night * { scrollbar-color: #ffffff33 transparent; }
+body.night *::-webkit-scrollbar-thumb { background: #ffffff2e; background-clip: content-box; }
+.chatChips, .chips.scroll, .tabbar { scrollbar-width: none; }
+.chatChips::-webkit-scrollbar { display: none; }
