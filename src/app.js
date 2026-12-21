@@ -190,7 +190,7 @@ function renderToday(v) {
 
   ${sk.atRisk && new Date().getHours() >= 15 ? `<button class="card riskNudge" data-open="streak"><span>☀️</span><div><b>Keep your ${sk.current}-day streak</b><p>One quest or a 2-minute rest-day manifestation today is enough.</p></div>${icon("chevron")}</button>` : ""}
 
-  ${pin && !rest ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">Here's how you make it manifest today 👇</p></div></section>` : ""}
+  ${pin && !rest ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div class="mmBody"><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">${s.manifest?.[today()] ? "Counted for today. Nice." : "Picture it as already true for 30 seconds."}</p><div class="mmActs">${s.manifest?.[today()] ? "" : `<button class="btn primary sm" id="mmDone">${icon("check")} I pictured it</button>`}<button class="pill sm" id="mmBoard">Vision board</button></div></div></section>` : ""}
 
   ${rest ? restCard() : ""}
   ${
@@ -263,17 +263,31 @@ function questCard(q, k) {
   </article>`;
 }
 
+// One log per day for manifesting: used by the morning moment and the rest-day card.
+function logManifest(text) {
+  set((st) => {
+    (st.manifest ||= {})[today()] = text;
+    if (!st.ledger.some((e) => e.type === "manifest" && today(new Date(e.at)) === today())) {
+      st.ledger.push({ id: uid(), type: "manifest", at: Date.now(), text: `Manifested: ${text}`, xp: 5 });
+      addXP(st, 5);
+    }
+  });
+}
+
 function wireToday(v, cards) {
+  if ($("#mmDone", v)) {
+    $("#mmDone", v).onclick = () => {
+      logManifest(($("#mmDone", v).closest(".manifest").querySelector("b") || {}).textContent || "my vision");
+      buzz("success");
+      toast("Counted for your streak ☀️ +5 XP", "good");
+      rerender();
+    };
+  }
+  if ($("#mmBoard", v)) $("#mmBoard", v).onclick = () => go("board");
   if ($("#mfSave", v)) {
     $("#mfSave", v).onclick = () => {
       const t = $("#mfIn", v).value.trim() || $("#mfIn", v).placeholder;
-      set((st) => {
-        (st.manifest ||= {})[today()] = t;
-        if (!st.ledger.some((e) => e.type === "manifest" && today(new Date(e.at)) === today())) {
-          st.ledger.push({ id: uid(), type: "manifest", at: Date.now(), text: `Rest day: ${t}`, xp: 5 });
-          addXP(st, 5);
-        }
-      });
+      logManifest(t);
       buzz("success");
       toast("Counted. Rest well 🌙 +5 XP", "good");
       rerender();

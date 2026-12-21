@@ -5225,3 +5225,11 @@ body.night .lookup, body.night .fCard, body.night .chan, body.night .mpBtn { bac
 .streakSheet .wkRow, .streakSheet .skStats, .streakSheet .mile, .streakSheet .miles { width: 100%; }
 .streakSheet .cal { max-width: 280px; gap: 4px; }
 .streakSheet .cal i { border-radius: 6px; }
+
+.manifest { gap: 20px; padding: 16px 18px; }
+.manifest .polaroid.mini { margin: 8px 6px 8px 4px; }
+.manifest .mmBody { flex: 1; min-width: 0; }
+.manifest .mmBody b { display: block; font-family: Fraunces, serif; font-size: 18px; line-height: 1.25; }
+.manifest .mmBody .sub { margin: 4px 0 8px; }
+.mmActs { display: flex; flex-wrap: wrap; gap: 8px; }
+.mmActs .btn.sm { padding: 8px 14px; min-height: 0; }
