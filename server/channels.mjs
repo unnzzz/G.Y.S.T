@@ -608,7 +608,7 @@ const osm = {
     const g = await geocode(f, q.city);
     if (!g) return [];
     const tags = OSM_TAGS[q.domain] || OSM_TAGS.general;
-    const query = `[out:json][timeout:20];(${tags.map((t) => `${t}(around:12000,${g.lat},${g.lon});`).join("")});out center tags 60;`;
+    const query = `[out:json][timeout:20];(${tags.map((t) => `${t}(around:${Math.round((q.radius || 7.5) * 1609)},${g.lat},${g.lon});`).join("")});out center tags 60;`;
     // The main Overpass server is often busy; fall back to public mirrors.
     let j = null;
     let last;

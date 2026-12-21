@@ -395,6 +395,14 @@ export function openProfile(pane = "goal") {
       <div class="setGroup">
         ${row("Time per day", "Clover sizes quests to fit", seg("minutes", [5, 15, 30, 60].map((m) => [m, m + " min"]), p.minutes))}
         ${row("City", "For events, venues and people near you", `<input id="sc" class="setIn" value="${esc(p.city)}" placeholder="e.g. Ann Arbor" autocomplete="address-level2">`)}
+        ${row("Time frame", "When you want your goal by", seg("timeline", [["month", "1 mo"], ["3m", "3 mo"], ["6m", "6 mo"], ["1y", "1 yr+"]], p.timeline))}
+        ${row("Hours a week", "What you can give it", seg("hoursWeek", [["2", "<2"], ["5", "2-5"], ["10", "5-10"], ["20", "10+"]], p.hoursWeek))}
+        ${row("Budget", "For tickets, gear and fees", seg("budget", [["free", "Free"], ["low", "$20"], ["mid", "$100"], ["open", "Open"]], p.budget))}
+        ${row("Getting around", "How you travel to events", seg("travel", [["walk", "Walk"], ["transit", "Transit"], ["car", "Car"], ["remote", "Online"]], p.travel))}
+        ${row("Distance", "How far you will go, in miles", seg("radius", [["5", "5"], ["15", "15"], ["30", "30"], ["60", "60+"]], p.radius || "15"))}
+        ${row("Comfort zone", "How you like to meet people", seg("comfort", [["rooms", "Rooms"], ["one", "1-on-1"], ["online", "Online"]], p.comfort))}
+        ${row("Stuck on", "Clover leans quests toward this", seg("stuck", [["ideas", "Ideas"], ["building", "Making"], ["outreach", "Reaching out"], ["closing", "Closing"]], p.stuck))}
+        ${row("Lane or niche", "Inside your goal, e.g. horror shorts", `<input id="sl" class="setIn" value="${esc(p.lane || "")}" placeholder="Your niche" maxlength="80">`)}
         ${row("Free events only", "Hide paid tickets from your deal", `<label class="switch"><input type="checkbox" id="sf" ${p.freeOnly ? "checked" : ""}><i></i></label>`)}
       </div>
       <h3 class="setH">Rhythm</h3>
@@ -475,6 +483,11 @@ export function openProfile(pane = "goal") {
     set((st) => {
       st.profile.minutes = +segVal("minutes");
       st.profile.city = $("#sc", el).value.trim();
+      for (const k of ["timeline", "hoursWeek", "budget", "travel", "radius", "comfort", "stuck"]) {
+        const v = segVal(k);
+        if (v !== undefined) st.profile[k] = v;
+      }
+      st.profile.lane = $("#sl", el).value.trim();
       st.profile.deliverAt = $("#sd", el).value;
       st.profile.theme = segVal("theme");
       st.profile.restDays = $$("[data-rest].on", el).map((b) => +b.dataset.rest);
@@ -488,7 +501,7 @@ export function openProfile(pane = "goal") {
     scheduleReminders();
   };
   $$("[data-rest]", el).forEach((b) => (b.onclick = () => (b.classList.toggle("on"), b.setAttribute("aria-pressed", b.classList.contains("on")), save())));
-  ["#sc", "#sd"].forEach((q) => ($(q, el).onchange = save));
+  ["#sc", "#sd", "#sl"].forEach((q) => ($(q, el).onchange = save));
   $$("[data-find]", el).forEach(
     (b) =>
       (b.onclick = () =>

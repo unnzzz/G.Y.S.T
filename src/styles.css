@@ -5233,3 +5233,6 @@ body.night .lookup, body.night .fCard, body.night .chan, body.night .mpBtn { bac
 .manifest .mmBody .sub { margin: 4px 0 8px; }
 .mmActs { display: flex; flex-wrap: wrap; gap: 8px; }
 .mmActs .btn.sm { padding: 8px 14px; min-height: 0; }
+
+.chip.on, .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+[class*="step-intake"] .obBody { padding-bottom: 100px; }

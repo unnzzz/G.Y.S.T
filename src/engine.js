@@ -595,6 +595,18 @@ export function score(t, opts = {}) {
   const bold = -Math.abs(DIFF_MIN[t.diff] - (autoBold(s) - 1) * 0.66) * 0.6;
   const price = t.price === "Free" ? 0.5 : 0;
   const loveGuard = p.domain === "love" && t.kind === "ask" ? -5 : 0; // exposure only
+  // The intake shapes the pick: what you're stuck on, how you like to meet people, how you get around.
+  const STUCK = { ideas: ["explore"], building: ["show", "give"], outreach: ["ask", "show_up"], closing: ["follow", "apply"] };
+  const stuck = (STUCK[p.stuck] || []).includes(t.kind) ? 0.8 : 0;
+  const comfort =
+    p.comfort === "online" && t.kind === "show_up"
+      ? -1
+      : p.comfort === "rooms" && t.kind === "show_up"
+        ? 0.5
+        : p.comfort === "one" && t.kind === "ask"
+          ? 0.5
+          : 0;
+  const remote = p.travel === "remote" && t.kind === "show_up" ? -1.5 : 0;
   const rnd = opts.seed
     ? (Math.sin(opts.seed + t.id.length * 13.37) + 1) / 4
     : 0;
@@ -606,6 +618,9 @@ export function score(t, opts = {}) {
     yieldScore * 0.4 +
     bold +
     loveGuard +
+    stuck +
+    comfort +
+    remote +
     rnd -
     (usedTemplate ? 3 : 0) -
     (sameKindYesterday ? 0.8 : 0)

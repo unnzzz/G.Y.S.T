@@ -1,5 +1,6 @@
 // Onboarding: 7 quick answers, ~60 seconds, every tap gives Clover more signal.
-// Name → life sectors → main goal → stage → (luck map payoff) → time → city → first deal.
+// Name → life sectors → main goal → stage → (luck map payoff) → your story → what you have → time → city → how you meet people → first deal.
+// Every answer is a tap; each one shapes the plan (see INTAKE and the score in engine.js).
 import { get, set, today, addXP } from "./store.js";
 import {
   SECTORS,
@@ -37,8 +38,11 @@ const STEPS = [
   "stage",
   "network",
   "map",
+  "intake1",
+  "intake2",
   "time",
   "city",
+  "intake3",
   "deal",
 ];
 let i = 0;
@@ -68,6 +72,8 @@ export function startOnboarding(el, done) {
     sectors: [...p.sectors],
     done: [...(p.done || [])],
     circle: [...(p.circle || [])],
+    tried: [...(p.tried || [])],
+    gear: [...(p.gear || [])],
     link: p.link || "",
     city: p.city || guessCity(),
     targets: get().targets,
@@ -178,6 +184,84 @@ function go(dir) {
 }
 const enable = (w, on) => ($(".next", w).disabled = !on);
 
+// The luckmaxxing intake: ten questions, all taps. Goal is asked earlier; the rest live here.
+const INTAKE = {
+  intake1: {
+    title: "Your story so <em>far</em>",
+    sub: "So I don't hand you things you've already done.",
+    say: "What have you tried, and where does it jam?",
+    qs: [
+      { k: "timeline", q: "When do you want this by?", opts: [["month", "This month"], ["3m", "3 months"], ["6m", "6 months"], ["1y", "A year or more"]] },
+      { k: "tried", q: "What have you already tried?", multi: true, opts: [["posted", "Posted my work"], ["entered", "Entered contests or festivals"], ["cold", "Cold messages"], ["events", "Went to events"], ["applied", "Applied"], ["none", "Nothing yet"]] },
+      { k: "stuck", q: "Where do you get stuck?", opts: [["ideas", "Ideas"], ["building", "Making the thing"], ["outreach", "Putting myself out there"], ["closing", "Following up and closing"]] },
+    ],
+    texts: [{ k: "traction", ph: "What got traction, and what flopped? (optional)" }],
+  },
+  intake2: {
+    title: "What you've <em>got</em>",
+    sub: "Proof and time make every ask easier.",
+    say: "Proof, time and tools. The more I know, the better the quests fit.",
+    qs: [
+      { k: "hoursWeek", q: "Hours a week you can give it", opts: [["2", "Under 2"], ["5", "2 to 5"], ["10", "5 to 10"], ["20", "10 or more"]] },
+      { k: "budget", q: "Budget for tickets, gear and fees", opts: [["free", "Free only"], ["low", "Up to $20"], ["mid", "Up to $100"], ["open", "Flexible"]] },
+      { k: "gear", q: "What do you have access to?", multi: true, opts: [["phone", "📱 Phone"], ["laptop", "💻 Laptop"], ["camera", "🎥 Camera"], ["studio", "🎙️ Studio or workspace"], ["car", "🚗 Car"]] },
+    ],
+    texts: [{ k: "proof", ph: "Portfolio, credentials or a past win (optional)" }],
+  },
+  intake3: {
+    title: "How you <em>meet people</em>",
+    sub: "Rooms, 1-on-1s or online first. I'll match it, and your distance.",
+    say: "Last one: how far will you go, and how do you like to meet people?",
+    qs: [
+      { k: "travel", q: "How do you get around?", opts: [["walk", "🚶 On foot"], ["transit", "🚇 Transit"], ["car", "🚗 Car"], ["remote", "💻 Online only"]] },
+      { k: "radius", q: "How far will you go?", opts: [["5", "5 miles"], ["15", "15 miles"], ["30", "30 miles"], ["60", "60+ miles"]] },
+      { k: "comfort", q: "Where are you most comfortable?", opts: [["rooms", "Rooms on my own"], ["one", "1-on-1 chats"], ["online", "Online first"]] },
+    ],
+    texts: [{ k: "lane", ph: "Your lane or niche, e.g. horror shorts, indie folk (optional)" }],
+  },
+};
+const chipRow = (c) => `<h3 class="mini">${c.q}</h3><div class="chips" data-k="${c.k}" data-multi="${c.multi ? 1 : 0}">${c.opts
+  .map(([v, l]) => {
+    const on = c.multi ? (d[c.k] || []).includes(v) : String(d[c.k]) === v;
+    return `<button class="chip ${on ? "on" : ""}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+  })
+  .join("")}</div>`;
+const intakeView = (key) => {
+  const c = INTAKE[key];
+  return frame(
+    `<h2>${c.title}</h2><p class="sub">${c.sub}</p>${c.qs.map(chipRow).join("")}${(c.texts || []).map((t) => `<label class="field"><input data-k="${t.k}" maxlength="140" value="${esc(d[t.k] || "")}" placeholder="${t.ph}"></label>`).join("")}`,
+    { skip: true },
+  );
+};
+const wireIntake = (key) => (w) => {
+  say(INTAKE[key].say);
+  $$(".chips[data-k]", w).forEach((g) => {
+    const k = g.dataset.k;
+    const multi = g.dataset.multi === "1";
+    $$("button", g).forEach((b) => {
+      b.onclick = () => {
+        const v = b.dataset.v;
+        if (multi) {
+          const arr = d[k] || (d[k] = []);
+          const j = arr.indexOf(v);
+          j < 0 ? arr.push(v) : arr.splice(j, 1);
+          b.classList.toggle("on", j < 0);
+          b.setAttribute("aria-pressed", j < 0);
+        } else {
+          d[k] = d[k] === v && k !== "travel" && k !== "radius" ? "" : v;
+          $$("button", g).forEach((x) => {
+            x.classList.toggle("on", x.dataset.v === d[k]);
+            x.setAttribute("aria-pressed", x.dataset.v === d[k]);
+          });
+        }
+        buzz("light");
+      };
+    });
+  });
+  $$("input[data-k]", w).forEach((inp) => (inp.oninput = () => (d[inp.dataset.k] = inp.value.trim())));
+  $(".next", w).onclick = () => (gain(5), go(1));
+};
+
 // ---------- views ----------
 const VIEWS = {
   hello: () => `
@@ -271,20 +355,13 @@ const VIEWS = {
     <h2>Where should I <em>look?</em></h2>
     <p class="sub">For events, meetups and open calls near you.</p>
     <label class="field big withIcon">${icon("pin")}<input id="city" autocomplete="address-level2" placeholder="City" value="${esc(d.city)}" enterkeyhint="next"></label>
-    <h3 class="mini">Getting around</h3>
-    <div class="seg two">${[
-      ["walk", "🚶 On foot"],
-      ["transit", "🚇 Transit"],
-      ["car", "🚗 Car"],
-      ["remote", "💻 Online"],
-    ]
-      .map(
-        ([v, l]) =>
-          `<button class="${d.travel === v ? "on" : ""}" data-t="${v}">${l}</button>`,
-      )
-      .join("")}</div>`,
+`,
       { disabled: !d.city, skip: true },
     ),
+
+  intake1: () => intakeView("intake1"),
+  intake2: () => intakeView("intake2"),
+  intake3: () => intakeView("intake3"),
 
   deal: () => `
   <div class="ob dealStep">
@@ -619,16 +696,6 @@ const WIRE = {
     c.onkeydown = (e) => {
       e.key === "Enter" && d.city && $(".next", w).click();
     };
-    $$(".seg button", w).forEach(
-      (b) =>
-        (b.onclick = () => {
-          d.travel = b.dataset.t;
-          buzz("light");
-          $$(".seg button", w).forEach((x) =>
-            x.classList.toggle("on", x === b),
-          );
-        }),
-    );
     $(".next", w).onclick = () => {
       oppsPromise = loadOpportunities({
         goal: d.goal,
@@ -639,7 +706,11 @@ const WIRE = {
       go(1);
     };
   },
+  intake1: wireIntake("intake1"),
+  intake2: wireIntake("intake2"),
+  intake3: wireIntake("intake3"),
   deal: async (w) => {
+    if (d.budget === "free") d.freeOnly = true;
     // Commit the profile now so the engine can score against it.
     set((s) => {
       const { targets, ...profile } = d;

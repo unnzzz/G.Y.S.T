@@ -213,7 +213,7 @@ http
         const n = (counts.get("f" + ip) || 0) + 1;
         counts.set("f" + ip, n);
         if (n > 20) return json({ items: [], report: [], error: "slow down" });
-        const q = { domain: (url.searchParams.get("domain") || "general").slice(0, 20), city: (url.searchParams.get("city") || "").slice(0, 60) };
+        const q = { domain: (url.searchParams.get("domain") || "general").slice(0, 20), city: (url.searchParams.get("city") || "").slice(0, 60), radius: Math.min(100, Math.max(1, Number(url.searchParams.get("radius")) || 15)) };
         return json(await search(kind, q));
       }
       if (pathname === "/api/lookup" && req.method === "POST") {

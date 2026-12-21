@@ -36,6 +36,18 @@ const blank = () => ({
     minutes: 15,
     city: "",
     travel: "transit",
+    // Luckmaxxing intake: what Clover knows about you before it plans anything.
+    timeline: "", // when you want the goal by
+    tried: [], // what you have already tried
+    traction: "", // what got traction or flopped
+    stuck: "", // ideas | building | outreach | closing
+    hoursWeek: "", // time you can give per week
+    budget: "", // free | low | mid | open
+    gear: [], // phone, laptop, camera, studio, car
+    proof: "", // portfolio, credentials, past wins
+    lane: "", // niche inside the goal
+    comfort: "", // rooms | one | online
+    radius: "15", // miles you will travel
     deliverAt: "08:00",
     quiet: false,
     done: [], // milestone ids already done on the path

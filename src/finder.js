@@ -191,7 +191,7 @@ export function wireDiscover(v) {
     let res = null;
     try {
       const r = await fetch(
-        `${apiBase()}/api/find?kind=${kind}&domain=${encodeURIComponent(p.domain)}&city=${encodeURIComponent(p.city || "")}`,
+        `${apiBase()}/api/find?kind=${kind}&domain=${encodeURIComponent(p.domain)}&city=${encodeURIComponent(p.city || "")}&radius=${encodeURIComponent(p.radius || "15")}`,
         { signal: AbortSignal.timeout(40000) },
       );
       if (r.ok) res = await r.json();
