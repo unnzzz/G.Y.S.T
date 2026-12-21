@@ -431,7 +431,24 @@ await page.waitForSelector(".lgDay .thumb");
 await page.fill("#lgNote", "Good day at the screening");
 await shot("log-day");
 await page.click("#lgDone");
-await wait(600);
+await page.waitForSelector(".wrapStory");
+await wait(900);
+await shot("wrapped-intro");
+await page.click(".wTap.next");
+await wait(1200);
+assert.ok((await page.locator(".wNum").count()) === 1, "count slide shows a number");
+await shot("wrapped-count");
+for (let i = 0; i < 8 && (await page.locator(".wrapStory").count()); i++) {
+  if (await page.locator(".wPics img").count()) await shot("wrapped-photos");
+  if (await page.locator("#wShare").count()) break;
+  await page.click(".wTap.next");
+  await wait(500);
+}
+assert.ok(await page.locator("#wShare").count(), "ends on the share slide");
+await shot("wrapped-end");
+await page.keyboard.press("Escape");
+await wait(400);
+assert.equal(await page.locator(".wrapStory").count(), 0);
 const jr = await page.evaluate(() => {
   const st = JSON.parse(localStorage.getItem("gyst.v2"));
   const day = Object.keys(st.journal || {})[0];

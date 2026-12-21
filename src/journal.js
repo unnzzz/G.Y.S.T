@@ -7,6 +7,7 @@ import { esc, icon, $, $$, buzz, toast, sheet } from "./ui.js";
 import { questFromText } from "./engine.js";
 import { addQuestOn } from "./plan.js";
 import { markDone } from "./app.js";
+import { openWrapped } from "./wrapped.js";
 
 const DAY = 86400000;
 const MAX_PX = 640;
@@ -167,7 +168,7 @@ export function openLogDay(day = today(), after = () => {}) {
         if (note || s.journal?.[day]) ((s.journal ||= {})[day] ||= { note: "", photos: [] }).note = note;
       });
       close();
-      toast("Saved to your calendar", "good");
+      if (!openWrapped(day, { auto: true })) toast("Saved to your calendar", "good");
     };
   }
   draw();
@@ -211,7 +212,7 @@ export function dayHTML(sel, s = get()) {
     ${ph.length ? `<div class="dayPics">${ph.map((p, i) => `<button class="thumb big" data-ph="${i}" aria-label="Open photo: ${esc(p.label)}"><img src="${p.src}" alt=""></button>`).join("")}</div>` : `<p class="tiny">No pictures yet for this day.</p>`}
     ${j?.note ? `<p class="dayNote">${esc(j.note)}</p>` : ""}
     ${qs.length ? `<ul class="qList">${qs.map((q) => `<li><button class="dqRow" data-q="${q.id}"><span class="dots"><i class="${stateOf(q)}"></i></span><span class="qt"><b>${esc(q.title)}</b><small>${stateOf(q) === "done" ? "Done" : stateOf(q) === "skipped" ? "Skipped" : "Open"}${(q.photos || []).length ? ` · ${q.photos.length} photo${q.photos.length === 1 ? "" : "s"}` : ""}</small></span></button></li>`).join("")}</ul>` : ""}
-    <div class="dayActs"><button class="btn coral" id="logDay">${icon("camera")} Log this day</button></div>
+    <div class="dayActs"><button class="btn coral" id="logDay">${icon("camera")} Log this day</button>${qs.some((q) => q.status === "done") || ph.length || j?.note ? `<button class="pill" id="wrapDay">${icon("spark")} Day wrapped</button>` : ""}</div>
   </section>`;
 }
 
@@ -231,4 +232,5 @@ export function wireCalViews(v, sel, mode, { setSel, setMode, rerender }) {
     b.onclick = () => openPhoto({ ...(photosByDay()[sel] || [])[+b.dataset.ph], after: rerender });
   });
   $("#logDay", v) && ($("#logDay", v).onclick = () => openLogDay(sel, rerender));
+  $("#wrapDay", v) && ($("#wrapDay", v).onclick = () => openWrapped(sel));
 }

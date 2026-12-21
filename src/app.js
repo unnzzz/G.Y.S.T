@@ -3,6 +3,7 @@ import { ensurePlan, isRest, setRest } from "./plan.js";
 import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
 import { openLogDay } from "./journal.js";
+import { openWrapped, wrappedCard } from "./wrapped.js";
 import {
   get,
   set,
@@ -196,7 +197,7 @@ function renderToday(v) {
   ${rest ? restCard() : ""}
   ${
     rest
-      ? followCard() + `<button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button>`
+      ? followCard() + wrappedCard() + `<button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button>`
       : `
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
@@ -204,6 +205,7 @@ function renderToday(v) {
     <div><h2>Today's <em>deal</em></h2><p class="sub">${cards.length && doneN === cards.length ? "Full house. Legend." : doneN ? `${doneN} of ${cards.length} done. Keep rolling.` : line("dealt")}</p></div>
     <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
   </section>
+  ${wrappedCard()}
   <button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button>
   <section class="hand" aria-label="Today's quest cards">
     ${cards.length ? cards.map((c, k) => questCard(c, k)).join("") : `<div class="dealing"><div class="deck"><i></i><i></i><i></i></div><p>Dealing your cards…</p></div>`}
@@ -306,6 +308,7 @@ function wireToday(v, cards) {
     window.__storageWarn = true;
     window.addEventListener("gyst:storage-full", () => toast("Your phone's storage for GYST is full, so new photos won't be kept. Delete some old photos in the calendar.", "info"));
   }
+  $("#wrapOpen", v) && ($("#wrapOpen", v).onclick = () => openWrapped(today()));
   $("#logTodayBtn", v) && ($("#logTodayBtn", v).onclick = () => openLogDay(today(), () => rerender()));
   $("[data-go=calendar]", v) &&
     ($("[data-go=calendar]", v).onclick = () => go("calendar"));
