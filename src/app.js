@@ -256,7 +256,7 @@ function questCard(q, k) {
     <div class="holo"></div>
     <header><span class="rar">${q.diff === "stretch" ? icon("star") : q.diff === "wild" ? icon("spark") : ""}${rar}</span><span class="min">${q.min} min</span></header>
     <img src="./${art}.webp" alt="" class="orb" draggable="false">
-    <div class="kind">${icon(KINDS[q.kind]?.icon || "spark")} ${KINDS[q.kind]?.label || ""}${q.source ? ` · <span class="live">● Live</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</div>
+    <div class="kind">${icon(KINDS[q.kind]?.icon || "spark")} ${KINDS[q.kind]?.label || ""}${q.source ? ` · <span class="live">● Live</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}${q.goalText && (get().profile.goals || []).length > 1 ? ` <span class="forGoal">${icon("target")} ${esc(q.goalText)}</span>` : ""}</div>
     <h3>${esc(q.title)}</h3>
     <p class="why">${esc(q.why)}</p>
     <footer>${done ? `<span class="stamp">Planted ${icon("seed")}</span>` : `<span class="prep">${q.draft ? `${icon("mail")} Draft ready` : q.hold ? `${icon("calendar")} Hold ready` : q.link ? `${icon("link")} Link ready` : `${icon("check_circle")} Steps ready`}</span><button class="swap" data-swap="${q.id}" aria-label="Swap this card">${icon("refresh")}</button>`}</footer>

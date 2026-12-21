@@ -5338,3 +5338,84 @@ body.night .riskNudge > span:first-child { background: #4a3c1c; }
 @media (min-width: 900px) { .msg { max-width: 78%; } }
 body.night .starters button { background: #2a1f44; }
 body.night .receipt { background: #1f3a30; color: #8be0b5; }
+
+/* ---------- Vision board ---------- */
+.callIn { display: flex; flex-direction: column; gap: 12px; background: linear-gradient(150deg, #fff3cf, #ffe3d6 55%, #eadcff); }
+.ciRow { display: flex; gap: 8px; }
+.ciRow input { flex: 1; min-width: 0; border: 0; outline: 0; background: #fff; border-radius: 16px; padding: 14px 16px; font: inherit; font-size: 16px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.ciRow input:focus { box-shadow: inset 0 0 0 2px #8f6ee0; }
+.ciFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ciFoot small { color: var(--ink2); font-weight: 600; }
+.ciList { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px dashed #0002; display: grid; gap: 6px; }
+.ciList li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.ciList small { color: var(--ink2); white-space: nowrap; }
+.vHead { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 12px; }
+.vHead h2, .vH2 { font-size: 22px; margin: 0; }
+.vH2 { margin: 28px 0 12px; }
+.vBoard { column-count: 2; column-gap: 12px; }
+@media (min-width: 900px) { .vBoard { column-count: 4; column-gap: 16px; } }
+.vTile { break-inside: avoid; position: relative; display: block; width: 100%; margin: 0 0 12px; border-radius: 22px; overflow: hidden; cursor: pointer; text-align: left; box-shadow: var(--shadow); transition: transform .3s var(--spring); }
+.vTile:hover { transform: translateY(-3px) rotate(-.6deg); }
+.vTile:focus-visible { outline: 3px solid #8f6ee0; outline-offset: 2px; }
+.vTile.photo img { display: block; width: 100%; height: auto; }
+.vTile.photo p { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 26px 14px 12px; color: #fff; font-weight: 650; background: linear-gradient(transparent, #1e143399); }
+.vTile.word { padding: 22px 18px; font-family: "Fraunces", serif; font-size: 20px; line-height: 1.25; color: var(--ink); }
+.vTile.word.s { font-size: 16px; padding: 16px 14px; } .vTile.word.l { font-size: 26px; padding: 34px 20px; }
+.vTile.word p { margin: 0; }
+.vTile.k-butter { background: #ffd966; } .vTile.k-peach { background: #ffad87; } .vTile.k-mint { background: #8eddb8; }
+.vTile.k-peri { background: #a9b8ff; } .vTile.k-lilac { background: #d4b8ff; }
+.vTile.goal { background: #fff; padding: 18px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow), inset 0 0 0 1.5px var(--line); }
+.vTile.goal b { font-size: 17px; line-height: 1.25; }
+.vTile.goal small { color: var(--ink2); font-weight: 600; }
+.vTile.photo.s img { max-height: 120px; object-fit: cover; } .vTile.photo.l img { min-height: 260px; object-fit: cover; }
+.vTabs { display: flex; gap: 6px; margin: 4px 0 14px; background: #f4f0ff; padding: 4px; border-radius: 16px; }
+.vTabs button { flex: 1; padding: 10px 8px; border-radius: 12px; font-weight: 650; font-size: 13.5px; color: var(--ink2); }
+.vTabs button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+.vPane { display: grid; gap: 12px; }
+.vPane[hidden] { display: none; }
+.swatches { display: flex; gap: 10px; }
+.swatches button { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #0002; }
+.swatches button.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink); }
+.rowBtns { display: flex; gap: 8px; margin: 10px 0; }
+.rowBtns .btn { flex: 1; }
+.sheet.visWrap { background: linear-gradient(160deg, #1e1433, #3b2a63); color: #fff; }
+.visSheet { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; min-height: 70vh; justify-content: center; }
+.visSheet .eyebrow { color: #d4b8ff; }
+.visStage { width: 100%; max-width: 420px; min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.visStage img { max-width: 100%; max-height: 300px; border-radius: 22px; }
+.visStage p { margin: 0; }
+.visStage p.big { font-family: "Fraunces", serif; font-size: 30px; line-height: 1.2; }
+.visStage.in { animation: visIn 1s var(--curve); }
+@keyframes visIn { from { opacity: 0; transform: scale(.94); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.visBar { width: 100%; max-width: 420px; height: 6px; border-radius: 999px; background: #ffffff26; overflow: hidden; }
+.visBar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8eddb8, #d4b8ff); transition: width 1s linear; }
+.visSheet .textBtn { color: #d4b8ff; }
+body.night .callIn { background: linear-gradient(150deg, #3a3020, #3a2a2a 55%, #2f2748); }
+body.night .vTile.goal { background: #2a1f44; }
+body.night .ciRow input { background: #1e1433; color: #fff; }
+
+/* ---------- Several goals in one answer ---------- */
+.goalList { display: grid; gap: 12px; padding-bottom: 100px; }
+.goalCard { background: #fff; border-radius: 22px; padding: 14px 16px 16px; box-shadow: var(--shadow), inset 0 0 0 1.5px var(--line); display: grid; gap: 8px; opacity: .55; transition: .25s; }
+.goalCard.on { opacity: 1; }
+.goalCard.lead { box-shadow: var(--shadow), inset 0 0 0 2.5px var(--ink); }
+.goalCard header { display: flex; align-items: center; justify-content: space-between; }
+.gLead { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #f4f0ff; font-weight: 650; font-size: 13px; color: #6a4fd1; }
+.goalCard.lead .gLead { background: var(--ink); color: #fff; }
+.gLead .ic { width: 15px; height: 15px; }
+.gOn .box, .gCk .box { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--line); color: transparent; flex: none; }
+.gOn[aria-pressed="true"] .box, .gCk.on .box { background: #2f9e6b; color: #fff; box-shadow: none; }
+.gOn .box .ic, .gCk .box .ic { width: 15px; height: 15px; stroke-width: 3; }
+.gText { border: 0; outline: 0; font: inherit; font-weight: 700; font-size: 18px; padding: 6px 0; background: transparent; width: 100%; border-bottom: 1.5px dashed var(--line); }
+.gText:focus { border-bottom-color: #8f6ee0; }
+.gSteps { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--ink2); font-size: 14.5px; }
+.goalsCard .gBlock { padding: 12px 0; border-top: 1px dashed #0002; display: grid; gap: 10px; }
+.goalsCard .gBlock:first-of-type { border-top: 0; }
+.gHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gHead small { margin-left: auto; color: var(--ink2); font-weight: 650; }
+.gChecks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gCk { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 14.5px; padding: 4px 0; }
+.gCk.on > span:last-child { text-decoration: line-through; color: var(--ink2); }
+.forGoal { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #ffffffb0; font-size: 11.5px; font-weight: 650; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.forGoal .ic { width: 12px; height: 12px; }
+body.night .goalCard { background: #2a1f44; }

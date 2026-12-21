@@ -534,30 +534,31 @@ const TEMPLATES = [
   }),
 ];
 
+const FIELD = {
+  film: "film",
+  music: "music",
+  writing: "writing",
+  design: "design",
+  founder: "startups",
+  tech: "tech",
+  job: "your industry",
+  money: "finance",
+  friends: "your community",
+  love: "your city's social scene",
+  city: "your neighbourhood",
+  health: "sport",
+  general: "your field",
+};
+
 function ctx() {
   const s = get();
   const p = s.profile;
-  const fieldMap = {
-    film: "film",
-    music: "music",
-    writing: "writing",
-    design: "design",
-    founder: "startups",
-    tech: "tech",
-    job: "your industry",
-    money: "finance",
-    friends: "your community",
-    love: "your city's social scene",
-    city: "your neighbourhood",
-    health: "sport",
-    general: "your field",
-  };
   return {
     name: p.name || "me",
     goal: p.goal,
     goalLc: (p.goal || "my next chapter").replace(/^./, (c) => c.toLowerCase()),
     role: detect(p.goal).role,
-    field: fieldMap[p.domain] || "your field",
+    field: FIELD[p.domain] || "your field",
     city: p.city,
   };
 }
@@ -587,7 +588,7 @@ export function score(t, opts = {}) {
   );
   const fb = s.feedback[t.kind] || { done: 0, skipped: 0, wins: 0 };
   const yieldScore = fb.wins * 3 + fb.done - fb.skipped * 0.7;
-  const fit = t.domains ? (t.domains.includes(p.domain) ? 2 : 0) : 1;
+  const fit = t.domains ? (t.domains.includes(opts.domain || p.domain) ? 2 : 0) : 1;
   const timely = t.date
     ? Math.max(0, 3 - (Date.parse(t.date) - Date.now()) / (7 * 86400000))
     : 0;
@@ -798,7 +799,7 @@ function peopleCandidates() {
     }));
 }
 
-export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null, avoid = null } = {}) {
+export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null, avoid = null, goal = null } = {}) {
   const s = get();
   const seed = seedIn ?? Date.now() % 1000;
   // A planned day only takes dated listings that happen on that day, and skips what other days already use.
@@ -806,7 +807,8 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
     (!avoid || !avoid.has(t.id)) && (!day || !t.date || today(new Date(t.date)) === day);
   // Goal first: when the goal has its own library, the deal draws from it, live listings
   // and people follow-ups. Generic templates only fill a difficulty the library lacks.
-  const own = questsForDomain(s.profile.domain);
+  const gd = goal?.domain || s.profile.domain;
+  const own = questsForDomain(gd);
   const pool = [
     ...(own.length >= 4 ? own : [...own, ...TEMPLATES]),
     ...fromOpportunities(opps),
@@ -821,11 +823,24 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
       : [...pool, ...TEMPLATES];
     const ranked = base
       .filter((t) => t.diff === diff && ok(t) && !picked.some((p) => p.kind === t.kind))
-      .map((t) => [score(t, { seed }), t])
+      .map((t) => [score(t, { seed, domain: gd }), t])
       .sort((a, b) => b[0] - a[0]);
     if (ranked[0]) picked.push(ranked[0][1]);
   }
-  return picked.map((t) => build(t, { personId: t.personId }));
+  // With several goals, each card says which goal it is for and speaks in that goal's terms.
+  const extra = goal
+    ? {
+        goal: goal.text,
+        goalLc: goal.text.replace(/^./, (c) => c.toLowerCase()),
+        role: detect(goal.text).role,
+        field: FIELD[goal.domain] || "your field",
+      }
+    : {};
+  return picked.map((t) => {
+    const q = build(t, { personId: t.personId, ...extra });
+    if (goal) ((q.goalId = goal.id), (q.goalText = goal.text));
+    return q;
+  });
 }
 
 // Spawn a quest from a daily-question answer.

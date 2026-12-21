@@ -1,6 +1,6 @@
 import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
-import { cloverReply, breakdown, scout, aiEnabled } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled } from "./server/clover.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds } from "./server/ical.mjs";
 // Single-instance beta server. Keep its private data directory outside dist.
@@ -226,7 +226,7 @@ http
         return json(await lookupPerson(body));
       }
       if (pathname === "/api/film") return json({ items: await tmdbSearch((url.searchParams.get("q") || "").slice(0, 80)) });
-      if (pathname === "/api/match" || ((pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/scout") && ai)) {
+      if (pathname === "/api/match" || ((pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/goals" || pathname === "/api/scout") && ai)) {
         if (
           req.method !== "POST" ||
           req.headers["content-type"] !== "application/json"
@@ -244,7 +244,7 @@ http
           raw += c;
           if (raw.length > 24000) throw Error();
         }
-        if (pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/scout") {
+        if (pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/goals" || pathname === "/api/scout") {
           if (remaining <= 0) {
             res.writeHead(429);
             return res.end();
@@ -252,6 +252,7 @@ http
           remaining--;
           const body = JSON.parse(raw);
           if (pathname === "/api/breakdown") return json({ targets: await breakdown(body) });
+          if (pathname === "/api/goals") return json({ goals: await splitGoals(body) });
           if (pathname === "/api/scout") return json({ scout: await scout(body) });
           if (typeof body.message !== "string" || !body.message.trim()) throw Error();
           return json(await cloverReply(body));

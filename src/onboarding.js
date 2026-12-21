@@ -2,6 +2,7 @@
 // Name → life sectors → main goal → stage → (luck map payoff) → your story → what you have → time → city → how you meet people → first deal.
 // Every answer is a tap; each one shapes the plan (see INTAKE and the score in engine.js).
 import { dictate } from "./voice.js";
+import { goalsFromText, goalFrom } from "./goals.js";
 import { get, set, today, addXP } from "./store.js";
 import {
   SECTORS,
@@ -38,6 +39,7 @@ const STEPS = [
   "name",
   "sectors",
   "goal",
+  "goals",
   "stage",
   "network",
   "map",
@@ -164,6 +166,26 @@ const frame = (
   </footer>
 </div>`;
 
+// Redraws the goals step in place after a toggle so the chosen lead and ticks update.
+function rerenderGoals(w) {
+  const html = VIEWS.goals();
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html;
+  $(".goalList", w).replaceWith($(".goalList", tmp));
+  WIRE.goals(w);
+}
+
+// The chosen goals become the profile: the lead goal drives onboarding, all of them drive the plan.
+function applyGoals(gs, lead) {
+  d.goals = gs.map(({ id, text, domain, sector, steps }) => ({ id, text, domain, sector, steps, lead: id === lead.id, on: true }));
+  d.goal = lead.text;
+  d.domain = lead.domain;
+  for (const g of [lead, ...gs.filter((x) => x !== lead)])
+    if (g.sector && !d.sectors.includes(g.sector) && d.sectors.length < 3) d.sectors.push(g.sector);
+  d.targets = targetsFor(lead.domain);
+  oppsPromise = loadOpportunities({ goal: d.goal, domain: d.domain, city: d.city }).catch(() => []);
+}
+
 function render(dir = 1) {
   const step = STEPS[i];
   const html = VIEWS[step]();
@@ -189,6 +211,7 @@ function render(dir = 1) {
 function go(dir) {
   buzz("light");
   i = Math.max(0, Math.min(STEPS.length - 1, i + dir));
+  if (STEPS[i] === "goals" && (d.goalList || []).length < 2) i += dir;
   render(dir);
 }
 const enable = (w, on) => ($(".next", w).disabled = !on);
@@ -318,6 +341,25 @@ const VIEWS = {
       { disabled: (d.desire || d.goal).length < 4 },
     );
   },
+
+  goals: () =>
+    frame(
+      `
+    <h2>I heard <em>${d.goalList.length} goals</em></h2>
+    <p class="sub">That's a lot to carry at once, so I split it up. Pick the one to start with. The others take turns, and each one has smaller goals underneath.</p>
+    <div class="goalList">${d.goalList
+      .map(
+        (g) => `<article class="goalCard ${g.on ? "on" : ""} ${g.lead ? "lead" : ""}" data-g="${g.id}">
+      <header><button type="button" class="gLead" aria-pressed="${!!g.lead}">${icon(g.lead ? "star" : "target")}<span>${g.lead ? "Start here" : "Start here instead"}</span></button>
+      <button type="button" class="gOn" aria-pressed="${g.on}" aria-label="Include this goal"><span class="box">${icon("check")}</span></button></header>
+      <input class="gText" value="${esc(g.text)}" maxlength="90" aria-label="Goal">
+      <p class="mini">Smaller goals</p>
+      <ol class="gSteps">${g.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    </article>`,
+      )
+      .join("")}</div>`,
+      { cta: "Looks right" },
+    ),
 
   stage: () => {
     const ms = milestonesFor(d.domain);
@@ -534,17 +576,76 @@ const WIRE = {
         }),
     );
     update();
+    $(".next", w).onclick = async () => {
+      const btn = $(".next", w);
+      const local = goalsFromText(d.desire || d.goal);
+      let list = local.goals;
+      d.why = local.why;
+      d.obstacle = local.obstacle;
+      if (list.length > 0 && (d.desire || "").length > 60 && (await aiStatus())) {
+        btn.disabled = true;
+        say("Reading your answer…", "think");
+        try {
+          const r = await fetch(apiBase() + "/api/goals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ desire: d.desire, city: d.city }),
+            signal: AbortSignal.timeout(12000),
+          });
+          const j = await r.json();
+          if (j.goals?.length) {
+            list = j.goals.filter((g) => g.text).map((g, k) => ({ ...goalFrom(g.text, { domain: g.domain, steps: g.steps?.length ? g.steps : undefined }), lead: k === 0 }));
+          }
+        } catch {}
+        btn.disabled = false;
+      }
+      if (list[0]) list[0].lead = true;
+      d.goalList = list;
+      if (list.length < 2) {
+        const dom = detect(d.desire || d.goal);
+        const g0 = list[0] || goalFrom(d.goal || d.desire);
+        g0.domain = g0.domain === "general" ? dom.domain : g0.domain;
+        if (dom.sector) g0.sector = g0.sector || dom.sector;
+        applyGoals([g0], g0);
+      } else applyGoals(list, list[0]);
+      gain(10);
+      go(1);
+    };
+  },
+  goals: (w) => {
+    say(`${d.goalList.length} goals is great. I'll rotate them so none gets dropped.`, "wow");
+    const list = () => d.goalList;
+    const sync = () => enable(w, list().some((g) => g.on));
+    $$(".goalCard", w).forEach((card) => {
+      const g = list().find((x) => x.id === card.dataset.g);
+      $(".gOn", card).onclick = () => {
+        g.on = !g.on;
+        if (!g.on && g.lead) {
+          g.lead = false;
+          const nx = list().find((x) => x.on);
+          if (nx) nx.lead = true;
+        }
+        buzz("light");
+        rerenderGoals(w);
+      };
+      $(".gLead", card).onclick = () => {
+        list().forEach((x) => (x.lead = x === g));
+        g.on = true;
+        buzz("light");
+        rerenderGoals(w);
+      };
+      $(".gText", card).oninput = (e) => {
+        g.text = e.target.value;
+        const dd = detect(g.text).domain;
+        if (dd !== "general") g.domain = dd;
+      };
+    });
+    sync();
     $(".next", w).onclick = () => {
-      const g = detect(d.desire || d.goal);
-      d.domain = g.domain;
-      if (g.sector && !d.sectors.includes(g.sector) && d.sectors.length < 3)
-        d.sectors.push(g.sector);
-      d.targets = targetsFor(g.domain);
-      oppsPromise = loadOpportunities({
-        goal: d.goal,
-        domain: d.domain,
-        city: d.city,
-      }).catch(() => []);
+      const gs = list().filter((x) => x.on);
+      const lead = gs.find((x) => x.lead) || gs[0];
+      gs.forEach((x) => (x.lead = x === lead));
+      applyGoals(gs, lead);
       gain(10);
       go(1);
     };
@@ -735,7 +836,7 @@ const WIRE = {
     if (d.budget === "free") d.freeOnly = true;
     // Commit the profile now so the engine can score against it.
     set((s) => {
-      const { targets, ...profile } = d;
+      const { targets, goalList, ...profile } = d;
       s.profile = { ...s.profile, ...profile };
       s.targets = targets;
     });

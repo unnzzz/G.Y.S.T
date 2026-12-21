@@ -5,6 +5,7 @@ import { streak, streakInfo } from "./streaks.js";
 import { KINDS, questFromText } from "./engine.js";
 import { discoverBlock, wireDiscover } from "./finder.js";
 import { contextBanner, wireContextBanner } from "./context.js";
+import { renderVision } from "./vision.js";
 import { esc, icon, glyph, $, $$, buzz, toast, openLink, mailLink, sendMail, sheet } from "./ui.js";
 import { openQuest, openWin, go, rerender } from "./app.js";
 import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
@@ -222,6 +223,21 @@ function openAddQuest(day, after) {
 }
 
 // ---------------- Progress (was "Garden") ----------------
+// Each goal with the smaller goals under it. Tick them off here, or turn the next one into today's quest.
+function goalsCard(s) {
+  const gs = s.profile.goals;
+  return `<section class="card goalsCard"><h3>Your goals</h3>
+    <p class="sub">${gs.length > 1 ? "Clover rotates through these, so every goal keeps moving." : "Your goal, in smaller steps."}</p>
+    ${gs
+      .map((g) => {
+        const done = (g.done || []).length;
+        return `<div class="gBlock"><div class="gHead"><b>${esc(g.text)}</b>${g.lead ? `<span class="tag">${icon("star")} Start here</span>` : ""}<small>${done} of ${g.steps.length}</small></div>
+        <ul class="gChecks">${g.steps.map((x, k) => `<li><button class="gCk ${(g.done || []).includes(k) ? "on" : ""}" data-gs="${g.id}:${k}" aria-pressed="${(g.done || []).includes(k)}"><span class="box">${icon("check")}</span><span>${esc(x)}</span></button></li>`).join("")}</ul>
+        ${done < g.steps.length ? `<button class="pill strong" data-gq="${g.id}">${icon("spark")} Make today's quest</button>` : `<p class="tiny">All smaller goals done. Time for the big one.</p>`}</div>`;
+      })
+      .join("")}</section>`;
+}
+
 export function renderProgress(v) {
   const s = get();
   const since = Date.now() - 30 * DAY;
@@ -252,6 +268,7 @@ export function renderProgress(v) {
     <div class="pStat"><b>${streak()}</b><small>Day streak<br>best ${streakInfo().longest}</small></div>
   </section>
   <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
+  ${(s.profile.goals || []).length ? goalsCard(s) : ""}
   <section class="card">
     <h3>Which kinds of quests pay off</h3>
     <p class="sub">${best ? `So far, <b>${icon(best.m.icon)} ${best.m.label}</b> quests bring the most back. Clover is dealing more of them.` : "Finish a few quests and log what comes back. This shows which kinds work for you."}</p>
@@ -272,6 +289,39 @@ export function renderProgress(v) {
     }
   </section><div class="spacer"></div>`;
   $("#came", v).onclick = () => openWin();
+  $$("[data-gs]", v).forEach((b) => {
+    b.onclick = () => {
+      const [gid, k] = b.dataset.gs.split(":");
+      set((st) => {
+        const g = st.profile.goals.find((x) => x.id === gid);
+        g.done = g.done || [];
+        const at = g.done.indexOf(+k);
+        if (at < 0) {
+          g.done.push(+k);
+          addXP(st, 5);
+        } else g.done.splice(at, 1);
+      });
+      buzz("light");
+      renderProgress(v);
+    };
+  });
+  $$("[data-gq]", v).forEach((b) => {
+    b.onclick = () => {
+      const g = get().profile.goals.find((x) => x.id === b.dataset.gq);
+      const k = g.steps.findIndex((_, i) => !(g.done || []).includes(i));
+      const q = questFromText(g.steps[Math.max(0, k)], "show");
+      q.goalId = g.id;
+      q.goalText = g.text;
+      q.why = `A smaller goal under “${g.text}”.`;
+      set((st) => {
+        st.quests[q.id] = q;
+        (st.deals[today()] ||= []).push(q.id);
+      });
+      buzz("success");
+      toast("Added to today's quests", "good");
+      openQuest(q.id);
+    };
+  });
   wireSample(v);
 }
 
@@ -408,65 +458,10 @@ export function renderPeople(v) {
 }
 
 // ---------------- Manifest board ----------------
+// The Board tab is the vision board (src/vision.js). Sample data is offered when it is empty.
 export function renderBoard(v) {
-  const s = get();
-  const pins = [...s.pins].sort((a, b) => b.at - a.at);
-  const questsFor = (p) =>
-    Object.values(s.quests).filter((q) => q.pinId === p.id);
-  v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">Manifest board</p><h1>Dreams with a <em>plan</em></h1><p class="sub">Each card is one thing you want, what usually gets in the way, and an if-then plan. Turn any card into today's quest.</p></header>
-  <div class="dreams">
-    ${pins
-      .map((p) => {
-        const qs = questsFor(p);
-        const doneN = qs.filter((q) => q.status === "done").length;
-        return `<article class="dream">
-      <div class="dTop" ${p.img ? `style="background-image:url('${p.img}')"` : ""}><span class="dEm">${p.img ? "" : glyph(p.emoji || "star")}</span>${p.evidence?.length ? `<span class="dWon">${icon("check")} Came true in part</span>` : ""}${p.sample ? '<em class="sTag">Sample</em>' : ""}</div>
-      <div class="dBody">
-        <h3>${esc(p.wish)}</h3>
-        <dl>
-          <div><dt>Best outcome</dt><dd>${esc(p.outcome || "Add one")}</dd></div>
-          <div><dt>What gets in the way</dt><dd>${esc(p.obstacle || "Name it")}</dd></div>
-          <div><dt>If-then plan</dt><dd>${esc(p.plan || "If ___, then I ___")}</dd></div>
-        </dl>
-        <p class="dProg">${doneN} quest${doneN === 1 ? "" : "s"} done toward this${p.evidence?.length ? ` · ${p.evidence.length} win` : ""}</p>
-        <div class="acts"><button class="pill strong" data-q="${p.id}">${icon("spark")} Make today's quest</button><button class="iconBtn" data-e="${p.id}" aria-label="Edit dream" title="Edit">${icon("edit")}</button></div>
-      </div>
-    </article>`;
-      })
-      .join("")}
-    <button class="dream add" id="addPin"><span>${icon("plus")}</span><b>Add a dream</b><small>Photo, quote or wish. Clover helps you plan it.</small></button>
-  </div>
-  ${pins.length ? "" : `<div class="emptyCta"><p>Not sure what to pin? See it with sample dreams for your goal.</p>${sampleBtn()}</div>`}
-  <p class="tiny center">Wishing alone doesn't move things. The if-then plan and small quests do.</p><div class="spacer"></div>`;
-  const sec = s.profile.sectors[0] || "career";
-  $$("[data-q]", v).forEach((b) => {
-    b.onclick = () => {
-      const p = get().pins.find((x) => x.id === b.dataset.q);
-      const q = questFromText(
-        p.plan ? `If-then: ${p.plan}` : `One small step toward “${p.wish}”`,
-        "show",
-      );
-      q.why = `From your manifest board: “${p.wish}”. What gets in the way: ${p.obstacle || "not named yet"}.`;
-      q.pinId = p.id;
-      set((st) => {
-        st.quests[q.id] = q;
-        (st.deals[today()] ||= []).push(q.id);
-        award(st, "dreamer");
-        addXP(st, XP.pin || 5);
-      });
-      buzz("success");
-      toast("Added to today's quests", "good");
-      openQuest(q.id);
-    };
-  });
-  $$("[data-e]", v).forEach((b) => {
-    b.onclick = () =>
-      openPin(
-        get().pins.find((x) => x.id === b.dataset.e),
-        sec,
-      );
-  });
-  $("#addPin", v).onclick = () => openPin(null, sec);
+  renderVision(v);
+  const empty = $(".emptyCta", v);
+  if (empty && !get().pins.length) empty.insertAdjacentHTML("beforeend", sampleBtn());
   wireSample(v);
 }

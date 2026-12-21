@@ -285,7 +285,7 @@ export function openPin(pin, sec) {
       go("board")
     ));
 }
-function downscale(file) {
+export function downscale(file) {
   return new Promise((res) => {
     const r = new FileReader();
     r.onload = () => {
