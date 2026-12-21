@@ -97,7 +97,12 @@ export function set(fn) {
     next = fn(draft) || draft;
   } else next = { ...state, ...fn };
   state = next;
-  localStorage.setItem(KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // Storage is full (usually from photos). Keep working in memory and tell the app once.
+    window.dispatchEvent(new CustomEvent("gyst:storage-full"));
+  }
   subs.forEach((f) => f(state));
 }
 export const subscribe = (f) => (subs.add(f), () => subs.delete(f));

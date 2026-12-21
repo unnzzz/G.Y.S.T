@@ -414,6 +414,47 @@ const sq = await page.evaluate(() => {
 assert.ok(sq.q && sq.p && sq.q.person && /Jordan/.test(sq.q.draft) && sq.q.link.includes("michtheater.org"), JSON.stringify(sq));
 await page.click("#dsPl");
 await page.waitForFunction(() => !document.querySelector("#dsOut .scouting") && document.querySelector("#dsOut").textContent.trim().length > 0, null, { timeout: 90000 });
+// Daily log: tick a quest, add a picture to it and one to the day, see them on the calendar views.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC", "base64");
+await page.click('[data-tab="today"]');
+await wait(500);
+await page.click("#logTodayBtn");
+await page.waitForSelector(".logSheet");
+await page.fill("#lgNew", "Walked the festival lobby and said hi");
+await page.click("#lgAddQ");
+await wait(400);
+assert.ok((await page.locator(".logQ li.done").count()) >= 1, "something I did shows as done");
+await page.locator("[data-qp]").first().setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
+await page.waitForSelector(".logQ .thumb");
+await page.locator("#lgPick").setInputFiles({ name: "b.png", mimeType: "image/png", buffer: png });
+await page.waitForSelector(".lgDay .thumb");
+await page.fill("#lgNote", "Good day at the screening");
+await shot("log-day");
+await page.click("#lgDone");
+await wait(600);
+const jr = await page.evaluate(() => {
+  const st = JSON.parse(localStorage.getItem("gyst.v2"));
+  const day = Object.keys(st.journal || {})[0];
+  return { day, photos: st.journal?.[day]?.photos?.length, note: st.journal?.[day]?.note, qph: Object.values(st.quests).filter((q) => q.photos?.length).length };
+});
+assert.equal(jr.photos, 1);
+assert.equal(jr.qph, 1);
+assert.match(jr.note, /screening/);
+await page.click("[data-go=calendar]");
+await wait(600);
+assert.ok((await page.locator(".calDay.hasPic").count()) >= 1, "month shows the picture");
+await shot("calendar-month-pics");
+await page.click('[data-cm="week"]');
+await wait(400);
+assert.ok((await page.locator(".wkDay .wkPh img").count()) >= 2, "week shows both pictures");
+await shot("calendar-week-pics");
+await page.click('[data-cm="day"]');
+await wait(400);
+assert.ok((await page.locator(".dayPics .thumb").count()) >= 2, "day shows both pictures");
+await shot("calendar-day-pics");
+await page.click('[data-cm="month"]');
+await wait(300);
+await page.click('[data-tab="today"]');
 // Calendar
 await page.click('[data-tab="today"]');
 await wait(500);

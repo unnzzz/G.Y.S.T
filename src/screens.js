@@ -13,6 +13,7 @@ import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
 import { loadSample } from "./sample.js";
 import { isRest, setRest, moveQuest, addQuestOn, dayKey, ensurePlan } from "./plan.js";
 import { deal } from "./engine.js";
+import { photosByDay, weekHTML, dayHTML, wireCalViews, openLogDay } from "./journal.js";
 import { loadOpportunities } from "./data.js";
 
 const DAY = 86400000;
@@ -82,6 +83,8 @@ export function renderCalendar(v) {
   const start = new Date(base);
   start.setDate(1 - ((base.getDay() + 6) % 7)); // weeks start Monday
   const sel = renderCalendar.sel || today();
+  const mode = renderCalendar.mode || "month";
+  const pics = photosByDay(s);
   const cells = [];
   for (let k = 0; k < 42; k++) {
     const d = new Date(start);
@@ -89,9 +92,11 @@ export function renderCalendar(v) {
     const key = iso(d);
     const qs = byDay[key] || [];
     const rest = key >= today() && isRest(key, s) && !qs.length;
-    cells.push(`<button class="calDay ${rest ? "rest" : ""} ${d.getMonth() !== month ? "out" : ""} ${key === today() ? "now" : ""} ${key === sel ? "sel" : ""}" data-d="${key}" aria-label="${d.toDateString()}, ${qs.length} quests">
+    const ph = pics[key] || [];
+    cells.push(`<button class="calDay ${rest ? "rest" : ""} ${d.getMonth() !== month ? "out" : ""} ${key === today() ? "now" : ""} ${key === sel ? "sel" : ""} ${ph.length ? "hasPic" : ""}" data-d="${key}" ${ph.length ? `style="background-image:url('${ph[0].src}')"` : ""} aria-label="${d.toDateString()}, ${qs.length} quests${ph.length ? ", " + ph.length + " photos" : ""}">
+      ${ph.length ? `<span class="pcount">${icon("camera")}${ph.length}</span>` : ""}
       <span class="n">${d.getDate()}</span>
-      ${rest ? '<span class="restTag">${icon("moon")}<small>Rest</small></span>' : ""}
+      ${rest ? `<span class="restTag">${icon("moon")}<small>Rest</small></span>` : ""}
       <span class="dots">${qs
         .slice(0, 4)
         .map((q) => `<i class="${stateOf(q)}"></i>`)
@@ -122,17 +127,19 @@ export function renderCalendar(v) {
   v.innerHTML = `
   <header class="pageHead"><p class="eyebrow">Calendar</p><h1>Every <em>quest</em></h1><p class="sub">The next 30 days, planned for you. Clover re-plans the days ahead when you finish quests, add people or change your goal. Days you edit stay as you set them.</p></header>
   <div class="segTabs"><button data-go="today">Today</button><button class="on">Calendar</button></div>
-  <section class="card calCard">
+  <div class="calTools"><div class="viewSwitch" role="group" aria-label="Calendar view">${[["day", "Day"], ["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button data-cm="${k}" class="${mode === k ? "on" : ""}" aria-pressed="${mode === k}">${l}</button>`).join("")}</div><button class="pill strong" id="logToday">${icon("camera")} Log today</button></div>
+  ${mode === "week" ? weekHTML(sel, s) : mode === "day" ? dayHTML(sel, s) : ""}
+  <section class="card calCard" ${mode !== "month" ? "hidden" : ""}>
     <div class="calHead"><button class="iconBtn" id="prevM" aria-label="Previous month">${icon("back")}</button><b>${base.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</b><button class="iconBtn calNext" id="nextM" aria-label="Next month">${icon("back")}</button></div>
     <div class="calGrid">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span class="wd">${d}</span>`).join("")}${cells.join("")}</div>
     <div class="legend"><span><i class="done"></i>Done</span><span><i class="open"></i>Open</span><span><i class="planned"></i>Planned</span><span><i class="skipped"></i>Skipped</span><span>${icon("moon")} Rest day</span><span class="tot">${done30} done in 30 days</span></div>
   </section>
-  <section class="card">
+  <section class="card" ${mode === "day" ? "hidden" : ""}>
     <h3>${new Date(sel + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h3>
     ${isRest(sel, s) && !list.length ? `<p class="tiny">${icon("moon")} Rest day. No quests, only manifesting and your vision board. Rest keeps your streak.</p>` : list.length ? `<ul class="qList">${list.map((q) => qRow(q, true)).join("")}</ul>` : `<p class="tiny">No quests on this day.</p>`}
-    <div class="dayActs"><button class="pill" id="addQ">${icon("plus")} Add a quest here</button><button class="pill" id="togRest">${isRest(sel, s) && !list.length ? "Make it a quest day" : "Make it a rest day"}</button></div>
+    <div class="dayActs"><button class="pill" id="logSel">${icon("camera")} Log this day</button><button class="pill" id="addQ">${icon("plus")} Add a quest here</button><button class="pill" id="togRest">${isRest(sel, s) && !list.length ? "Make it a quest day" : "Make it a rest day"}</button></div>
   </section>
-  ${upcoming.length ? `<section class="card"><h3>Coming up</h3><ul class="qList">${upcoming.map(qRow).join("")}</ul></section>` : ""}
+  ${upcoming.length && mode !== "day" ? `<section class="card"><h3>Coming up</h3><ul class="qList">${upcoming.map(qRow).join("")}</ul></section>` : ""}
   ${Object.keys(byDay).length < 3 ? `<div class="emptyCta"><p>Your calendar fills as you play. Want to see how it looks?</p>${sampleBtn()}</div>` : ""}
   <div class="spacer"></div>`;
   $("[data-go=today]", v).onclick = () => go("today");
@@ -144,6 +151,21 @@ export function renderCalendar(v) {
     (renderCalendar.offset = (renderCalendar.offset || 0) + 1),
     renderCalendar(v)
   );
+  $$("[data-cm]", v).forEach(
+    (b) =>
+      (b.onclick = () => {
+        renderCalendar.mode = b.dataset.cm;
+        buzz("light");
+        renderCalendar(v);
+      }),
+  );
+  $("#logToday", v).onclick = () => openLogDay(today(), () => renderCalendar(v));
+  $("#logSel", v).onclick = () => openLogDay(sel, () => renderCalendar(v));
+  wireCalViews(v, sel, mode, {
+    setSel: (d) => (renderCalendar.sel = d),
+    setMode: (m) => (renderCalendar.mode = m),
+    rerender: () => renderCalendar(v),
+  });
   $$(".calDay", v).forEach((b) => {
     b.onclick = () => {
       renderCalendar.sel = b.dataset.d;

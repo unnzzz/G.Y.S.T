@@ -5510,3 +5510,54 @@ body.night *::-webkit-scrollbar-thumb { background: #ffffff2e; background-clip: 
 .picRow .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 .picRow .chip { flex: none; white-space: nowrap; }
 .picSheet .picRow { margin: 8px 0 0; }
+
+/* Daily log and picture calendar */
+.calTools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
+.calTools .viewSwitch { margin: 0; }
+.calDay.hasPic { background-size: cover; background-position: center; color: #fff; }
+.calDay.hasPic::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(#1e143355, #1e1433aa); }
+.calDay.hasPic > * { position: relative; }
+.calDay.hasPic .n, .calDay.hasPic .ct, .calDay.hasPic .ctMore { color: #fff; }
+.calDay { position: relative; }
+.pcount { position: absolute !important; right: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; border-radius: 10px; font-size: 11px; background: #fff; color: #2e1f47; }
+.pcount svg { width: 11px; height: 11px; }
+.thumb { padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #2e1f4710; width: 56px; height: 56px; flex: none; cursor: pointer; }
+.thumb.big { width: 96px; height: 96px; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.logQ { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.logQ li { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 14px; background: #fff; border: 1px solid #2e1f4712; }
+.logQ li.done { background: #f1fbf6; }
+.lgCk { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #2e1f4733; display: grid; place-items: center; color: transparent; background: #fff; }
+.lgCk svg { width: 18px; height: 18px; }
+.logQ li.done .lgCk { background: #8EDDB8; border-color: #8EDDB8; color: #1e1433; }
+.lgT { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.lgT b { font-size: 15px; }
+.lgT small { opacity: .65; }
+.lgPh, .lgDay, .dayPics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lgAdd { cursor: pointer; flex: none; }
+.addPh { width: 96px; height: 96px; border-radius: 14px; border: 2px dashed #2e1f4733; display: grid; place-content: center; justify-items: center; gap: 4px; font-size: 12px; text-align: center; cursor: pointer; color: #2e1f47; }
+.addPh svg { width: 22px; height: 22px; }
+.addPh.alt { border-color: #A9B8FF; }
+.dayNote { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #fff7e8; font-style: italic; }
+.dqRow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 4px; text-align: left; }
+.dqRow .qt { display: grid; }
+.dqRow small { opacity: .65; }
+.dqRow .dots i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #A9B8FF; }
+.dqRow .dots i.done { background: #8EDDB8; }
+.photoView { display: grid; gap: 10px; }
+.photoView img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 16px; background: #1e1433; }
+.photoView .row { display: flex; gap: 8px; justify-content: space-between; }
+.weekList { display: grid; gap: 8px; margin-top: 10px; }
+.wkDay { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: #fff; border: 1px solid #2e1f4712; text-align: left; width: 100%; }
+.wkDay.now { border-color: #FF6B5B; }
+.wkDay.sel { box-shadow: 0 0 0 2px #A9B8FF; }
+.wkDate { flex: none; width: 44px; display: grid; justify-items: center; }
+.wkDate small { font-size: 20px; font-weight: 700; font-family: var(--serif, inherit); }
+.wkBody { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.wkQ { font-size: 13px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wkPh { display: flex; gap: 4px; align-items: center; }
+.wkPh img { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; }
+.wkPh em { font-size: 12px; opacity: .65; }
+.calHead .flip { display: inline-flex; }
+.logSheet .lkForm { margin: 4px 0 8px; }
+.logTodayBtn { margin: 0 0 12px; }
