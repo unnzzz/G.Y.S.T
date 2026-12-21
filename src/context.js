@@ -10,14 +10,14 @@ import { esc, icon, $, $$, sheet, toast, buzz } from "./ui.js";
 import { detect } from "./engine.js";
 
 export const HOW = [
-  ["school", "School or uni", "🎓", 2],
-  ["work", "Worked together", "💼", 2],
-  ["friend", "Friend", "🫶", 3],
-  ["family", "Family", "🏡", 3],
-  ["event", "Met at an event or class", "🎟️", 1],
-  ["online", "Met online", "💬", 1],
-  ["fof", "Friend of a friend", "🔗", 1],
-  ["local", "Neighbour or local", "📍", 2],
+  ["school", "School or uni", "school", 2],
+  ["work", "Worked together", "briefcase", 2],
+  ["friend", "Friend", "heart", 3],
+  ["family", "Family", "home", 3],
+  ["event", "Met at an event or class", "ticket", 1],
+  ["online", "Met online", "chat", 1],
+  ["fof", "Friend of a friend", "link", 1],
+  ["local", "Neighbour or local", "pin", 2],
 ];
 export const HELP = [
   ["intro", "Could introduce me"],
@@ -116,7 +116,7 @@ export function openBulk(rerender = () => {}) {
     ${grp.length ? `<h4 class="mini">Same workplace, from email</h4><div class="chips">${grp.map((g, i) => `<button class="chip" data-g="${i}">${esc(g.org)} <span>${g.ids.length}</span></button>`).join("")}</div>` : ""}
     <div class="ctxTools"><button class="textBtn" id="all">Tick all</button><button class="textBtn" id="none">Clear</button><span id="cnt" class="tiny"></span></div>
     <ul class="ctxList">${todo.slice(0, 300).map((p) => `<li><label><input type="checkbox" value="${p.id}"><span class="pAv">${esc(p.name[0])}</span><span class="pt"><b>${esc(p.name)}</b><small>${esc(p.role || p.email || p.where || "")}</small></span></label></li>`).join("")}</ul>
-    <div class="ctxBar" id="bar"><span class="tiny">Tap how you know the ticked people</span><div class="chips">${HOW.map(([k, l, e]) => `<button class="chip" data-how="${k}" disabled>${e} ${l}</button>`).join("")}</div></div>
+    <div class="ctxBar" id="bar"><span class="tiny">Tap how you know the ticked people</span><div class="chips">${HOW.map(([k, l, e]) => `<button class="chip" data-how="${k}" disabled>${icon(e)} ${l}</button>`).join("")}</div></div>
     <button class="btn ghost wide" id="done">Done</button></div>`,
     { tall: true, onClose: rerender },
   );
@@ -179,7 +179,7 @@ export function openContext(ids = null, rerender = () => {}) {
       <p class="tiny">${i + 1} of ${queue.length}</p>
       <div class="pHero"><span class="pAv big">${esc(p.name[0])}</span><h2>${esc(p.name)}</h2><p class="sub">${esc(p.email || p.where || "")}</p></div>
       <h4 class="mini">How do you know them?</h4>
-      <div class="chips" id="how">${HOW.map(([k, l, e]) => `<button class="chip ${k === how ? "on" : ""}" data-how="${k}" aria-pressed="${k === how}">${e} ${l}</button>`).join("")}</div>
+      <div class="chips" id="how">${HOW.map(([k, l, e]) => `<button class="chip ${k === how ? "on" : ""}" data-how="${k}" aria-pressed="${k === how}">${icon(e)} ${l}</button>`).join("")}</div>
       <h4 class="mini">What do they do?</h4>
       <label class="field"><span>Role</span><input id="role" value="${esc(curRole)}" placeholder="Film editor, recruiter, student…"></label>
       <label class="field"><span>Where they work or study</span><input id="org" value="${esc(curOrg)}" placeholder="${g ? esc(g.org) : "Company, school or studio"}"></label>
@@ -216,7 +216,7 @@ export function openContext(ids = null, rerender = () => {}) {
 
 // One row inside a person's sheet: tap how you know them, saved at once. No form.
 export function aboutBlock(p) {
-  return `<div class="aboutBlock"><h4 class="mini">How do you know ${esc(p.name.split(" ")[0])}?${p.guessed ? ' <small class="tiny">Guessed from their email</small>' : ""}</h4><div class="chips" id="howRow">${HOW.map(([k, l, e]) => `<button class="chip ${k === p.how ? "on" : ""}" data-how="${k}" aria-pressed="${k === p.how}">${e} ${l}</button>`).join("")}</div></div>`;
+  return `<div class="aboutBlock"><h4 class="mini">How do you know ${esc(p.name.split(" ")[0])}?${p.guessed ? ' <small class="tiny">Guessed from their email</small>' : ""}</h4><div class="chips" id="howRow">${HOW.map(([k, l, e]) => `<button class="chip ${k === p.how ? "on" : ""}" data-how="${k}" aria-pressed="${k === p.how}">${icon(e)} ${l}</button>`).join("")}</div></div>`;
 }
 export function wireAbout(el, p, after) {
   $$("#howRow [data-how]", el).forEach((b) => {

@@ -19,11 +19,20 @@ const page = await browser.newPage({
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let n = 0;
-const shot = async (name) =>
-  SHOTS &&
-  page.screenshot({
-    path: `${SHOTS}/${String(++n).padStart(2, "0")}-${name}.png`,
-  });
+const EMOJI_RX = /(?![\u2713\u2605\u2726])[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
+const emojiHits = [];
+const shot = async (name) => {
+  // No emoji anywhere on screen: the app draws its own icons.
+  const txt = await page.evaluate(() => document.body.innerText + " " + [...document.querySelectorAll("[aria-label],[placeholder],[title]")].map((e) => (e.getAttribute("aria-label") || "") + (e.getAttribute("placeholder") || "") + (e.title || "")).join(" "));
+  const hit = txt.match(EMOJI_RX);
+  if (hit) emojiHits.push(`${name}: ${hit[0]}`);
+  return (
+    SHOTS &&
+    page.screenshot({
+      path: `${SHOTS}/${String(++n).padStart(2, "0")}-${name}.png`,
+    })
+  );
+};
 const next = () => page.locator(".obPage:last-child .next").click();
 const wait = (ms) => page.waitForTimeout(ms);
 
@@ -402,6 +411,7 @@ await wait(600);
 await shot("today-night");
 
 assert.deepEqual(errors, []);
+assert.deepEqual(emojiHits, [], "emoji found on screen");
 await browser.close();
 console.log(
   "ok: onboarding and all screens",

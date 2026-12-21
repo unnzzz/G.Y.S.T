@@ -47,10 +47,10 @@ function review({ key, text }, onChange) {
       sheet(`<div class="formSheet"><p class="eyebrow">${icon("share")} Shared to GYST</p><h2>What should this <em>become?</em></h2>
       <div class="whyBox"><p>${esc(note || url)}</p>${url && note ? `<small class="tiny">${esc(url)}</small>` : ""}</div>
       <div class="ciOpts">
-        <button class="ciOpt" data-a="quest">🃏 Make it today's quest</button>
-        ${isProfile ? `<button class="ciOpt" data-a="person">⭐ Add this person</button>` : ""}
-        <button class="ciOpt" data-a="pin">📌 Pin to my vision board</button>
-        <button class="ciOpt" data-a="drop">🗑️ Discard</button>
+        <button class="ciOpt" data-a="quest">${icon("cards")} Make it today's quest</button>
+        ${isProfile ? `<button class="ciOpt" data-a="person">${icon("people")} Add this person</button>` : ""}
+        <button class="ciOpt" data-a="pin">${icon("board")} Pin to my vision board</button>
+        <button class="ciOpt" data-a="drop">${icon("trash")} Discard</button>
       </div></div>`);
     el.querySelectorAll("[data-a]").forEach(
       (b) =>
@@ -68,7 +68,7 @@ function review({ key, text }, onChange) {
               s.quests[q.id] = q;
               (s.deals[today()] ||= []).push(q.id);
             });
-            return done("Added to today's deal 🃏");
+            return done("Added to today's deal");
           }
           if (a === "person") {
             const name = (

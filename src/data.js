@@ -48,13 +48,13 @@ export async function scheduleReminders() {
       notifications: [
         {
           id: 1,
-          title: "Your 3 cards are in 🍀",
+          title: "Your 3 cards are in",
           body: "Easy, stretch and a spicy wild card. Prep's done.",
           schedule: { on: { hour: h, minute: m }, repeats: true },
         },
         {
           id: 2,
-          title: "10-second check-in 🌙",
+          title: "10-second check-in",
           body: "Done? How did it feel? Meet anyone?",
           schedule: { on: { hour: 20, minute: 30 }, repeats: true },
         },

@@ -83,7 +83,7 @@ function eventCard(q) {
     <dl class="facts">
       <div><dt>${icon("calendar")} When</dt><dd>${esc(when(q.date, q.time))}</dd></div>
       ${where ? `<div><dt>${icon("pin")} Where</dt><dd>${esc(where)}</dd></div>` : ""}
-      ${price ? `<div><dt>🎟 Price</dt><dd>${esc(price)}</dd></div>` : ""}
+      ${price ? `<div><dt>${icon("ticket")} Price</dt><dd>${esc(price)}</dd></div>` : ""}
       ${o ? `<div><dt>${icon("people")} Organiser</dt><dd>${esc(o.name || "")}${o.email ? ` <span class="em">${esc(o.email)}</span>` : ""}</dd></div>` : ""}
     </dl>
     <div class="acts">

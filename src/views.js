@@ -28,6 +28,7 @@ import { cloverSVG } from "./clover.js";
 import {
   esc,
   icon,
+  glyph,
   $,
   $$,
   sheet,
@@ -70,7 +71,7 @@ export function openAddPerson(prefill = {}) {
   <div class="field"><span>They are my…</span><div class="chips" id="pc">${CIRCLE.map((c) => `<button class="chip" data-c="${c.id}" aria-pressed="false">${esc(c.short)}</button>`).join("")}</div></div>
   <label class="field"><span>Work email (optional)</span><input id="pe" type="email" inputmode="email" autocomplete="off" placeholder="maya@studio.com"></label>
   <label class="field"><span>Public link (optional)</span><input id="pl" type="url" placeholder="https://linkedin.com/in/…"></label>
-  <button class="btn primary wide" id="saveP">Add to constellation ⭐</button></div>`,
+  <button class="btn primary wide" id="saveP">Add to constellation</button></div>`,
     { tall: true },
   );
   setTimeout(() => $("#pn", el).focus(), 300);
@@ -124,8 +125,8 @@ export function openAddPerson(prefill = {}) {
     close();
     toast(
       mapChanged
-        ? `${esc(name)} is in your sky ⭐ · ticked off your luck map`
-        : `${esc(name)} is in your sky ⭐ · nudges set for day 3, 10, 30`,
+        ? `${esc(name)} is in your sky · ticked off your luck map`
+        : `${esc(name)} is in your sky · nudges set for day 3, 10, 30`,
       "good",
     );
     go("people");
@@ -146,13 +147,13 @@ export function openPerson(id) {
   const draft = `Hi ${p.name.split(" ")[0]},\n\n${p.where && !imported ? `Great meeting you at ${p.where}. ` : imported ? `We're connected${/linkedin/i.test(p.where) ? " on LinkedIn" : ""}, and I've admired your work${p.role ? ` as ${p.role.replace(/ at .*/, "")}` : ""}. ` : ""}${howPhrase(p) ? howPhrase(p) + " " : ""}${p.hook ? `Still thinking about ${p.hook}. ` : ""}${goalLine}, and I'd love to keep in touch.\n\n${s.profile.name}`;
   const seeds = s.ledger.filter((e) => e.personId === id);
   const { el, close } = sheet(
-    `<div class="personSheet"><div class="pHero"><span class="pAv big">${esc(p.name[0])}</span><h2>${esc(p.name)}</h2><p class="sub">${esc([p.role, p.where].filter(Boolean).join(" · "))}</p>${p.story ? `<p class="hook">🗓️ ${esc(p.story)}</p>` : ""}${p.hook ? `<p class="hook">💡 ${esc(p.hook)}</p>` : ""}</div>
+    `<div class="personSheet"><div class="pHero"><span class="pAv big">${esc(p.name[0])}</span><h2>${esc(p.name)}</h2><p class="sub">${esc([p.role, p.where].filter(Boolean).join(" · "))}</p>${p.story ? `<p class="hook">${icon("calendar")} ${esc(p.story)}</p>` : ""}${p.hook ? `<p class="hook">${icon("bulb")} ${esc(p.hook)}</p>` : ""}</div>
   <div class="warmth"><span>Warmth</span><div>${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= (p.warmth || 1) ? "on" : ""}"></i>`).join("")}</div><small>Last contact ${ago(p.lastContact)}</small></div>
-  <div class="draft"><div class="dHead"><b>✉️ Follow-up draft</b></div><textarea id="pd" rows="6">${esc(draft)}</textarea><div class="dActs"><button class="pill" id="cp">${icon("copy")} Copy</button><button class="pill" id="ml">${icon("mail")} Send email</button>${p.link ? `<button class="pill" id="lk">${icon("link")} Profile</button>` : ""}</div></div>
+  <div class="draft"><div class="dHead"><b>${icon("mail")} Follow-up draft</b></div><textarea id="pd" rows="6">${esc(draft)}</textarea><div class="dActs"><button class="pill" id="cp">${icon("copy")} Copy</button><button class="pill" id="ml">${icon("mail")} Send email</button>${p.link ? `<button class="pill" id="lk">${icon("link")} Profile</button>` : ""}</div></div>
   ${p.email ? `<p class="pEmail">${icon("mail")} ${esc(p.email)} ${emailBadge(p.emailCheck)}</p>` : ""}
   ${aboutBlock(p)}
   ${lookupBlock(p)}
-  ${seeds.length ? `<h4 class="mini">History</h4><ul class="timeline">${seeds.map((e) => `<li><span class="dot">🌱</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}</small></div></li>`).join("")}</ul>` : ""}
+  ${seeds.length ? `<h4 class="mini">History</h4><ul class="timeline">${seeds.map((e) => `<li><span class="dot">${icon("seed")}</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}</small></div></li>`).join("")}</ul>` : ""}
   <div class="rowBtns"><button class="btn coral" id="sent">I reached out ${icon("check")}</button><button class="btn ghost" id="quest">Make it a quest</button></div>
   <button class="textBtn danger" id="del">${icon("trash")} Remove</button></div>`,
     { tall: true },
@@ -189,7 +190,7 @@ export function openPerson(id) {
     });
     buzz("success");
     close();
-    toast(`Seed planted with ${esc(p.name)} 🌱 +${XP.easy} XP`, "good");
+    toast(`Seed planted with ${esc(p.name)} +${XP.easy} XP`, "good");
     go("people");
   };
   $("#quest", el).onclick = () => {
@@ -202,7 +203,7 @@ export function openPerson(id) {
       (s.deals[today()] ||= []).push(q.id);
     });
     close();
-    toast("Added to today 🃏");
+    toast("Added to today");
   };
   $("#del", el).onclick = () => {
     set((s) => void (s.people = s.people.filter((x) => x.id !== id)));
@@ -235,7 +236,7 @@ export function openPin(pin, sec) {
   <label class="field"><span>Best outcome</span><input id="o" value="${esc(p.outcome)}" placeholder="My short plays at a festival"></label>
   <label class="field"><span>Inner obstacle</span><input id="ob" value="${esc(p.obstacle)}" placeholder="I don't show my work"></label>
   <label class="field"><span>If-then plan</span><input id="pl" value="${esc(p.plan)}" placeholder="If I finish a cut, then I post 30 seconds that night"></label>
-  <button class="btn primary wide" id="save">${pin ? "Save" : "Pin it"} 📌</button>${pin ? `<button class="textBtn danger" id="del">${icon("trash")} Remove pin</button>` : ""}</div>`,
+  <button class="btn primary wide" id="save">${icon("board")} ${pin ? "Save" : "Pin it"}</button>${pin ? `<button class="textBtn danger" id="del">${icon("trash")} Remove pin</button>` : ""}</div>`,
     { tall: true },
   );
   $("#pimg", el).onchange = async (e) => {
@@ -382,7 +383,7 @@ export function openProfile(pane = "goal") {
         .filter((t) => t.on || t.done)
         .map(
           (t) =>
-            `<span class="${t.done ? "done" : ""}">${t.done ? "✓ " : ""}${esc(t.text)}</span>`,
+            `<span class="${t.done ? "done" : ""}">${t.done ? icon("check") + " " : ""}${esc(t.text)}</span>`,
         )
         .join("")}</div><button class="textBtn" id="redo">${icon("edit")} Change goal or redo setup</button></div>
       <h3 class="setH">What Clover knows about you</h3>
@@ -426,14 +427,14 @@ export function openProfile(pane = "goal") {
       <h3 class="setH">Events near you</h3>
       <p class="setP">Clover already looks at events around ${esc(p.city || "your city")} (libraries, museums, universities, venues, ticket sites) and plans the good ones into your days. You don't need to add anything. If you have a calendar of your own, such as a venue, a school or a group, add it here and Clover will include it.</p>
       <div class="feeds">
-        ${(p.feeds || []).length ? `<ul id="feedList">${p.feeds.map((f, k) => `<li><span>📅</span><b>${esc(f.name)}</b><button class="iconBtn sm" data-rm="${k}" aria-label="Remove ${esc(f.name)}">${icon("close")}</button></li>`).join("")}</ul>` : `<ul id="feedList"></ul>`}
+        ${(p.feeds || []).length ? `<ul id="feedList">${p.feeds.map((f, k) => `<li><span>${icon("calendar")}</span><b>${esc(f.name)}</b><button class="iconBtn sm" data-rm="${k}" aria-label="Remove ${esc(f.name)}">${icon("close")}</button></li>`).join("")}</ul>` : `<ul id="feedList"></ul>`}
         <div class="feedAdd"><input id="fn" class="setIn" placeholder="Name, e.g. Downtown Library"><input id="fu" class="setIn" type="url" placeholder="https://…/events.ics"><button class="btn coral" id="fa">${icon("plus")} Add</button></div>
         <div class="feedFind"><small>Don't have a link?</small>${[
-          ["📚", "library"],
-          ["🏛️", "museum"],
-          ["🎓", "university"],
+          ["book", "library"],
+          ["museum", "museum"],
+          ["school", "university"],
         ]
-          .map(([e, w]) => `<button class="pill sm" data-find="${w}">${e} Find my ${w}</button>`)
+          .map(([e, w]) => `<button class="pill sm" data-find="${w}">${icon(e)} Find my ${w}</button>`)
           .join("")}</div>
       </div>
     </section>
@@ -524,7 +525,7 @@ export function openProfile(pane = "goal") {
     );
     clearOpportunityCache();
     buzz("success");
-    toast("Calendar added 📅 Its events join tomorrow's deal", "good");
+    toast("Calendar added Its events join tomorrow's deal", "good");
     close();
     openProfile("conn");
   };
@@ -599,14 +600,14 @@ export function openLetter() {
   const focus = missing[0] ? KINDS[missing[0]] : null;
   const ppl = s.people.filter((p) => p.addedAt > since).length;
   set((st) => void (st.lastLetter = Date.now()));
-  const text = `My GYST week: ${seeds.length} seeds planted, ${wins.length} came back, ${ppl} new people. Making my own luck 🍀`;
+  const text = `My GYST week: ${seeds.length} seeds planted, ${wins.length} came back, ${ppl} new people. Making my own luck`;
   const { el } = sheet(
     `<div class="letter"><div class="postcard"><div class="stampBox">${cloverSVG("wink", 40)}</div><p class="eyebrow">Weekly luck letter · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p>
   <h2>Dear ${esc(s.profile.name)},</h2>
-  <p>This week you planted <b>${seeds.length} seed${seeds.length === 1 ? "" : "s"}</b>${wins.length ? `, and <b>${wins.length}</b> came back 🌸` : ""}. ${ppl ? `Your constellation grew by <b>${ppl}</b>. ` : ""}${top ? `Your go-to channel was <b>${KINDS[top[0]].icon} ${KINDS[top[0]].label}</b>.` : "A quiet week is still a week. Luck doesn't keep score."}</p>
-  ${focus ? `<p>Next week's focus: <b>${focus.icon} ${focus.label}</b>. You haven't tried it lately, and new channels widen your luck surface fastest.</p>` : `<p>You used every channel. That's rare. Keep the follow-through going.</p>`}
-  <p class="sign">Rooting for you,<br><em>Clover</em> 🍀</p>
-  <div class="pcStats"><span>🌱 ${seeds.length}</span><span>🌸 ${wins.length}</span><span>⭐ ${ppl}</span><span>☀️ ${streak()}</span></div></div>
+  <p>This week you planted <b>${seeds.length} seed${seeds.length === 1 ? "" : "s"}</b>${wins.length ? `, and <b>${wins.length}</b> came back` : ""}. ${ppl ? `Your constellation grew by <b>${ppl}</b>. ` : ""}${top ? `Your go-to channel was <b>${icon(KINDS[top[0]].icon)} ${KINDS[top[0]].label}</b>.` : "A quiet week is still a week. Luck doesn't keep score."}</p>
+  ${focus ? `<p>Next week's focus: <b>${icon(focus.icon)} ${focus.label}</b>. You haven't tried it lately, and new channels widen your luck surface fastest.</p>` : `<p>You used every channel. That's rare. Keep the follow-through going.</p>`}
+  <p class="sign">Rooting for you,<br><em>Clover</em></p>
+  <div class="pcStats"><span>${icon("seed")} ${seeds.length}</span><span>${icon("bloom")} ${wins.length}</span><span>${icon("star")} ${ppl}</span><span>${icon("sun")} ${streak()}</span></div></div>
   <button class="btn primary wide" id="shareL">${icon("share")} Share my luck card</button></div>`,
     { tall: true },
   );

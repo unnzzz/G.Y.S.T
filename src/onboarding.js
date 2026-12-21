@@ -19,6 +19,8 @@ import { cloverSVG, aiStatus, apiBase } from "./clover.js";
 import {
   esc,
   icon,
+  glyph,
+  noEmoji,
   buzz,
   confetti,
   $,
@@ -84,6 +86,7 @@ export function startOnboarding(el, done) {
 }
 
 function say(text, mood = "talk") {
+  text = noEmoji(text);
   const page = root.lastElementChild;
   const b = page && $(".bubble", page);
   const c = page && $(".obClover", page);
@@ -144,7 +147,7 @@ const frame = (
           `<i class="${k < i ? "on" : ""} ${k === i - 1 ? "now" : ""}"></i>`,
       )
       .join("")}</div>
-    <div class="obXP" aria-label="XP earned">⚡<b>${xp}</b></div>
+    <div class="obXP" aria-label="XP earned">${icon("bolt")}<b>${xp}</b></div>
   </header>
   <div class="obSay"><div class="obClover">${cloverSVG("happy", 58)}</div><p class="bubble" aria-live="polite"></p></div>`
   }
@@ -204,7 +207,7 @@ const INTAKE = {
     qs: [
       { k: "hoursWeek", q: "Hours a week you can give it", opts: [["2", "Under 2"], ["5", "2 to 5"], ["10", "5 to 10"], ["20", "10 or more"]] },
       { k: "budget", q: "Budget for tickets, gear and fees", opts: [["free", "Free only"], ["low", "Up to $20"], ["mid", "Up to $100"], ["open", "Flexible"]] },
-      { k: "gear", q: "What do you have access to?", multi: true, opts: [["phone", "📱 Phone"], ["laptop", "💻 Laptop"], ["camera", "🎥 Camera"], ["studio", "🎙️ Studio or workspace"], ["car", "🚗 Car"]] },
+      { k: "gear", q: "What do you have access to?", multi: true, opts: [["phone", "Phone", "phone"], ["laptop", "Laptop", "laptop"], ["camera", "Camera", "camera"], ["studio", "Studio or workspace", "mic"], ["car", "Car", "car"]] },
     ],
     texts: [{ k: "proof", ph: "Portfolio, credentials or a past win (optional)" }],
   },
@@ -213,7 +216,7 @@ const INTAKE = {
     sub: "Rooms, 1-on-1s or online first. I'll match it, and your distance.",
     say: "Last one: how far will you go, and how do you like to meet people?",
     qs: [
-      { k: "travel", q: "How do you get around?", opts: [["walk", "🚶 On foot"], ["transit", "🚇 Transit"], ["car", "🚗 Car"], ["remote", "💻 Online only"]] },
+      { k: "travel", q: "How do you get around?", opts: [["walk", "On foot", "walk"], ["transit", "Transit", "transit"], ["car", "Car", "car"], ["remote", "Online only", "globe"]] },
       { k: "radius", q: "How far will you go?", opts: [["5", "5 miles"], ["15", "15 miles"], ["30", "30 miles"], ["60", "60+ miles"]] },
       { k: "comfort", q: "Where are you most comfortable?", opts: [["rooms", "Rooms on my own"], ["one", "1-on-1 chats"], ["online", "Online first"]] },
     ],
@@ -221,9 +224,9 @@ const INTAKE = {
   },
 };
 const chipRow = (c) => `<h3 class="mini">${c.q}</h3><div class="chips" data-k="${c.k}" data-multi="${c.multi ? 1 : 0}">${c.opts
-  .map(([v, l]) => {
+  .map(([v, l, ic]) => {
     const on = c.multi ? (d[c.k] || []).includes(v) : String(d[c.k]) === v;
-    return `<button class="chip ${on ? "on" : ""}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+    return `<button class="chip ${on ? "on" : ""}" data-v="${v}" aria-pressed="${on}">${ic ? icon(ic) + " " : ""}${l}</button>`;
   })
   .join("")}</div>`;
 const intakeView = (key) => {
@@ -270,7 +273,7 @@ const VIEWS = {
     <p class="eyebrow">${icon("spark")} Get your shit together</p>
     <h1>Make your own <em>luck.</em></h1>
     <p class="lede">I'm Clover. Each morning I deal you 3 small quests that put you in more rooms, in front of more people, with the prep already done.</p>
-    <div class="helloMeta"><span>⏱ 60 seconds</span><span>👆 7 taps</span><span>🔒 Stays on your device</span></div>
+    <div class="helloMeta"><span>${icon("clock")} 60 seconds</span><span>${icon("tap")} 7 taps</span><span>${icon("lock")} Stays on your device</span></div>
     <footer class="obFoot"><button class="btn primary next big">Let's make some luck ${icon("arrow")}</button></footer>
   </div>`,
 
@@ -288,7 +291,7 @@ const VIEWS = {
       `
     <h2>Where do you want <em>more luck?</em></h2>
     <p class="sub">Pick up to 3. Your first pick leads.</p>
-    <div class="stickers">${SECTORS.map((s, k) => `<button class="sticker c-${s.color} ${d.sectors.includes(s.id) ? "on" : ""}" data-id="${s.id}" style="--r:${[-3, 2, -1, 3, -2, 1, -3][k]}deg" aria-pressed="${d.sectors.includes(s.id)}"><span class="em">${s.emoji}</span><span>${s.label}</span><i class="rank">${d.sectors.indexOf(s.id) + 1 || ""}</i></button>`).join("")}</div>`,
+    <div class="stickers">${SECTORS.map((s, k) => `<button class="sticker c-${s.color} ${d.sectors.includes(s.id) ? "on" : ""}" data-id="${s.id}" style="--r:${[-3, 2, -1, 3, -2, 1, -3][k]}deg" aria-pressed="${d.sectors.includes(s.id)}"><span class="em">${glyph(s.emoji)}</span><span>${s.label}</span><i class="rank">${d.sectors.indexOf(s.id) + 1 || ""}</i></button>`).join("")}</div>`,
       { disabled: !d.sectors.length },
     ),
 
@@ -387,7 +390,7 @@ const WIRE = {
     };
   },
   name: (w) => {
-    say("Hi! I'm Clover, your luck sidekick. 🍀");
+    say("Hi! I'm Clover, your luck sidekick.");
     const inp = $("#nm", w);
     setTimeout(() => inp.focus(), 350);
     let greeted = false;
@@ -446,7 +449,7 @@ const WIRE = {
             ],
             240,
           );
-          say("Three's the max. Focus is a superpower. 😌", "wink");
+          say("Three's the max. Focus is a superpower.", "wink");
           return;
         }
         $$(".sticker", w).forEach((x) => {
@@ -467,26 +470,27 @@ const WIRE = {
     say("Big or small, it all works. I'll break it down.");
     const ta = $("#goal", w),
       det = $(".detect", w);
+    const LABEL_IC = { film: "film", music: "music", writing: "write", design: "palette", founder: "rocket", tech: "laptop", job: "briefcase", money: "coin", friends: "users", love: "heart", city: "city", health: "leaf" };
     const labels = {
-      film: "🎬 Film · festivals, crews, mentors",
-      music: "🎵 Music · gigs, collaborators, curators",
-      writing: "✍️ Writing · editors, residencies, readers",
-      design: "🎨 Design · studios, showcases, critique",
-      founder: "🚀 Founder · customers, co-founders, angels",
-      tech: "💻 Tech · warm intros, meetups, projects",
-      job: "💼 Career · intros, hiring rooms, sponsors",
-      money: "🪙 Money · grants, raises, side income",
-      friends: "🫶 Friends · clubs, hosting, old ties",
-      love: "💌 Love · rooms, classes, scenes (exposure only)",
-      city: "🏙️ City · waitlists, neighbours, third places",
-      health: "🌿 Health · crews, rhythm, coaches",
+      film: "Film · festivals, crews, mentors",
+      music: "Music · gigs, collaborators, curators",
+      writing: "Writing · editors, residencies, readers",
+      design: "Design · studios, showcases, critique",
+      founder: "Founder · customers, co-founders, angels",
+      tech: "Tech · warm intros, meetups, projects",
+      job: "Career · intros, hiring rooms, sponsors",
+      money: "Money · grants, raises, side income",
+      friends: "Friends · clubs, hosting, old ties",
+      love: "Love · rooms, classes, scenes (exposure only)",
+      city: "City · waitlists, neighbours, third places",
+      health: "Health · crews, rhythm, coaches",
     };
     const update = () => {
       d.goal = ta.value.trim();
       const g = detect(d.goal);
       det.innerHTML =
         d.goal.length > 3
-          ? `<span class="tag pop">${icon("spark")} ${labels[g.domain] || "✨ Got it. I'll find rooms, people and long shots"}</span>`
+          ? `<span class="tag pop">${icon(LABEL_IC[g.domain] || "spark")} ${labels[g.domain] || "Got it. I'll find rooms, people and long shots"}</span>`
           : "";
       enable(w, d.goal.length > 3);
     };
@@ -727,7 +731,7 @@ const WIRE = {
     const table = $(".table", w);
     await new Promise((r) => setTimeout(r, reduced() ? 0 : 700));
     table.innerHTML = dealt.map((q, k) => cardBack(q, k)).join("");
-    say(`${d.name}, your 3 cards are in. The wild card is spicy. 🌶️`, "wow");
+    say(`${d.name}, your 3 cards are in. The wild card is spicy.`, "wow");
     let flipped = 0;
     $$(".flip", table).forEach(
       (c) =>
@@ -751,7 +755,7 @@ const WIRE = {
             $(".commit", w).hidden = false;
             $(".next", w).disabled = false;
             say(
-              "That's your day. Do any one and a seed drops into your garden. 🌱",
+              "That's your day. Do any one and a seed drops into your garden.",
               "happy",
             );
           }

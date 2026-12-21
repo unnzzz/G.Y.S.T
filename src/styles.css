@@ -5236,3 +5236,79 @@ body.night .lookup, body.night .fCard, body.night .chan, body.night .mpBtn { bac
 
 .chip.on, .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 [class*="step-intake"] .obBody { padding-bottom: 100px; }
+
+/* ---------- Custom icon set (replaces emoji everywhere) ---------- */
+.ic .ia { fill: currentColor; fill-opacity: 0.18; stroke: none; }
+.ic { flex: none; vertical-align: -0.2em; }
+.stat .si .ic { width: 22px; height: 22px; }
+.stat.sun .si { color: #e08a00; }
+.stat.xp .si { color: #8f6ee0; }
+.stat.luck .si { color: #2f9e6b; }
+.riskNudge > span:first-child { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: #fff0b8; color: #e08a00; }
+.riskNudge > span:first-child .ic { width: 24px; height: 24px; }
+.qi { color: #8f6ee0; }
+.qi .ic { width: 18px; height: 18px; }
+.lk, .letterBtn > span:first-child { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #ffe7ef; color: #d6456b; font-size: 0; }
+.lk .ic, .letterBtn > span:first-child .ic { width: 28px; height: 28px; }
+.letterBtn > span:first-child { background: #e6e9ff; color: #5a6bd6; }
+.kind .ic, .rar .ic { width: 15px; height: 15px; vertical-align: -0.2em; }
+.prep .ic, .stamp .ic, .doneNote .ic, .hook .ic, .dHead b .ic, .xpList .ic, .eyebrow .ic { width: 15px; height: 15px; vertical-align: -0.2em; }
+.stamp .ic { color: #2f9e6b; }
+.feels button { font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 62px; height: 70px; color: var(--ink); font-weight: 650; }
+.feels button .ic { width: 30px; height: 30px; }
+.feels button:nth-child(1) { color: #d6456b; } .feels button:nth-child(2) { color: #8a7da0; } .feels button:nth-child(3) { color: #5a6bd6; }
+.feels button:nth-child(4) { color: #2f9e6b; } .feels button:nth-child(5) { color: #e08a00; }
+.feels button small { color: var(--ink2); font-size: 10.5px; }
+.feels button.on { transform: scale(1.12); }
+.winHead .big, .plantSheet .big { color: #d6456b; }
+.winHead .big .ic, .plantSheet .big .ic { width: 64px; height: 64px; margin: 0 auto; }
+.sunBig { color: #e08a00; }
+.sunBig .ic { width: 64px; height: 64px; }
+.sunBig b { color: var(--ink); }
+.medal { color: #e08a00; display: grid; place-items: center; }
+.medal .ic { width: 84px; height: 84px; }
+.seedDrop { color: #2f9e6b; }
+.seedDrop .ic { width: 56px; height: 56px; }
+.netIc .ic { width: 20px; height: 20px; }
+.sticker .em { display: grid; place-items: center; }
+.sticker .em .ic { width: 28px; height: 28px; }
+.badge span { display: grid; place-items: center; height: 34px; color: #e08a00; }
+.badge:not(.on) span { color: #a79bb8; }
+.badge span .ic { width: 28px; height: 28px; }
+.timeline .dot { color: #2f9e6b; }
+.timeline .dot .ic { width: 20px; height: 20px; }
+.seedOpt > span:first-child { color: #2f9e6b; display: grid; place-items: center; }
+.seedOpt > span:first-child .ic { width: 22px; height: 22px; }
+.hist .hi .ic { width: 16px; height: 16px; }
+.hist .win .hi { color: #d6456b; }
+.dEm { color: #5a6bd6; display: grid; place-items: center; }
+.dEm .ic { width: 46px; height: 46px; }
+.dWon .ic { width: 13px; height: 13px; }
+.obXP .ic { width: 16px; height: 16px; color: #e08a00; }
+.helloMeta span { display: inline-flex; align-items: center; gap: 5px; }
+.helloMeta .ic { width: 15px; height: 15px; }
+.pcStats span { display: inline-flex; align-items: center; gap: 5px; }
+.pcStats .ic { width: 18px; height: 18px; }
+.restTag .ic { width: 14px; height: 14px; color: #5a6bd6; }
+.legend .ic { width: 12px; height: 12px; color: #5a6bd6; }
+.streakSheet .wk b { display: grid; place-items: center; height: 22px; }
+.streakSheet .wk .ic { width: 18px; height: 18px; }
+.streakSheet .wk.done .ic { color: #e08a00; } .streakSheet .wk.rest .ic { color: #5a6bd6; } .streakSheet .wk.shield .ic { color: #2f9e6b; }
+.legendIc { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.legendIc span { display: inline-flex; align-items: center; gap: 5px; }
+.legendIc .ic { width: 14px; height: 14px; }
+.xpList li { display: flex; align-items: center; gap: 8px; }
+.dotc { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.dotc.easy { background: var(--butter, #ffd966); } .dotc.stretch { background: var(--periwinkle, #a9b8ff); } .dotc.wild { background: var(--lilac, #d4b8ff); }
+.vTile.goal > span { color: #8f6ee0; }
+.vTile.goal > span .ic { width: 26px; height: 26px; }
+.vTabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.vTabs .ic { width: 16px; height: 16px; }
+.ciOpt .ic, .ctxBar .chip .ic, .chip .ic { width: 15px; height: 15px; }
+.rowBtns .btn .ic { width: 16px; height: 16px; }
+.feedAdd + .feedFind .ic, .feedFind .ic, .feeds li > span .ic { width: 16px; height: 16px; }
+dt .ic { width: 14px; height: 14px; }
+body.night .ic .ia { fill-opacity: 0.28; }
+body.night .lk, body.night .letterBtn > span:first-child { background: #3a2a52; }
+body.night .riskNudge > span:first-child { background: #4a3c1c; }
+.rar { display: inline-flex; align-items: center; gap: 5px; }

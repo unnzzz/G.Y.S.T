@@ -63,7 +63,7 @@ export function apply(action) {
         s.people.push(p);
         addXP(s, XP.person);
         if (s.people.length >= 5) award(s, "connector");
-        note = `Added ${esc(p.name)} to your constellation ⭐`;
+        note = `Added ${esc(p.name)} to your constellation`;
         break;
       }
       case "log_win": {
@@ -91,7 +91,7 @@ export function apply(action) {
           (s.feedback[seed.kind] ||= { done: 0, skipped: 0, wins: 0 }).wins++;
         addXP(s, XP.win);
         award(s, "first_win");
-        note = seed ? `Win traced to “${esc(seed.text)}” 🌸` : "Win logged 🌸";
+        note = seed ? `Win traced to “${esc(seed.text)}”` : "Win logged";
         break;
       }
       case "add_quest": {
@@ -101,19 +101,19 @@ export function apply(action) {
         if (action.draft) q.draft = action.draft;
         s.quests[q.id] = q;
         (s.deals[today()] ||= []).push(q.id);
-        note = "Added to today's deal 🃏";
+        note = "Added to today's deal";
         break;
       }
       case "set_rest_today":
         (s.restDates ||= {})[today()] = true;
-        note = "Rest day on. Your streak is safe 🌙";
+        note = "Rest day on. Your streak is safe";
         break;
       case "update_goal": {
         const d = detect(action.goal);
         s.profile.goal = action.goal;
         s.profile.domain = d.domain;
         s.targets = targetsFor(d.domain);
-        note = "Goal updated. New targets are in 🎯";
+        note = "Goal updated. New targets are in";
         break;
       }
       case "add_pin":
@@ -129,7 +129,7 @@ export function apply(action) {
           evidence: [],
         });
         addXP(s, XP.pin);
-        note = "Pinned to your board 📌";
+        note = "Pinned to your board";
         break;
     }
   });
@@ -171,7 +171,7 @@ function local(text) {
       lc.includes(p.name.toLowerCase().split(" ")[0]),
     );
     return {
-      reply: `Something came back! 🌸 I've traced it to the seed that started it${person ? ` with ${person.name}` : ""}. That's proof the loop works. Want a follow-up quest so it compounds?`,
+      reply: `Something came back! I've traced it to the seed that started it${person ? ` with ${person.name}` : ""}. That's proof the loop works. Want a follow-up quest so it compounds?`,
       actions: [{ type: "log_win", text: t, person: person?.name }],
       chips: ["Yes, give me the follow-up", "Show my garden"],
     };
@@ -222,7 +222,7 @@ function local(text) {
     };
   if (/\b(harder|bolder|spicy|spicier|chaos)\b/.test(lc))
     return {
-      reply: "Ooh. Turning up the heat. 🔥 I'll deal you a spicier wild card.",
+      reply: "Ooh. Turning up the heat. I'll deal you a spicier wild card.",
       actions: [],
       reroll: "wild",
     };
@@ -231,7 +231,7 @@ function local(text) {
     const lv = level();
     const wins = s.ledger.filter((e) => e.type === "win").length;
     return {
-      reply: `You're level ${lv.index} (${lv.name}), ${lv.toNext} XP to ${lv.next || "the top"}. Streak: ${streak()} days ☀️. Seeds this month: ${sf.total} across ${sf.channels} channels, ${wins} win${wins === 1 ? "" : "s"}. Luck surface: ${sf.score}/100.${sf.channels < 3 ? " Try a new kind of quest to widen it." : ""}`,
+      reply: `You're level ${lv.index} (${lv.name}), ${lv.toNext} XP to ${lv.next || "the top"}. Streak: ${streak()} days. Seeds this month: ${sf.total} across ${sf.channels} channels, ${wins} win${wins === 1 ? "" : "s"}. Luck surface: ${sf.score}/100.${sf.channels < 3 ? " Try a new kind of quest to widen it." : ""}`,
       actions: [],
       chips: ["What should I do next?"],
     };
@@ -267,7 +267,7 @@ function local(text) {
     };
   if (/something different/.test(lc))
     return {
-      reply: "Shuffling a fresh easy card for you. 🃏",
+      reply: "Shuffling a fresh easy card for you.",
       actions: [],
       reroll: "easy",
     };
@@ -280,7 +280,7 @@ function local(text) {
     };
   if (/\b(hi|hey|hello|yo)\b/.test(lc))
     return {
-      reply: `Hey ${first}! 🍀 Your deal is ${open.length ? `waiting: ${open.length} card${open.length > 1 ? "s" : ""} open` : "all done for today, legend"}. Ask me anything: drafts, ideas, logging a win or a person you met.`,
+      reply: `Hey ${first}! Your deal is ${open.length ? `waiting: ${open.length} card${open.length > 1 ? "s" : ""} open` : "all done for today, legend"}. Ask me anything: drafts, ideas, logging a win or a person you met.`,
       actions: [],
       chips: ["What should I do next?", "I met someone", "How am I doing?"],
     };
@@ -384,13 +384,13 @@ export async function ask(text) {
 // Short reactions used across the app.
 export const LINES = {
   dealt: [
-    "Your 3 cards are in. The wild card is spicy. 🌶️",
+    "Your 3 cards are in. The wild card is spicy.",
     "Fresh deal. One of these has your name on it.",
     "Cards are in. Small moves, big odds.",
   ],
   done: [
     "Asked. That's the whole game.",
-    "Seed planted. 🌱",
+    "Seed planted.",
     "Look at you, making luck.",
     "That's how it compounds.",
   ],

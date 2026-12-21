@@ -183,12 +183,12 @@ function renderToday(v) {
   </header>
 
   <section class="stats">
-    <button class="stat sun" data-open="streak"><span class="si">☀️</span><b class="n" id="stStreak">${streak()}</b><small>day streak</small></button>
-    <button class="stat xp" data-open="level"><span class="si">⚡</span><b class="n" id="stXP">${s.xp}</b><small>${lv.name} · ${lv.toNext} to go</small></button>
-    <button class="stat luck" data-open="garden"><span class="si">🍀</span><b class="n" id="stLuck">${surface().score}</b><small>luck surface</small></button>
+    <button class="stat sun" data-open="streak"><span class="si">${icon("sun")}</span><b class="n" id="stStreak">${streak()}</b><small>day streak</small></button>
+    <button class="stat xp" data-open="level"><span class="si">${icon("bolt")}</span><b class="n" id="stXP">${s.xp}</b><small>${lv.name} · ${lv.toNext} to go</small></button>
+    <button class="stat luck" data-open="garden"><span class="si">${icon("clover")}</span><b class="n" id="stLuck">${surface().score}</b><small>luck surface</small></button>
   </section>
 
-  ${sk.atRisk && new Date().getHours() >= 15 ? `<button class="card riskNudge" data-open="streak"><span>☀️</span><div><b>Keep your ${sk.current}-day streak</b><p>One quest or a 2-minute rest-day manifestation today is enough.</p></div>${icon("chevron")}</button>` : ""}
+  ${sk.atRisk && new Date().getHours() >= 15 ? `<button class="card riskNudge" data-open="streak"><span>${icon("sun")}</span><div><b>Keep your ${sk.current}-day streak</b><p>One quest or a 2-minute rest-day manifestation today is enough.</p></div>${icon("chevron")}</button>` : ""}
 
   ${pin && !rest ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div class="mmBody"><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">${s.manifest?.[today()] ? "Counted for today. Nice." : "Picture it as already true for 30 seconds."}</p><div class="mmActs">${s.manifest?.[today()] ? "" : `<button class="btn primary sm" id="mmDone">${icon("check")} I pictured it</button>`}<button class="pill sm" id="mmBoard">Vision board</button></div></div></section>` : ""}
 
@@ -200,7 +200,7 @@ function renderToday(v) {
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
   <section class="dealHead">
-    <div><h2>Today's <em>deal</em></h2><p class="sub">${cards.length && doneN === cards.length ? "Full house. Legend. 🏆" : doneN ? `${doneN} of ${cards.length} done. Keep rolling.` : line("dealt")}</p></div>
+    <div><h2>Today's <em>deal</em></h2><p class="sub">${cards.length && doneN === cards.length ? "Full house. Legend." : doneN ? `${doneN} of ${cards.length} done. Keep rolling.` : line("dealt")}</p></div>
     <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
   </section>
   <section class="hand" aria-label="Today's quest cards">
@@ -209,7 +209,7 @@ function renderToday(v) {
   }
 
   <section class="card question ${answered ? "answered" : ""}">
-    <div class="qHead"><span class="qi">💬</span><p class="eyebrow">Daily question · +${XP.question} XP</p></div>
+    <div class="qHead"><span class="qi">${icon("chat")}</span><p class="eyebrow">Daily question · +${XP.question} XP</p></div>
     <h3>${esc(q.q)}</h3>
     ${
       answered
@@ -221,13 +221,13 @@ function renderToday(v) {
   </section>
 
   <section class="card checkin ${checked ? "answered" : ""}">
-    <div class="qHead"><span class="qi">🌙</span><p class="eyebrow">Evening check-in · 10 sec</p></div>
-    ${checked ? `<h3>Checked in ${checked.feel}</h3><p class="sub">${checked.met ? "And you met someone. Add them in People so I can keep them warm." : "Logged. Rest well."}</p>` : `<h3>${evening ? "How did today go?" : "Come back tonight for a 3-tap check-in."}</h3><button class="btn ghost" id="checkin">${evening ? "Check in" : "Check in early"} ${icon("arrow")}</button>`}
+    <div class="qHead"><span class="qi">${icon("moon")}</span><p class="eyebrow">Evening check-in · 10 sec</p></div>
+    ${checked ? `<h3>Checked in${feelName(checked.feel) ? ", feeling " + feelName(checked.feel).toLowerCase() : ""}</h3><p class="sub">${checked.met ? "And you met someone. Add them in People so I can keep them warm." : "Logged. Rest well."}</p>` : `<h3>${evening ? "How did today go?" : "Come back tonight for a 3-tap check-in."}</h3><button class="btn ghost" id="checkin">${evening ? "Check in" : "Check in early"} ${icon("arrow")}</button>`}
   </section>
 
-  <button class="luckyBtn" id="lucky"><span class="lk">🌸</span><span><b>Something lucky happened?</b><small>Log it and I'll trace it to the seed that caused it.</small></span>${icon("chevron")}</button>
+  <button class="luckyBtn" id="lucky"><span class="lk">${icon("bloom")}</span><span><b>Something lucky happened?</b><small>Log it and I'll trace it to the seed that caused it.</small></span>${icon("chevron")}</button>
 
-  ${new Date().getDay() === 0 || Date.now() - s.lastLetter > 7 * 86400000 ? `<button class="letterBtn" id="letter"><span>💌</span><span><b>Your weekly luck letter</b><small>Seeds planted, what came back, best channel.</small></span>${icon("chevron")}</button>` : ""}
+  ${new Date().getDay() === 0 || Date.now() - s.lastLetter > 7 * 86400000 ? `<button class="letterBtn" id="letter"><span>${icon("mail")}</span><span><b>Your weekly luck letter</b><small>Seeds planted, what came back, best channel.</small></span>${icon("chevron")}</button>` : ""}
   <div class="spacer"></div>`;
 
   wireToday(v, cards);
@@ -239,7 +239,7 @@ function restCard() {
   const pins = s.pins.slice(0, 3);
   const saved = s.manifest?.[today()];
   return `<section class="card restDay">
-    <p class="eyebrow">🌙 Rest day</p>
+    <p class="eyebrow">${icon("moon")} Rest day</p>
     <h3>No quests today. <em>Just manifest.</em></h3>
     <p class="sub">Rest counts for your streak. Spend two minutes with your vision board and say what you are calling in.</p>
     ${pins.length ? `<div class="restPins">${pins.map((x) => `<div class="polaroid mini">${x.img ? `<img src="${x.img}" alt="">` : `<span class="pq">“${esc(x.wish)}”</span>`}</div>`).join("")}</div>` : `<p class="tiny">Your vision board is empty. Add a pin to see it here.</p>`}
@@ -254,17 +254,17 @@ function questCard(q, k) {
   const done = q.status === "done";
   return `<article class="qcard d-${q.diff} ${done ? "done" : ""}" style="--k:${k}" data-id="${q.id}" tabindex="0" role="button" aria-label="${rar}: ${esc(q.title)}">
     <div class="holo"></div>
-    <header><span class="rar">${q.diff === "stretch" ? "★ " : q.diff === "wild" ? "✦ " : ""}${rar}</span><span class="min">${q.min} min</span></header>
+    <header><span class="rar">${q.diff === "stretch" ? icon("star") : q.diff === "wild" ? icon("spark") : ""}${rar}</span><span class="min">${q.min} min</span></header>
     <img src="./${art}.webp" alt="" class="orb" draggable="false">
-    <div class="kind">${KINDS[q.kind]?.icon || "✨"} ${KINDS[q.kind]?.label || ""}${q.source ? ` · <span class="live">● Live</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</div>
+    <div class="kind">${icon(KINDS[q.kind]?.icon || "spark")} ${KINDS[q.kind]?.label || ""}${q.source ? ` · <span class="live">● Live</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</div>
     <h3>${esc(q.title)}</h3>
     <p class="why">${esc(q.why)}</p>
-    <footer>${done ? `<span class="stamp">Planted 🌱</span>` : `<span class="prep">${q.draft ? "✉️ Draft ready" : q.hold ? "📅 Hold ready" : q.link ? "🔗 Link ready" : "✅ Steps ready"}</span><button class="swap" data-swap="${q.id}" aria-label="Swap this card">${icon("refresh")}</button>`}</footer>
+    <footer>${done ? `<span class="stamp">Planted ${icon("seed")}</span>` : `<span class="prep">${q.draft ? `${icon("mail")} Draft ready` : q.hold ? `${icon("calendar")} Hold ready` : q.link ? `${icon("link")} Link ready` : `${icon("check_circle")} Steps ready`}</span><button class="swap" data-swap="${q.id}" aria-label="Swap this card">${icon("refresh")}</button>`}</footer>
   </article>`;
 }
 
 // One log per day for manifesting: used by the morning moment and the rest-day card.
-function logManifest(text) {
+export function logManifest(text) {
   set((st) => {
     (st.manifest ||= {})[today()] = text;
     if (!st.ledger.some((e) => e.type === "manifest" && today(new Date(e.at)) === today())) {
@@ -279,7 +279,7 @@ function wireToday(v, cards) {
     $("#mmDone", v).onclick = () => {
       logManifest(($("#mmDone", v).closest(".manifest").querySelector("b") || {}).textContent || "my vision");
       buzz("success");
-      toast("Counted for your streak ☀️ +5 XP", "good");
+      toast("Counted for your streak +5 XP", "good");
       rerender();
     };
   }
@@ -289,7 +289,7 @@ function wireToday(v, cards) {
       const t = $("#mfIn", v).value.trim() || $("#mfIn", v).placeholder;
       logManifest(t);
       buzz("success");
-      toast("Counted. Rest well 🌙 +5 XP", "good");
+      toast("Counted. Rest well +5 XP", "good");
       rerender();
     };
     $("#toBoard", v).onclick = () => go("board");
@@ -423,20 +423,20 @@ export function openQuest(id) {
   <div class="qd d-${q.diff}">
     <div class="qdHero"><img src="./${art}.webp" alt="" class="orb big"><span class="rar">${rar} · ${q.min} min</span><button class="iconBtn close" data-close aria-label="Close">${icon("close")}</button></div>
     <div class="qdBody">
-      <p class="kind">${KINDS[q.kind]?.icon} ${KINDS[q.kind]?.label}${q.source ? ` · <span class="live">● ${esc(q.source)}</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</p>
+      <p class="kind">${icon(KINDS[q.kind]?.icon || "spark")} ${KINDS[q.kind]?.label}${q.source ? ` · <span class="live">● ${esc(q.source)}</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</p>
       <h2>${esc(q.title)}</h2>
       <div class="whyBox"><b>Why you, why now</b><p>${esc(q.why)}</p></div>
       ${renderSpecifics(q, person)}
       <h4 class="mini">Your steps <span class="cnt">${q.done.length}/${q.steps.length}</span></h4>
       <ul class="steps">${q.steps.map((st, k) => `<li><button class="${q.done.includes(k) ? "on" : ""}" data-k="${k}"><span class="box">${icon("check")}</span>${esc(st)}</button></li>`).join("")}</ul>
-      ${q.draft ? `<div class="draft"><div class="dHead"><b>✉️ Your draft</b><button class="textBtn" id="copy">${icon("copy")} Copy</button></div><textarea id="draftTxt" rows="5">${esc(q.draft)}</textarea><div class="dActs"><button class="pill" id="mail">${icon("mail")} Open in mail</button><button class="pill" id="shareD">${icon("share")} Share</button><button class="pill" id="aiD">${icon("spark")} Ask Clover to tweak</button></div><p class="tiny">You always hit send yourself. Public work contacts only.</p></div>` : ""}
+      ${q.draft ? `<div class="draft"><div class="dHead"><b>${icon("mail")} Your draft</b><button class="textBtn" id="copy">${icon("copy")} Copy</button></div><textarea id="draftTxt" rows="5">${esc(q.draft)}</textarea><div class="dActs"><button class="pill" id="mail">${icon("mail")} Open in mail</button><button class="pill" id="shareD">${icon("share")} Share</button><button class="pill" id="aiD">${icon("spark")} Ask Clover to tweak</button></div><p class="tiny">You always hit send yourself. Public work contacts only.</p></div>` : ""}
       <div class="prepRow">
         ${q.link ? `<button class="pill" id="link">${icon("link")} ${q.source ? "Open listing" : "Find options"}</button>` : ""}
         <button class="pill" id="hold">${icon("calendar")} ${q.hold ? "Add to calendar" : "Block time"}</button>
       </div>
     </div>
     <footer class="qdFoot">
-      ${done ? `<p class="doneNote">Planted ${new Date(q.doneAt).toLocaleDateString()} 🌱 <button class="textBtn" id="logwin">Something came back?</button></p>` : `<button class="textBtn" id="notToday">Not today</button><button class="btn coral" id="doit">Do it ${icon("check")}</button>`}
+      ${done ? `<p class="doneNote">Planted ${new Date(q.doneAt).toLocaleDateString()} ${icon("seed")} <button class="textBtn" id="logwin">Something came back?</button></p>` : `<button class="textBtn" id="notToday">Not today</button><button class="btn coral" id="doit">Do it ${icon("check")}</button>`}
     </footer>
   </div>`,
     { tall: true },
@@ -468,7 +468,7 @@ export function openQuest(id) {
   $("#copy", el) &&
     ($("#copy", el).onclick = async () => (
       await navigator.clipboard?.writeText(draft()),
-      toast("Draft copied ✉️"),
+      toast("Draft copied"),
       buzz("light")
     ));
   $("#mail", el) &&
@@ -547,6 +547,10 @@ export function markDone(id) {
   return { gain, leveled, badges };
 }
 
+const FEELS = ["Rough", "Meh", "Okay", "Good", "Amazing"];
+const OLD_FEEL = { "😬": 1, "😐": 2, "🙂": 3, "😄": 4, "🤩": 5 };
+export const feelName = (f) => FEELS[(Number(f) || OLD_FEEL[f] || 0) - 1] || "";
+
 function complete(id, el, close) {
   const { gain, leveled, badges } = markDone(id);
   buzz("success");
@@ -555,7 +559,7 @@ function complete(id, el, close) {
   // seed drop animation
   const seed = document.createElement("div");
   seed.className = "seedDrop";
-  seed.textContent = "🌱";
+  seed.innerHTML = icon("seed");
   document.body.append(seed);
   setTimeout(() => seed.remove(), 1200);
   $(".qdFoot", el).innerHTML =
@@ -607,7 +611,7 @@ function openCheckin() {
       };
     },
     () => {
-      body.innerHTML = `<div class="ciQ"><div class="ciClover">${cloverSVG("think", 52)}</div><h3>How did it feel?</h3></div><div class="feels">${["😬", "😐", "🙂", "😄", "🤩"].map((f) => `<button data-f="${f}">${f}</button>`).join("")}</div>`;
+      body.innerHTML = `<div class="ciQ"><div class="ciClover">${cloverSVG("think", 52)}</div><h3>How did it feel?</h3></div><div class="feels">${FEELS.map((n, i) => `<button data-f="${i + 1}" aria-label="${n}">${icon("face" + (i + 1))}<small>${n}</small></button>`).join("")}</div>`;
       $$(".feels button", body).forEach(
         (b) =>
           (b.onclick = () => {
@@ -619,7 +623,7 @@ function openCheckin() {
       );
     },
     () => {
-      body.innerHTML = `<div class="ciQ"><div class="ciClover">${cloverSVG("wow", 52)}</div><h3>Meet anyone new?</h3></div><div class="ciOpts row"><button class="ciOpt" data-m="1">Yes 🙌</button><button class="ciOpt" data-m="0">Not today</button></div>`;
+      body.innerHTML = `<div class="ciQ"><div class="ciClover">${cloverSVG("wow", 52)}</div><h3>Meet anyone new?</h3></div><div class="ciOpts row"><button class="ciOpt" data-m="1">Yes</button><button class="ciOpt" data-m="0">Not today</button></div>`;
       $$("[data-m]", body).forEach(
         (b) =>
           (b.onclick = () => {
@@ -644,7 +648,7 @@ function finishCheckin(ans, cards) {
       id: uid(),
       type: "checkin",
       at: Date.now(),
-      text: `Check-in ${ans.feel}`,
+      text: `Check-in, feeling ${feelName(ans.feel).toLowerCase()}`,
       kind: "checkin",
     });
     addXP(s, XP.checkin);
@@ -676,7 +680,7 @@ function finishCheckin(ans, cards) {
       (s.feedback[c.kind] ||= { done: 0, skipped: 0, wins: 0 }).skipped += 0.3;
   });
   buzz("success");
-  toast(`Checked in ${ans.feel} · +${XP.checkin} XP`, "good");
+  toast(`Checked in, feeling ${feelName(ans.feel).toLowerCase()} · +${XP.checkin} XP`, "good");
   rerender();
 }
 
@@ -691,11 +695,11 @@ export function openWin(seedId) {
   const { el, close } = sheet(
     `
   <div class="winSheet">
-    <div class="winHead"><span class="big">🌸</span><h2>Something came <em>back!</em></h2><p class="sub">A reply, an invite, an intro, a yes. Luck shows up late, so credit the seed.</p></div>
+    <div class="winHead"><span class="big">${icon("bloom")}</span><h2>Something came <em>back!</em></h2><p class="sub">A reply, an invite, an intro, a yes. Luck shows up late, so credit the seed.</p></div>
     <label class="field area"><textarea id="winTxt" rows="2" placeholder="e.g. Maya replied and invited me to a screening"></textarea></label>
     <div class="chips">${["Got a reply", "Got an intro", "Got invited", "Got selected", "Got paid work"].map((c) => `<button class="chip" data-w="${c}">${c}</button>`).join("")}</div>
     <h4 class="mini">Which seed led to it?</h4>
-    <div class="seedPick">${seeds.length ? seeds.map((e) => `<button class="seedOpt ${pick === e.id ? "on" : ""}" data-id="${e.id}"><span>🌱</span><span><b>${esc(e.text)}</b><small>${new Date(e.at).toLocaleDateString()}</small></span></button>`).join("") : `<p class="sub">No seeds yet. Do a quest and the next win can trace back to it.</p>`}<button class="seedOpt ${seeds.length ? "" : "on"}" data-id=""><span>🍀</span><span><b>Not sure / pure luck</b></span></button></div>
+    <div class="seedPick">${seeds.length ? seeds.map((e) => `<button class="seedOpt ${pick === e.id ? "on" : ""}" data-id="${e.id}"><span>${icon("seed")}</span><span><b>${esc(e.text)}</b><small>${new Date(e.at).toLocaleDateString()}</small></span></button>`).join("") : `<p class="sub">No seeds yet. Do a quest and the next win can trace back to it.</p>`}<button class="seedOpt ${seeds.length ? "" : "on"}" data-id=""><span>${icon("clover")}</span><span><b>Not sure / pure luck</b></span></button></div>
     <button class="btn coral wide" id="saveWin">Log the win ${icon("check")}</button>
   </div>`,
     { tall: true },
@@ -732,11 +736,11 @@ function openLevel() {
   const s = get();
   sheet(
     `<div class="levelSheet"><div class="lvlBadge"><span>${lv.index}</span></div><h2>${lv.name}</h2><p class="sub">${s.xp} XP · ${lv.next ? `${lv.toNext} XP to ${lv.next}` : "Top level. You are the luck engine."}</p><div class="lvlBar"><i style="width:${lv.progress * 100}%"></i></div>
-  <h4 class="mini">How XP works</h4><ul class="xpList"><li>🟡 Easy win <b>+${XP.easy}</b></li><li>🔵 Stretch <b>+${XP.stretch}</b></li><li>🟣 Wild card <b>+${XP.wild}</b></li><li>🌸 Something came back <b>+${XP.win}</b></li><li>💬 Daily question <b>+${XP.question}</b></li><li>🌙 Check-in <b>+${XP.checkin}</b></li></ul>
+  <h4 class="mini">How XP works</h4><ul class="xpList"><li><i class="dotc easy"></i> Easy win <b>+${XP.easy}</b></li><li><i class="dotc stretch"></i> Stretch <b>+${XP.stretch}</b></li><li><i class="dotc wild"></i> Wild card <b>+${XP.wild}</b></li><li>${icon("bloom")} Something came back <b>+${XP.win}</b></li><li>${icon("chat")} Daily question <b>+${XP.question}</b></li><li>${icon("moon")} Check-in <b>+${XP.checkin}</b></li></ul>
   <h4 class="mini">Badges</h4><div class="badges">${Object.entries(BADGES)
     .map(
       ([k, b]) =>
-        `<div class="badge ${s.badges.includes(k) ? "on" : ""}"><span>${s.badges.includes(k) ? "🏅" : "🔒"}</span><b>${b.title}</b><small>${b.body}</small></div>`,
+        `<div class="badge ${s.badges.includes(k) ? "on" : ""}"><span>${s.badges.includes(k) ? icon("medal") : icon("lock")}</span><b>${b.title}</b><small>${b.body}</small></div>`,
     )
     .join("")}</div></div>`,
     { tall: true },
@@ -750,27 +754,27 @@ function openStreak() {
     const st = sk.on.has(key) ? "on" : isRest(key, s) ? "rest" : sk.shields.includes(key) ? "shield" : "";
     return `<i class="${st} ${key === today() ? "now" : ""}" title="${key}"></i>`;
   });
-  const wk = sk.week.map((d) => `<span class="wk ${d.state}"><small>${d.label}</small><b>${{ done: "☀️", rest: "🌙", shield: "🛡️", miss: "·", today: "○", future: "" }[d.state]}</b></span>`).join("");
+  const wk = sk.week.map((d) => `<span class="wk ${d.state}"><small>${d.label}</small><b>${{ done: icon("sun"), rest: icon("moon"), shield: icon("shield"), miss: "·", today: "○", future: "" }[d.state]}</b></span>`).join("");
   const msg = sk.restToday
     ? sk.doneToday ? "Rest day, and you showed up anyway." : "Today is a rest day. Your streak is safe; manifest for 2 minutes to add a day."
     : sk.doneToday ? "Today is done. See you tomorrow." : sk.current ? "Do one quest today to keep it going." : "Do one quest today to start your streak.";
   const { el } = sheet(
-    `<div class="streakSheet"><div class="sunBig">☀️<b>${sk.current}</b></div><h2>Day streak</h2>
+    `<div class="streakSheet"><div class="sunBig">${icon("sun")}<b>${sk.current}</b></div><h2>Day streak</h2>
     <p class="sub">${msg}</p>
     <div class="wkRow">${wk}</div>
     <div class="skStats"><div><b>${sk.longest}</b><small>Longest</small></div><div><b>${sk.shields.length}</b><small>Shields used</small></div><div><b>${sk.shieldReady ? "Ready" : "Recharging"}</b><small>Shield</small></div></div>
     ${sk.next ? `<div class="mile"><div class="lvlBar"><i style="width:${Math.min(1, sk.progress) * 100}%"></i></div><small>${sk.toNext} more ${sk.toNext === 1 ? "day" : "days"} to ${sk.next}</small></div>` : ""}
     <div class="miles">${MILESTONES.map((m) => `<span class="${sk.longest >= m ? "on" : ""}">${m}</span>`).join("")}</div>
     <h4 class="mini">Last 4 weeks</h4><div class="cal">${days.join("")}</div>
-    <p class="tiny">☀️ done · 🌙 rest day (never breaks a streak) · 🛡️ shield: forgives one missed day, once every 7 days.</p>
-    ${sk.restToday ? "" : `<button class="btn ghost wide" id="rest">🌙 Make today a rest day</button>`}</div>`,
+    <p class="tiny legendIc"><span>${icon("sun")} done</span><span>${icon("moon")} rest day, never breaks a streak</span><span>${icon("shield")} shield, forgives one missed day once every 7 days</span></p>
+    ${sk.restToday ? "" : `<button class="btn ghost wide" id="rest">${icon("moon")} Make today a rest day</button>`}</div>`,
   );
   const r = el.querySelector("#rest");
   if (r)
     r.onclick = async () => {
       setRest(today(), true);
       await ensurePlan({ force: true });
-      r.textContent = "Rest day on. Your streak is safe. 🌙";
+      r.textContent = "Rest day on. Your streak is safe.";
       rerender();
     };
 }
@@ -786,7 +790,7 @@ function openBadge(k) {
   const b = BADGES[k];
   confetti(innerWidth / 2, innerHeight * 0.4, 26);
   sheet(
-    `<div class="levelUp"><div class="medal">🏅</div><p class="eyebrow">New badge</p><h2>${b.title}</h2><p class="sub">${b.body}</p><button class="btn primary wide" data-close>Nice ${icon("arrow")}</button></div>`,
+    `<div class="levelUp"><div class="medal">${icon("medal")}</div><p class="eyebrow">New badge</p><h2>${b.title}</h2><p class="sub">${b.body}</p><button class="btn primary wide" data-close>Nice ${icon("arrow")}</button></div>`,
   );
 }
 
@@ -829,7 +833,7 @@ export async function openChat(prefill = "") {
   if (!s.chat.length) {
     const hi = {
       from: "clover",
-      text: `Hey ${s.profile.name || "there"} 🍀 I'm your luck sidekick. I can draft messages, give you a quest, log someone you met (“Met Sam, a producer, at the screening”), or trace a win.`,
+      text: `Hey ${s.profile.name || "there"} I'm your luck sidekick. I can draft messages, give you a quest, log someone you met (“Met Sam, a producer, at the screening”), or trace a win.`,
     };
     bubble(hi);
     set((st) => void st.chat.push(hi));
@@ -867,7 +871,7 @@ export async function openChat(prefill = "") {
       );
       if (id)
         (await swap(id, true),
-          receipts.push("Swapped your " + out.reroll + " card 🃏"));
+          receipts.push("Swapped your " + out.reroll + " card"));
     }
     const msg = {
       from: "clover",

@@ -4,13 +4,13 @@
 import { get, today, daysAgo, uid } from "./store.js";
 
 export const SECTORS = [
-  { id: "career", label: "Career", emoji: "💼", color: "butter" },
-  { id: "creative", label: "Creative work", emoji: "🎬", color: "lilac" },
-  { id: "money", label: "Money", emoji: "🪙", color: "mint" },
-  { id: "friends", label: "Friends", emoji: "🫶", color: "peach" },
-  { id: "love", label: "Love", emoji: "💌", color: "coral" },
-  { id: "city", label: "Home & city", emoji: "🏙️", color: "sky" },
-  { id: "health", label: "Health & energy", emoji: "🌿", color: "mint" },
+  { id: "career", label: "Career", emoji: "briefcase", color: "butter" },
+  { id: "creative", label: "Creative work", emoji: "film", color: "lilac" },
+  { id: "money", label: "Money", emoji: "coin", color: "mint" },
+  { id: "friends", label: "Friends", emoji: "users", color: "peach" },
+  { id: "love", label: "Love", emoji: "heart", color: "coral" },
+  { id: "city", label: "Home & city", emoji: "city", color: "sky" },
+  { id: "health", label: "Health & energy", emoji: "leaf", color: "mint" },
 ];
 export const sector = (id) => SECTORS.find((s) => s.id === id) || SECTORS[0];
 
@@ -267,13 +267,13 @@ export function questionFor(date = today()) {
 
 // Quest kinds from the luck channels: ask, show up, show, apply, give, explore, follow through.
 export const KINDS = {
-  ask: { label: "Ask", icon: "✉️" },
-  show_up: { label: "Show up", icon: "🎟️" },
-  show: { label: "Show", icon: "✨" },
-  apply: { label: "Apply", icon: "📮" },
-  give: { label: "Give", icon: "🎁" },
-  explore: { label: "Explore", icon: "🧭" },
-  follow: { label: "Follow through", icon: "🔁" },
+  ask: { label: "Ask", icon: "mail" },
+  show_up: { label: "Show up", icon: "ticket" },
+  show: { label: "Show", icon: "spark" },
+  apply: { label: "Apply", icon: "send" },
+  give: { label: "Give", icon: "gift" },
+  explore: { label: "Explore", icon: "compass" },
+  follow: { label: "Follow through", icon: "refresh" },
 };
 
 const T = (o) => o;
@@ -850,25 +850,25 @@ export function questFromText(title, kind = "explore") {
 
 // Comfort-zone preview quests for onboarding.
 export const BOLD_PREVIEW = [
-  { label: "Cosy", line: "Send one thank-you note", emoji: "🧸" },
-  { label: "Curious", line: "RSVP to a meetup this month", emoji: "🌱" },
-  { label: "Brave", line: "Volunteer at a festival", emoji: "⚡️" },
+  { label: "Cosy", line: "Send one thank-you note", emoji: "heart" },
+  { label: "Curious", line: "RSVP to a meetup this month", emoji: "seed" },
+  { label: "Brave", line: "Volunteer at a festival", emoji: "bolt" },
   {
     label: "Chaos goblin",
     line: "Email a hero one bold question",
-    emoji: "😈",
+    emoji: "flame",
   },
 ];
 
 export const STAGES = [
-  { id: 0, label: "Just dreaming", sub: "Haven't started yet", emoji: "💭" },
-  { id: 1, label: "Getting started", sub: "Some first steps", emoji: "🌱" },
-  { id: 2, label: "Building", sub: "Doing it, want more", emoji: "🔨" },
+  { id: 0, label: "Just dreaming", sub: "Haven't started yet", emoji: "thought" },
+  { id: 1, label: "Getting started", sub: "Some first steps", emoji: "seed" },
+  { id: 2, label: "Building", sub: "Doing it, want more", emoji: "hammer" },
   {
     id: 3,
     label: "Leveling up",
     sub: "Known, want the next tier",
-    emoji: "🚀",
+    emoji: "rocket",
   },
 ];
 

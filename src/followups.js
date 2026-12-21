@@ -201,7 +201,7 @@ export function followNotifications(s = get(), now = Date.now()) {
     .slice(0, 64)
     .map((x, k) => ({
       id: 100 + k,
-      title: "How did it go? 🍀",
+      title: "How did it go?",
       body: x.q.title,
       schedule: { at: new Date(x.at + 30 * 60e3) },
     }));

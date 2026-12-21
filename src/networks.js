@@ -8,7 +8,7 @@
 // need the app's own API keys; they're listed in docs/APIS.md.
 import { get, set, uid, addXP, XP } from "./store.js";
 import { detect } from "./engine.js";
-import { esc, toast, buzz, native } from "./ui.js";
+import { esc, glyph, toast, buzz, native } from "./ui.js";
 import { guessFromEmail } from "./context.js";
 import { contactsFromHistory, isHistoryFile } from "./history.js";
 
@@ -296,14 +296,14 @@ export const NETWORKS = [
   },
   {
     id: "AddressBook",
-    icon: "📇",
+    icon: "addressbook",
     label: "Your address book",
     how: "Pick people straight from your phone's contacts. Nothing leaves your device.",
     kind: "book",
   },
   {
     id: "History",
-    icon: "🗓️",
+    icon: "calendar",
     label: "Calendar or email history",
     how: "Best for how you know people. Upload a calendar (.ics) or email export (.mbox, e.g. Google Takeout). Read on your device only.",
     help: "https://takeout.google.com/",
@@ -312,7 +312,7 @@ export const NETWORKS = [
   },
   {
     id: "Contacts",
-    icon: "👥",
+    icon: "users",
     label: "Google, iCloud or Outlook contacts file",
     how: "Export from Google Contacts (CSV), iPhone (vCard) or Outlook (CSV).",
     help: "https://contacts.google.com/",
@@ -321,7 +321,7 @@ export const NETWORKS = [
   },
   {
     id: "GitHub",
-    icon: "⌘",
+    icon: "code",
     label: "GitHub",
     how: "Your public repos tell Clover what you've shipped.",
     kind: "github",
@@ -363,7 +363,7 @@ const visible = (n) => n.id !== "GitHub" || DEV.has(get().profile.domain) || get
 export function networkRows({ compact = false } = {}) {
   return `<div class="nets">${NETWORKS.filter(visible).map(
     (n) => `<div class="net ${status(n) ? "on" : ""}" data-net="${n.id}">
-      <span class="netIc">${n.icon === "in" ? "in" : n.icon}</span>
+      <span class="netIc">${n.icon === "in" ? "in" : glyph(n.icon)}</span>
       <div class="netTx"><b>${esc(n.label)}</b><small class="st">${status(n) || esc(n.how)}</small>
       ${n.kind === "github" ? `<div class="ghRow"><input class="ghIn" placeholder="GitHub username" autocomplete="off" value="${esc(get().networks?.GitHub?.user || "")}"><button class="pill ghGo">Connect</button></div>` : ""}</div>
       ${n.kind === "book" ? (canReadBook() ? `<button class="pill bookBtn">${status(n) ? "Pick more" : "Pick contacts"}</button>` : `<small class="bookNa">On a computer, export a contacts file below. The iPhone app and Chrome on Android can pick directly.</small>`) : ""}
@@ -400,7 +400,7 @@ export function wireNetworks(
           row.classList.add("on");
           toast(
             r.inField
-              ? `${r.inField} people in your network already work in your field ⭐`
+              ? `${r.inField} people in your network already work in your field`
               : `${r.added} people added to your constellation`,
             "good",
           );

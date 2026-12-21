@@ -5,7 +5,7 @@ import { streak, streakInfo } from "./streaks.js";
 import { KINDS, questFromText } from "./engine.js";
 import { discoverBlock, wireDiscover } from "./finder.js";
 import { contextBanner, wireContextBanner } from "./context.js";
-import { esc, icon, $, $$, buzz, toast, openLink, mailLink, sendMail, sheet } from "./ui.js";
+import { esc, icon, glyph, $, $$, buzz, toast, openLink, mailLink, sendMail, sheet } from "./ui.js";
 import { openQuest, openWin, go, rerender } from "./app.js";
 import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
 import { loadSample } from "./sample.js";
@@ -89,7 +89,7 @@ export function renderCalendar(v) {
     const rest = key >= today() && isRest(key, s) && !qs.length;
     cells.push(`<button class="calDay ${rest ? "rest" : ""} ${d.getMonth() !== month ? "out" : ""} ${key === today() ? "now" : ""} ${key === sel ? "sel" : ""}" data-d="${key}" aria-label="${d.toDateString()}, ${qs.length} quests">
       <span class="n">${d.getDate()}</span>
-      ${rest ? '<span class="restTag">🌙<small>Rest</small></span>' : ""}
+      ${rest ? '<span class="restTag">${icon("moon")}<small>Rest</small></span>' : ""}
       <span class="dots">${qs
         .slice(0, 4)
         .map((q) => `<i class="${stateOf(q)}"></i>`)
@@ -123,11 +123,11 @@ export function renderCalendar(v) {
   <section class="card calCard">
     <div class="calHead"><button class="iconBtn" id="prevM" aria-label="Previous month">${icon("back")}</button><b>${base.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</b><button class="iconBtn calNext" id="nextM" aria-label="Next month">${icon("back")}</button></div>
     <div class="calGrid">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span class="wd">${d}</span>`).join("")}${cells.join("")}</div>
-    <div class="legend"><span><i class="done"></i>Done</span><span><i class="open"></i>Open</span><span><i class="planned"></i>Planned</span><span><i class="skipped"></i>Skipped</span><span>🌙 Rest day</span><span class="tot">${done30} done in 30 days</span></div>
+    <div class="legend"><span><i class="done"></i>Done</span><span><i class="open"></i>Open</span><span><i class="planned"></i>Planned</span><span><i class="skipped"></i>Skipped</span><span>${icon("moon")} Rest day</span><span class="tot">${done30} done in 30 days</span></div>
   </section>
   <section class="card">
     <h3>${new Date(sel + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h3>
-    ${isRest(sel, s) && !list.length ? `<p class="tiny">🌙 Rest day. No quests, only manifesting and your vision board. Rest keeps your streak.</p>` : list.length ? `<ul class="qList">${list.map((q) => qRow(q, true)).join("")}</ul>` : `<p class="tiny">No quests on this day.</p>`}
+    ${isRest(sel, s) && !list.length ? `<p class="tiny">${icon("moon")} Rest day. No quests, only manifesting and your vision board. Rest keeps your streak.</p>` : list.length ? `<ul class="qList">${list.map((q) => qRow(q, true)).join("")}</ul>` : `<p class="tiny">No quests on this day.</p>`}
     <div class="dayActs"><button class="pill" id="addQ">${icon("plus")} Add a quest here</button><button class="pill" id="togRest">${isRest(sel, s) && !list.length ? "Make it a quest day" : "Make it a rest day"}</button></div>
   </section>
   ${upcoming.length ? `<section class="card"><h3>Coming up</h3><ul class="qList">${upcoming.map(qRow).join("")}</ul></section>` : ""}
@@ -175,7 +175,7 @@ export function renderCalendar(v) {
 }
 const qRow = (q, mv = false) => `<li><button class="qRow s-${stateOf(q)}" data-q="${q.id}">
   <span class="qDot"></span>
-  <span class="qT"><b>${esc(q.title)}</b><small>${KINDS[q.kind]?.icon || ""} ${KINDS[q.kind]?.label || ""} · ${esc(timeOf(q))}${q.address ? " · " + esc(q.address) : ""}${q.isSample ? ' · <em class="sTag">Sample</em>' : ""}</small></span>
+  <span class="qT"><b>${esc(q.title)}</b><small>${KINDS[q.kind]?.icon ? icon(KINDS[q.kind].icon) : ""} ${KINDS[q.kind]?.label || ""} · ${esc(timeOf(q))}${q.address ? " · " + esc(q.address) : ""}${q.isSample ? ' · <em class="sTag">Sample</em>' : ""}</small></span>
   <span class="qS">${{ done: "Done", skipped: "Skipped", planned: q.date ? new Date(q.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Planned", open: "Open" }[stateOf(q)]}</span>
 </button>${mv && stateOf(q) !== "done" ? `<button class="textBtn mvBtn" data-mv="${q.id}">Move to another day</button>` : ""}</li>`;
 
@@ -254,8 +254,8 @@ export function renderProgress(v) {
   <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
   <section class="card">
     <h3>Which kinds of quests pay off</h3>
-    <p class="sub">${best ? `So far, <b>${best.m.icon} ${best.m.label}</b> quests bring the most back. Clover is dealing more of them.` : "Finish a few quests and log what comes back. This shows which kinds work for you."}</p>
-    ${kinds.length ? `<div class="payBars">${kinds.map((x) => `<div class="payRow"><span class="bl">${x.m.icon} ${x.m.label}</span><span class="bt"><i style="width:${(x.done / max) * 100}%"></i></span><span class="bn">${x.done} done${x.wins ? ` · <b>${x.wins} back</b>` : ""}</span></div>`).join("")}</div>` : ""}
+    <p class="sub">${best ? `So far, <b>${icon(best.m.icon)} ${best.m.label}</b> quests bring the most back. Clover is dealing more of them.` : "Finish a few quests and log what comes back. This shows which kinds work for you."}</p>
+    ${kinds.length ? `<div class="payBars">${kinds.map((x) => `<div class="payRow"><span class="bl">${icon(x.m.icon)} ${x.m.label}</span><span class="bt"><i style="width:${(x.done / max) * 100}%"></i></span><span class="bn">${x.done} done${x.wins ? ` · <b>${x.wins} back</b>` : ""}</span></div>`).join("")}</div>` : ""}
   </section>
   <section class="card">
     <h3>History</h3>
@@ -264,8 +264,8 @@ export function renderProgress(v) {
         ? `<ul class="hist">${timeline
             .map((e) =>
               e.type === "win"
-                ? `<li class="win"><span class="hi">🌸</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}${e.from && seedText(e.from) ? ` · came from “${esc(seedText(e.from))}”` : ""}${e.sample ? ' · <em class="sTag">Sample</em>' : ""}</small></div></li>`
-                : `<li><span class="hi">✓</span><div><b>${esc(e.text)}</b><small>${KINDS[e.kind]?.label || "Quest"} · ${ago(e.at)}${e.sample ? ' · <em class="sTag">Sample</em>' : ""}</small></div></li>`,
+                ? `<li class="win"><span class="hi">${icon("bloom")}</span><div><b>${esc(e.text)}</b><small>${ago(e.at)}${e.from && seedText(e.from) ? ` · came from “${esc(seedText(e.from))}”` : ""}${e.sample ? ' · <em class="sTag">Sample</em>' : ""}</small></div></li>`
+                : `<li><span class="hi">${icon("check")}</span><div><b>${esc(e.text)}</b><small>${KINDS[e.kind]?.label || "Quest"} · ${ago(e.at)}${e.sample ? ' · <em class="sTag">Sample</em>' : ""}</small></div></li>`,
             )
             .join("")}</ul>`
         : `<div class="emptyCta"><p>Nothing yet. Do today's first quest and it shows up here.</p>${sampleBtn()}</div>`
@@ -421,7 +421,7 @@ export function renderBoard(v) {
         const qs = questsFor(p);
         const doneN = qs.filter((q) => q.status === "done").length;
         return `<article class="dream">
-      <div class="dTop" ${p.img ? `style="background-image:url('${p.img}')"` : ""}><span class="dEm">${p.img ? "" : esc(p.emoji || "🌟")}</span>${p.evidence?.length ? `<span class="dWon">✓ Came true in part</span>` : ""}${p.sample ? '<em class="sTag">Sample</em>' : ""}</div>
+      <div class="dTop" ${p.img ? `style="background-image:url('${p.img}')"` : ""}><span class="dEm">${p.img ? "" : glyph(p.emoji || "star")}</span>${p.evidence?.length ? `<span class="dWon">${icon("check")} Came true in part</span>` : ""}${p.sample ? '<em class="sTag">Sample</em>' : ""}</div>
       <div class="dBody">
         <h3>${esc(p.wish)}</h3>
         <dl>
