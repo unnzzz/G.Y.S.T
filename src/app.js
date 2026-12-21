@@ -3,6 +3,7 @@ import { ensurePlan, isRest, setRest } from "./plan.js";
 import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
 import { openLogDay } from "./journal.js";
+import { postHTML, wirePost, notesHTML, wireNotes, notesCount } from "./questnotes.js";
 import { openWrapped, wrappedCard } from "./wrapped.js";
 import {
   get,
@@ -435,15 +436,20 @@ export function openQuest(id) {
     <div class="qdBody">
       <p class="kind">${icon(KINDS[q.kind]?.icon || "spark")} ${KINDS[q.kind]?.label}${q.source ? ` · <span class="live">● ${esc(q.source)}</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}</p>
       <h2>${esc(q.title)}</h2>
+      <div class="qTabs" role="tablist"><button role="tab" class="on" data-qt="d" aria-selected="true">Details</button><button role="tab" data-qt="n" aria-selected="false">Notes<em id="qtCount">${notesCount(q) ? " " + notesCount(q) : ""}</em></button></div>
+      <div class="qPane" data-qpane="d">
       <div class="whyBox"><b>Why you, why now</b><p>${esc(q.why)}</p></div>
       ${renderSpecifics(q, person)}
       <h4 class="mini">Your steps <span class="cnt">${q.done.length}/${q.steps.length}</span></h4>
       <ul class="steps">${q.steps.map((st, k) => `<li><button class="${q.done.includes(k) ? "on" : ""}" data-k="${k}"><span class="box">${icon("check")}</span>${esc(st)}</button></li>`).join("")}</ul>
+      ${postHTML(q)}
       ${q.draft ? `<div class="draft"><div class="dHead"><b>${icon("mail")} Your draft</b><button class="textBtn" id="copy">${icon("copy")} Copy</button></div><textarea id="draftTxt" rows="5">${esc(q.draft)}</textarea><div class="dActs"><button class="pill" id="mail">${icon("mail")} Open in mail</button><button class="pill" id="shareD">${icon("share")} Share</button><button class="pill" id="aiD">${icon("spark")} Ask Clover to tweak</button></div><p class="tiny">You always hit send yourself. Public work contacts only.</p></div>` : ""}
       <div class="prepRow">
         ${q.link ? `<button class="pill" id="link">${icon("link")} ${q.source ? "Open listing" : "Find options"}</button>` : ""}
         <button class="pill" id="hold">${icon("calendar")} ${q.hold ? "Add to calendar" : "Block time"}</button>
       </div>
+      </div>
+      <div class="qPane" data-qpane="n" hidden>${notesHTML(q)}</div>
     </div>
     <footer class="qdFoot">
       ${done ? `<p class="doneNote">Planted ${new Date(q.doneAt).toLocaleDateString()} ${icon("seed")} <button class="textBtn" id="logwin">Something came back?</button></p>` : `<button class="textBtn" id="notToday">Not today</button><button class="btn coral" id="doit">Do it ${icon("check")}</button>`}
@@ -453,6 +459,27 @@ export function openQuest(id) {
   );
 
   wireSpecifics(el, id);
+  wirePost(el, id);
+  const paneN = () => $('[data-qpane="n"]', el);
+  const refreshNotes = (redraw) => {
+    const n = notesCount(get().quests[id]);
+    $("#qtCount", el).textContent = n ? " " + n : "";
+    if (redraw) {
+      paneN().innerHTML = notesHTML(get().quests[id]);
+      wireNotes(el, id, refreshNotes);
+    }
+  };
+  wireNotes(el, id, refreshNotes);
+  $$("[data-qt]", el).forEach(
+    (b) =>
+      (b.onclick = () => {
+        $$("[data-qt]", el).forEach((x) => {
+          x.classList.toggle("on", x === b);
+          x.setAttribute("aria-selected", x === b);
+        });
+        $$("[data-qpane]", el).forEach((p) => (p.hidden = p.dataset.qpane !== b.dataset.qt));
+      }),
+  );
   $$(".steps button", el).forEach(
     (b) =>
       (b.onclick = () => {

@@ -217,6 +217,32 @@ if (ai) {
 }
 await page.locator("#scout").scrollIntoViewIfNeeded();
 await shot("quest-specifics");
+// Notes tab: how I'll do it, a person I met, what I found out. Posting channels show on "show" quests.
+if (await page.locator("#postBox").count()) {
+  assert.ok((await page.locator("#postBox .postList li").count()) >= 2, "posting channels listed");
+  await page.locator("#postBox").scrollIntoViewIfNeeded();
+  await shot("quest-post");
+}
+await page.click('[data-qt="n"]');
+await page.fill("#qnPlan", "Arrive early, say hi to the programmer first.");
+await page.locator("#qnPlan").blur();
+await page.fill("#mtName", "Dana Ortiz");
+await page.fill("#mtRole", "Festival volunteer");
+await page.click("#mtGo");
+await wait(400);
+assert.equal(await page.locator("#metList li").count(), 1);
+await page.fill("#qnInfo", "Doors at 6:30. Ask for Sam at the desk.");
+await page.locator("#qnInfo").blur();
+await shot("quest-notes");
+const qn = await page.evaluate(() => {
+  const st = JSON.parse(localStorage.getItem("gyst.v2"));
+  const q = Object.values(st.quests).find((x) => x.met?.length);
+  return { plan: q?.plan, info: q?.info, person: st.people.some((p) => p.name === "Dana Ortiz" && p.lastContact) };
+});
+assert.match(qn.plan, /programmer/);
+assert.match(qn.info, /Doors at/);
+assert.ok(qn.person, "person met is saved to People with a follow-up date");
+await page.click('[data-qt="d"]');
 await page.locator(".steps button").first().click();
 await page.click("#doit");
 await wait(1800);
@@ -224,6 +250,27 @@ await shot("after-done");
 await page.keyboard.press("Escape");
 await wait(500);
 assert.equal(await page.locator(".qcard.done").count(), 1);
+// A posting quest lists channels (Instagram Reel first, because the title names it) and a caption.
+await page.evaluate(() => {
+  const st = JSON.parse(localStorage.getItem("gyst.v2"));
+  const id = "postq1";
+  st.quests[id] = { id, template: "custom", kind: "show", diff: "easy", min: 15, title: "Post a 30-second reel of your latest cut on Instagram", why: "Work you show gets found.", steps: ["Trim to 30 seconds", "Post it", "Reply to every comment"], draft: null, link: null, hold: null, status: "open", createdAt: Date.now(), done: [] };
+  const t = new Date();
+  const day = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+  (st.deals[day] ||= []).unshift(id);
+  localStorage.setItem("gyst.v2", JSON.stringify(st));
+});
+await page.reload();
+await wait(1500);
+await page.locator('.qcard[data-id="postq1"]').click();
+await page.waitForSelector("#postBox");
+assert.match(await page.locator("#postBox .postList li").first().textContent(), /Instagram/);
+await page.locator("#postBox").scrollIntoViewIfNeeded();
+await page.locator("#postBox .pCk").first().click();
+assert.equal(await page.locator("#postBox li.on").count(), 1);
+await shot("quest-post");
+await page.keyboard.press("Escape");
+await wait(500);
 // Streak sheet: week strip, milestones, shield
 await page.click('[data-open="streak"]');
 await wait(500);
