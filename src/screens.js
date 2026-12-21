@@ -287,12 +287,12 @@ function surfaceCard(s) {
   const peak = Math.max(DOORS_PER_WEEK, ...st.weeks);
   const left = Math.max(0, DOORS_PER_WEEK - st.thisWeek);
   const msg = st.total === 0
-    ? "Luck needs somewhere to land. The more places you show up, the more chances to be seen by the right person. Aim for three doors a week."
+    ? "A door is any quest where you show up, ask, share your work, apply or follow up. The more doors you open, the more chances to be seen by the right person. Aim for three a week."
     : left
-      ? `${st.thisWeek} of ${DOORS_PER_WEEK} doors this week. ${left} more and your luck surface is wide open.`
-      : `${st.thisWeek} doors this week. That's a wide luck surface. Keep it going.`;
+      ? `${st.thisWeek} of ${DOORS_PER_WEEK} doors this week. ${left} more and your week is wide open.`
+      : `${st.thisWeek} doors this week. That's a lot of doors. Keep it going.`;
   return `<section class="card surfCard">
-    <h3>${icon("compass")} Your luck surface</h3>
+    <h3>${icon("compass")} Doors you opened</h3>
     <p class="sub">${msg}</p>
     <div class="surfBars" role="img" aria-label="Doors opened per week, last four weeks: ${st.weeks.join(", ")}">${st.weeks.map((n, i) => `<div class="sb ${i === 3 ? "now" : ""}"><i style="height:${Math.max(6, (n / peak) * 100)}%"></i><b>${n}</b><small>${i === 3 ? "This week" : `${3 - i}w ago`}</small></div>`).join("")}</div>
     <p class="tiny">${st.distinct ? `${st.distinct} different people and places in the last 4 weeks. ` : ""}A door is any quest where you show up, ask, share your work, apply or follow up.</p>

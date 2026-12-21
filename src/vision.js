@@ -75,7 +75,7 @@ export function renderVision(v) {
       ? `<div class="vBoard">${tiles.map(tileHTML).join("")}</div>`
       : `<div class="emptyCta"><p>Your board is empty. Start with one line, then add photos and goals.</p><div class="chips">${starters(s).slice(0, 3).map((t, k) => `<button class="chip" data-st="${k}">${esc(t)}</button>`).join("")}</div></div>`
   }
-  ${pins.length ? `<h2 class="vH2">Goals with a plan</h2><div class="dreams">${pins.map((p) => `<article class="dream">
+  ${pins.length ? `<h2 class="vH2">Goals with a plan</h2><p class="sub vSub">A wish becomes real when it has a plan. Each goal here keeps three things: the best outcome, what could get in your way, and an if-then for when it does. Tap a goal to edit it, or press "Make today's quest" for one small step toward it.</p><div class="dreams">${pins.map((p) => `<article class="dream">
       <div class="dTop" ${p.img ? `style="background-image:url('${p.img}')"` : ""}><span class="dEm">${p.img ? "" : glyph(p.emoji || "star")}</span>${p.evidence?.length ? `<span class="dWon">${icon("check")} Came true in part</span>` : ""}${p.sample ? '<em class="sTag">Sample</em>' : ""}</div>
       <div class="dBody"><h3>${esc(p.wish)}</h3><dl>
         <div><dt>Best outcome</dt><dd>${esc(p.outcome || "Add one")}</dd></div>

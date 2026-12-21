@@ -78,11 +78,11 @@ export function peopleMapHTML(all, shown) {
       const [x, y] = pos.get(p.id);
       const r = 7 + (p.warmth || 1) * 1.3;
       const due = p.lastContact ? false : true;
-      return `<g class="nd ${p.inField ? "field" : ""} ${due ? "new" : ""}" data-p="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}${p.role ? ", " + esc(p.role) : ""}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${r.toFixed(1)}" fill="${COLORS[p.how || ""] || COLORS[""]}"/><text y="3.5">${esc(p.name[0])}</text><title>${esc(p.name)}</title></g>`;
+      return `<g class="nd ${p.inField ? "field" : ""} ${due ? "new" : ""}" data-p="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}${p.role ? ", " + esc(p.role) : ""}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${r.toFixed(1)}" fill="${COLORS[p.how || ""] || COLORS[""]}"/><text y="3.5">${esc(p.name[0])}</text><text class="nlab" y="${(r + 10).toFixed(1)}">${esc(p.name.split(" ")[0].slice(0, 9))}</text><title>${esc(p.name)}${p.role ? ", " + esc(p.role) : ""}</title></g>`;
     })
     .join("");
   const og = orgPos
-    .map(({ o, xy }) => `<g class="og ${o.field ? "field" : ""}" data-org="${esc(o.name)}" tabindex="0" role="button" aria-label="${esc(o.name)}, ${o.people.length} you know" transform="translate(${xy[0].toFixed(1)} ${xy[1].toFixed(1)})"><rect x="-12" y="-12" width="24" height="24" rx="8"/><text y="4">${o.people.length}</text><title>${esc(o.name)}</title></g>`)
+    .map(({ o, xy }) => `<g class="og ${o.field ? "field" : ""}" data-org="${esc(o.name)}" tabindex="0" role="button" aria-label="${esc(o.name)}, ${o.people.length} you know" transform="translate(${xy[0].toFixed(1)} ${xy[1].toFixed(1)})"><rect x="-12" y="-12" width="24" height="24" rx="8"/><text y="4">${o.people.length}</text><text class="olab" y="${xy[1] > 2 * C - 44 ? -16 : 25}" ${xy[0] < 70 ? 'x="-12" style="text-anchor:start"' : xy[0] > 2 * C - 70 ? 'x="12" style="text-anchor:end"' : ""}>${esc(o.name.slice(0, 11))}</text><title>${esc(o.name)}</title></g>`)
     .join("");
   const warm = orgs.filter((o) => o.field).slice(0, 3);
   return `<section class="netWrap">

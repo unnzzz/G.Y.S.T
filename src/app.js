@@ -3,7 +3,7 @@ import { ensurePlan, isRest, setRest } from "./plan.js";
 import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
 import { openLogDay } from "./journal.js";
-import { postHTML, wirePost, notesHTML, wireNotes, notesCount } from "./questnotes.js";
+import { postHTML, wirePost, notesHTML, wireNotes, notesCount, openDebrief } from "./questnotes.js";
 import { openWrapped, wrappedCard } from "./wrapped.js";
 import {
   get,
@@ -187,8 +187,8 @@ function renderToday(v) {
 
   <section class="stats">
     <button class="stat sun" data-open="streak"><span class="si">${icon("sun")}</span><b class="n" id="stStreak">${streak()}</b><small>day streak</small></button>
-    <button class="stat xp" data-open="level"><span class="si">${icon("bolt")}</span><b class="n" id="stXP">${s.xp}</b><small>${lv.name} · ${lv.toNext} to go</small></button>
-    <button class="stat luck" data-open="garden"><span class="si">${icon("clover")}</span><b class="n" id="stLuck">${surface().score}</b><small>luck surface</small></button>
+    <button class="stat xp" data-open="level"><span class="si">${icon("bolt")}</span><b class="n" id="stXP">${s.xp}</b><small>XP · Level ${lv.index}${lv.next ? `<br>${lv.toNext} to level up` : "<br>Top level"}</small></button>
+    <button class="stat luck" data-open="garden"><span class="si">${icon("clover")}</span><b class="n" id="stLuck">${surface().score}</b><small>Luck score<br>out of 100</small></button>
   </section>
 
   ${sk.atRisk && new Date().getHours() >= 15 ? `<button class="card riskNudge" data-open="streak"><span>${icon("sun")}</span><div><b>Keep your ${sk.current}-day streak</b><p>One quest or a 2-minute rest-day manifestation today is enough.</p></div>${icon("chevron")}</button>` : ""}
@@ -318,7 +318,7 @@ function wireToday(v, cards) {
     (b) =>
       (b.onclick = () =>
         b.dataset.open === "garden"
-          ? go("garden")
+          ? openLuck()
           : b.dataset.open === "level"
             ? openLevel()
             : openStreak()),
@@ -605,8 +605,12 @@ function complete(id, el, close) {
     () => {
       close();
       rerender();
-      if (leveled) openLevelUp();
-      else if (badges.length) openBadge(badges[0]);
+      // Ask how it went first (feeling, notes, people, pictures); level-ups and badges follow it.
+      openDebrief(id, () => {
+        rerender();
+        if (leveled) openLevelUp();
+        else if (badges.length) openBadge(badges[0]);
+      });
     },
     reduced() ? 300 : 1100,
   );
@@ -768,6 +772,28 @@ export function openWin(seedId) {
 }
 
 // ---------- Level, streak, badges ----------
+// What the luck score is made of, with the user's own numbers.
+function openLuck() {
+  const sf = surface();
+  const wins = get().ledger.filter((e) => e.type === "win").length;
+  const a = Math.min(100, sf.channels * 9);
+  const b = Math.round(Math.sqrt(sf.total) * 8);
+  const c = wins * 6;
+  const total = surface().score;
+  const names = Object.entries(sf.kinds).map(([k, n]) => `${KINDS[k]?.label || k} ${n}`).join(", ");
+  const { el, close } = sheet(`<div class="formSheet"><h2>Your luck <em>score</em></h2>
+    <p class="explain">Luck needs somewhere to land. This score goes up when you try different kinds of quests, do more of them, and when something comes back. It looks at the last 30 days and tops out at 100.</p>
+    <ul class="calcList">
+      <li><span><b>Variety</b><small>${sf.channels} kind${sf.channels === 1 ? "" : "s"} of quest tried × 9${names ? ` (${esc(names)})` : ""}</small></span><b>+${a}</b></li>
+      <li><span><b>Volume</b><small>${sf.total} quest${sf.total === 1 ? "" : "s"} done, counted with diminishing returns</small></span><b>+${b}</b></li>
+      <li><span><b>Things that came back</b><small>${wins} × 6. A reply, an invite or a gig</small></span><b>+${c}</b></li>
+    </ul>
+    <div class="calcTotal"><b>Total</b><b>${total} / 100</b></div>
+    <p class="tiny">${sf.channels < 3 ? "Quickest way up: try a kind of quest you haven't done yet, like Ask, Show up or Show." : "Quickest way up: log what came back, and keep mixing kinds of quests."}</p>
+    <button class="btn primary wide" id="luckGo">See my progress</button></div>`);
+  $("#luckGo", el).onclick = () => (close(), go("garden"));
+}
+
 function openLevel() {
   const lv = level();
   const s = get();
