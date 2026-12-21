@@ -18,6 +18,14 @@ const f = async (u) => {
   if (u.includes("openalex.org")) return R({ results: [{ id: "https://openalex.org/A1", display_name: "Wei Zhang", works_count: 30, last_known_institutions: [{ display_name: "MIT" }] }] });
   if (u.includes("search_by_date")) return R({ hits: [{ objectID: "99", title: "Ask HN: Who wants to be hired? (December 2026)" }] });
   if (u.includes("hn.algolia.com/api/v1/search?")) return R({ hits: [{ objectID: "100", author: "mchen", comment_text: "Location: Ann Arbor<p>Technologies: video software, DaVinci<p>Email: maya.c [at] halfmoon [dot] film" }] });
+  if (u.includes("/api/v2/search")) return R({ accounts: [{ display_name: "Maya Chen", username: "maya", acct: "maya", url: "https://mastodon.social/@maya", note: "<p>Film editor in Ann Arbor</p>", followers_count: 120, fields: [] }] });
+  if (u.includes("wikidata.org")) return R({ search: [{ id: "Q1", label: "Maya Chen", description: "American film editor" }, { id: "Q2", label: "Maya Chen", description: "disambiguation page" }] });
+  if (u.includes("api.stackexchange.com")) return R({ items: [{ display_name: "Maya Chen", link: "https://stackoverflow.com/users/1/maya", reputation: 1200, location: "Ann Arbor" }] });
+  if (u.includes("dev.to/search")) return R({ result: [{ name: "Maya Chen", username: "mayac", website_url: "https://mayachen.com", github_username: "mayac" }] });
+  if (u.includes("openlibrary.org/search/authors")) return R({ docs: [{ name: "Maya Chen", key: "OL1A", top_work: "Cutting Rooms", work_count: 3 }] });
+  if (u.includes("api.crossref.org")) return R({ message: { items: [{ DOI: "10.1/x", title: ["Editing rhythm"], author: [{ given: "Maya", family: "Chen", ORCID: "https://orcid.org/0000-0001", affiliation: [{ name: "U Michigan" }] }] }] } });
+  if (u.includes("musicbrainz.org")) return R({ artists: [{ id: "abc", name: "Maya Chen", type: "Person", area: { name: "Ann Arbor" }, tags: [{ name: "jazz" }] }] });
+  if (u.includes("themoviedb.org")) return R({ results: [{ id: 7, name: "Maya Chen", known_for_department: "Editing", known_for: [{ title: "Rough Cut" }] }] });
   if (u.includes("nominatim")) return R([{ lat: "42.28", lon: "-83.74" }]);
   if (u.includes("overpass-api.de")) return R({ elements: [
     { type: "node", id: 1, lat: 42.28, lon: -83.74, tags: { name: "Michigan Theater", amenity: "cinema", website: "https://michtheater.org", "addr:housenumber": "603", "addr:street": "E Liberty St", "addr:city": "Ann Arbor", email: "info@michtheater.org" } },
@@ -49,6 +57,16 @@ const online = await search("online", { domain: "film" }, f, opts);
 assert.equal(online.items[0].title, "Short Film Jam");
 assert.match(online.items[0].price, /5,000/);
 
+const named = await search("people", { name: "Maya Chen", domain: "film" }, f, opts);
+for (const id of ["mastodon", "wikidata", "stackoverflow", "devto", "openlibrary", "crossref", "musicbrainz"]) {
+  const r = named.report.find((x) => x.id === id);
+  assert.equal(r.count, 1, id + " returned " + JSON.stringify(r));
+}
+assert.equal(named.report.find((x) => x.id === "tmdb_people").off, true); // needs a key
+assert.ok(!named.items.some((p) => p.source === "Wikidata" && /disambiguation/.test(p.role)));
+const mus = await search("people", { domain: "music", city: "Ann Arbor" }, f, opts);
+assert.equal(mus.report.find((x) => x.id === "musicbrainz").count, 1);
+assert.equal(mus.report.find((x) => x.id === "openlibrary").count, 0); // writing only
 const look = await lookupPerson({ name: "Maya Chen", org: "Halfmoon", where: "AAFF screening", city: "Ann Arbor", domain: "film" }, f, opts);
 assert.ok(look.items.length >= 2);
 assert.equal(look.items[0].name, "Maya Chen");

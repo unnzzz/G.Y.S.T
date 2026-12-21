@@ -1,5 +1,6 @@
 // App shell, Today, quest detail, check-in, win logging, Clover chat.
 import { ensurePlan, isRest, setRest } from "./plan.js";
+import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
 import {
   get,
@@ -12,7 +13,6 @@ import {
   award,
   BADGES,
   level,
-  streak,
 } from "./store.js";
 import {
   deal,
@@ -162,7 +162,8 @@ function renderToday(v) {
   const cards = (s.deals[today()] || [])
     .map((id) => s.quests[id])
     .filter(Boolean);
-  const rest = isRest(today()) && !p.quiet;
+  const rest = isRest(today());
+  const sk = streakInfo(s);
   const doneN = cards.filter((q) => q.status === "done").length;
   const lv = level();
   const q = questionFor();
@@ -187,16 +188,14 @@ function renderToday(v) {
     <button class="stat luck" data-open="garden"><span class="si">🍀</span><b class="n" id="stLuck">${surface().score}</b><small>luck surface</small></button>
   </section>
 
-  ${p.quiet ? `<section class="quiet"><span>🌙</span><div><b>Quiet week</b><p>No deals, streak protected. Rest counts.</p></div><button class="pill" id="unquiet">I'm back</button></section>` : ""}
+  ${sk.atRisk && new Date().getHours() >= 15 ? `<button class="card riskNudge" data-open="streak"><span>☀️</span><div><b>Keep your ${sk.current}-day streak</b><p>One quest or a 2-minute rest-day manifestation today is enough.</p></div>${icon("chevron")}</button>` : ""}
 
-  ${pin && !p.quiet && !rest ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">Here's how you make it manifest today 👇</p></div></section>` : ""}
+  ${pin && !rest ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">Here's how you make it manifest today 👇</p></div></section>` : ""}
 
   ${rest ? restCard() : ""}
   ${
-    p.quiet || rest
-      ? rest
-        ? followCard()
-        : ""
+    rest
+      ? followCard()
       : `
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
@@ -299,12 +298,6 @@ function wireToday(v, cards) {
             ? openLevel()
             : openStreak()),
   );
-  $("#unquiet", v) &&
-    ($("#unquiet", v).onclick = () => (
-      apply({ type: "set_quiet", on: false }),
-      ensureDeal(),
-      rerender()
-    ));
   $$(".qcard", v).forEach((c) => {
     c.onclick = (e) => {
       if (e.target.closest(".swap")) return;
@@ -532,7 +525,10 @@ export function markDone(id) {
     if (qq.kind === "ask") b("first_ask");
     if (qq.kind === "show_up") b("show_up");
     if (qq.diff === "wild") b("long_shot");
-    if (streak(s) >= 7) b("week");
+    const sc = streak(s);
+    if (sc >= 7) b("week");
+    if (sc >= 30) b("month");
+    if (sc >= 100) b("hundred");
   });
   return { gain, leveled, badges };
 }
@@ -734,29 +730,35 @@ function openLevel() {
 }
 function openStreak() {
   const s = get();
+  const sk = streakInfo(s);
   const days = [...Array(28)].map((_, k) => {
-    const d = new Date(Date.now() - (27 - k) * 86400000);
-    const key = today(d);
-    const on = s.ledger.some((e) => today(new Date(e.at)) === key);
-    return `<i class="${on ? "on" : ""} ${key === today() ? "now" : ""}" title="${key}"></i>`;
+    const key = today(new Date(Date.now() - (27 - k) * 86400000));
+    const st = sk.on.has(key) ? "on" : isRest(key, s) ? "rest" : sk.shields.includes(key) ? "shield" : "";
+    return `<i class="${st} ${key === today() ? "now" : ""}" title="${key}"></i>`;
   });
-  sheet(
-    `<div class="streakSheet"><div class="sunBig">☀️<b>${streak()}</b></div><h2>Day streak</h2><p class="sub">Any seed, answer or check-in keeps the sun up. Rest days count. You have <b>${s.restTokens}</b> rest tokens this month.</p><div class="cal">${days.join("")}</div><button class="btn ghost wide" id="rest">🌙 Use a rest day today</button></div>`,
-  ).el.querySelector("#rest").onclick = (e) => {
-    if (get().restTokens < 1) return toast("No rest tokens left this month");
-    set((s) => {
-      s.restTokens--;
-      s.ledger.push({
-        id: uid(),
-        type: "rest",
-        at: Date.now(),
-        text: "Rest day",
-        kind: "rest",
-      });
-    });
-    e.target.textContent = "Rest day logged. Proud of you. 🌙";
-    rerender();
-  };
+  const wk = sk.week.map((d) => `<span class="wk ${d.state}"><small>${d.label}</small><b>${{ done: "☀️", rest: "🌙", shield: "🛡️", miss: "·", today: "○", future: "" }[d.state]}</b></span>`).join("");
+  const msg = sk.restToday
+    ? sk.doneToday ? "Rest day, and you showed up anyway." : "Today is a rest day. Your streak is safe; manifest for 2 minutes to add a day."
+    : sk.doneToday ? "Today is done. See you tomorrow." : sk.current ? "Do one quest today to keep it going." : "Do one quest today to start your streak.";
+  const { el } = sheet(
+    `<div class="streakSheet"><div class="sunBig">☀️<b>${sk.current}</b></div><h2>Day streak</h2>
+    <p class="sub">${msg}</p>
+    <div class="wkRow">${wk}</div>
+    <div class="skStats"><div><b>${sk.longest}</b><small>Longest</small></div><div><b>${sk.shields.length}</b><small>Shields used</small></div><div><b>${sk.shieldReady ? "Ready" : "Recharging"}</b><small>Shield</small></div></div>
+    ${sk.next ? `<div class="mile"><div class="lvlBar"><i style="width:${Math.min(1, sk.progress) * 100}%"></i></div><small>${sk.toNext} more ${sk.toNext === 1 ? "day" : "days"} to ${sk.next}</small></div>` : ""}
+    <div class="miles">${MILESTONES.map((m) => `<span class="${sk.longest >= m ? "on" : ""}">${m}</span>`).join("")}</div>
+    <h4 class="mini">Last 4 weeks</h4><div class="cal">${days.join("")}</div>
+    <p class="tiny">☀️ done · 🌙 rest day (never breaks a streak) · 🛡️ shield: forgives one missed day, once every 7 days.</p>
+    ${sk.restToday ? "" : `<button class="btn ghost wide" id="rest">🌙 Make today a rest day</button>`}</div>`,
+  );
+  const r = el.querySelector("#rest");
+  if (r)
+    r.onclick = async () => {
+      setRest(today(), true);
+      await ensurePlan({ force: true });
+      r.textContent = "Rest day on. Your streak is safe. 🌙";
+      rerender();
+    };
 }
 function openLevelUp() {
   const lv = level();

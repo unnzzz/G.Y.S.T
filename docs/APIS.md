@@ -37,6 +37,14 @@ The server searches all of these at once (`server/channels.mjs`, routes `/api/fi
 | Bluesky | Artists, writers, founders by keyword or name | Only if listed in their bio | none |
 | ORCID | Researchers and academics | The emails they made public | none |
 | OpenAlex | Published authors by topic, institution, ORCID | none | none |
+| Mastodon | People across the fediverse, by name or field | bio emails if listed | none (set `MASTODON_INSTANCE` to use another server) |
+| Crossref | Authors of published papers, with affiliation and ORCID | none | none |
+| Wikidata and Wikipedia | Notable people by name, with a one-line description | none | none |
+| Stack Overflow | Developers by name, with reputation | none | none |
+| Dev.to | Writers and developers, with site and GitHub | none | none |
+| Open Library | Published authors and their best-known work | none | none |
+| MusicBrainz | Musicians and bands by name or city | none | none (1 request a second) |
+| TMDB (film people) | Directors, crew and actors by name | none | `TMDB_KEY` |
 | Hacker News "Who wants to be hired" | People posting skills and contact this month | Usually yes | none |
 | YouTube Data API | Creators by topic and city | Only if in the channel description | `YOUTUBE_KEY` |
 | Hunter | Work email for a named person at a company domain; mailbox verification | Yes, with confidence score | `HUNTER_KEY` (free tier available) |

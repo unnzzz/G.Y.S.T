@@ -1,5 +1,8 @@
 // Clover: the mascot and the assistant. Local intent rules always work offline;
 // when the server has an Anthropic key, Claude answers and proposes the same actions.
+import { streak } from "./streaks.js";
+import { setRest } from "./plan.js";
+import { autoBold } from "./engine.js";
 import {
   get,
   set,
@@ -7,7 +10,6 @@ import {
   addXP,
   XP,
   award,
-  streak,
   level,
   today,
 } from "./store.js";
@@ -102,11 +104,9 @@ export function apply(action) {
         note = "Added to today's deal 🃏";
         break;
       }
-      case "set_quiet":
-        s.profile.quiet = !!action.on;
-        note = action.on
-          ? "Quiet week on. Progress is safe 🌙"
-          : "Quiet week off. Welcome back ☀️";
+      case "set_rest_today":
+        (s.restDates ||= {})[today()] = true;
+        note = "Rest day on. Your streak is safe 🌙";
         break;
       case "update_goal": {
         const d = detect(action.goal);
@@ -176,17 +176,17 @@ function local(text) {
       chips: ["Yes, give me the follow-up", "Show my garden"],
     };
   }
-  if (/\b(tired|exhausted|burn|overwhelm|break|quiet week|pause)\b/.test(lc)) {
+  if (/\b(tired|exhausted|burn|overwhelm|break|rest day|pause)\b/.test(lc)) {
     return {
-      reply: `Luck doesn't keep score, ${first}. I can switch on a quiet week: no deals, streak protected, progress safe. Or I can give you one 5-minute card only.`,
+      reply: `Luck doesn't keep score, ${first}. I can make today a rest day: no quests, just your vision board, and your streak stays safe. Or I can give you one 5-minute card only.`,
       actions: [],
-      chips: ["Turn on quiet week", "Just one easy card"],
+      chips: ["Make today a rest day", "Just one easy card"],
     };
   }
-  if (/turn on quiet week/.test(lc))
+  if (/make today a rest day/.test(lc))
     return {
-      reply: "Done. Rest is part of the game. I'll be here when you're back.",
-      actions: [{ type: "set_quiet", on: true }],
+      reply: "Done. Rest is part of the game. I'll be here tomorrow.",
+      actions: [{ type: "set_rest_today" }],
     };
   if (
     (m = t.match(
@@ -261,7 +261,7 @@ function local(text) {
     )
   )
     return {
-      reply: `Libraries, museums and unis are luck goldmines: free talks, screenings, workshops, and the people who run them. Add their public calendar in Settings → Connections and I'll mix their events into your deal, tagged Free or Paid. Tip: library and museum calendars usually have an “iCal” or “Subscribe” link.`,
+      reply: `Libraries, museums and unis are luck goldmines: free talks, screenings, workshops, and the people who run them. I already search events near you. If you have a calendar of your own, add it in Settings → Connections and I'll mix their events into your deal, tagged Free or Paid. Tip: library and museum calendars usually have an “iCal” or “Subscribe” link.`,
       actions: [],
       chips: ["What should I do next?"],
     };
@@ -322,7 +322,7 @@ function context() {
     goal: s.profile.goal,
     sectors: s.profile.sectors,
     stage: s.profile.stage,
-    boldness: s.profile.boldness,
+    boldness: Math.round(autoBold(s)),
     minutes: s.profile.minutes,
     city: s.profile.city,
     targets: s.targets.filter((t) => t.on).map((t) => t.text),

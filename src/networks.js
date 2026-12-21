@@ -326,13 +326,6 @@ export const NETWORKS = [
     how: "Your public repos tell Clover what you've shipped.",
     kind: "github",
   },
-  {
-    id: "Calendar",
-    icon: "📅",
-    label: "Event calendars",
-    how: "Library, museum and university .ics feeds. Add them in Local calendars below.",
-    kind: "feeds",
-  },
 ];
 export const NEEDS_KEYS = [
   "Google Calendar & Gmail",
@@ -363,8 +356,12 @@ const status = (n) => {
   return `${c.count} people`;
 };
 
+// GitHub is for people who ship code; everyone else never sees it.
+const DEV = new Set(["tech", "design", "founder", "builder", "job"]);
+const visible = (n) => n.id !== "GitHub" || DEV.has(get().profile.domain) || get().networks?.GitHub;
+
 export function networkRows({ compact = false } = {}) {
-  return `<div class="nets">${NETWORKS.map(
+  return `<div class="nets">${NETWORKS.filter(visible).map(
     (n) => `<div class="net ${status(n) ? "on" : ""}" data-net="${n.id}">
       <span class="netIc">${n.icon === "in" ? "in" : n.icon}</span>
       <div class="netTx"><b>${esc(n.label)}</b><small class="st">${status(n) || esc(n.how)}</small>
@@ -373,7 +370,7 @@ export function networkRows({ compact = false } = {}) {
       ${n.kind === "file" ? `<label class="pill fileBtn">${status(n) ? "Add more" : "Upload"}<input type="file" accept="${n.accept}" multiple hidden></label>${compact ? "" : `<button class="textBtn helpBtn" data-help="${n.help}">How</button>`}` : ""}
     </div>`,
   ).join("")}</div>
-  ${compact ? "" : `<p class="tiny">Imports stay on this device. Sign-in connections for ${NEEDS_KEYS.join(", ")} need the app's API keys and switch on once they're added.</p>`}`;
+  ${compact ? "" : `<p class="tiny">Imports stay on this device.</p>`}`;
 }
 
 export function wireNetworks(

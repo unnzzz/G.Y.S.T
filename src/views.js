@@ -1,4 +1,5 @@
 // Garden (ledger), People constellation, Vision board, Profile, Weekly luck letter.
+import { streak } from "./streaks.js";
 import {
   get,
   set,
@@ -7,7 +8,6 @@ import {
   XP,
   award,
   level,
-  streak,
   exportData,
   reset,
   BADGES,
@@ -393,7 +393,6 @@ export function openProfile(pane = "goal") {
     <section class="setPane" data-p="prefs" ${pane === "prefs" ? "" : "hidden"}>
       <h3 class="setH">Quests</h3>
       <div class="setGroup">
-        ${row("Boldness", "How far outside your comfort zone quests go", seg("boldness", ["Cosy", "Curious", "Brave", "Bold"].map((x, k) => [k, x]), p.boldness))}
         ${row("Time per day", "Clover sizes quests to fit", seg("minutes", [5, 15, 30, 60].map((m) => [m, m + " min"]), p.minutes))}
         ${row("City", "For events, venues and people near you", `<input id="sc" class="setIn" value="${esc(p.city)}" placeholder="e.g. Ann Arbor" autocomplete="address-level2">`)}
         ${row("Free events only", "Hide paid tickets from your deal", `<label class="switch"><input type="checkbox" id="sf" ${p.freeOnly ? "checked" : ""}><i></i></label>`)}
@@ -402,7 +401,6 @@ export function openProfile(pane = "goal") {
       <div class="setGroup">
         ${row("Morning deal", "When your 3 new quests arrive", `<input id="sd" class="setIn time" type="time" value="${p.deliverAt}">`)}
         ${row("Rest days", "No quests on these days, only manifesting and your vision board", `<div class="chips restChips">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, k) => `<button class="chip ${(p.restDays ?? [0]).includes(k) ? "on" : ""}" data-rest="${k}" aria-pressed="${(p.restDays ?? [0]).includes(k)}">${d}</button>`).join("")}</div>`)}
-        ${row("Quiet week", "Pause quests. Your streak and progress are kept.", `<label class="switch"><input type="checkbox" id="sq" ${p.quiet ? "checked" : ""}><i></i></label>`)}
       </div>
       <h3 class="setH">Look</h3>
       <div class="setGroup">
@@ -417,8 +415,8 @@ export function openProfile(pane = "goal") {
       <h3 class="setH">Your networks</h3>
       <p class="setP">Bring in people you already know. Clover spots who works in your field and suggests warm intros first.</p>
       ${networkRows()}
-      <h3 class="setH">Local event calendars</h3>
-      <p class="setP">Libraries, museums, universities and venues publish public calendars. Add one and its events, free or paid, join your deal.</p>
+      <h3 class="setH">Events near you</h3>
+      <p class="setP">Clover already looks at events around ${esc(p.city || "your city")} (libraries, museums, universities, venues, ticket sites) and plans the good ones into your days. You don't need to add anything. If you have a calendar of your own, such as a venue, a school or a group, add it here and Clover will include it.</p>
       <div class="feeds">
         ${(p.feeds || []).length ? `<ul id="feedList">${p.feeds.map((f, k) => `<li><span>📅</span><b>${esc(f.name)}</b><button class="iconBtn sm" data-rm="${k}" aria-label="Remove ${esc(f.name)}">${icon("close")}</button></li>`).join("")}</ul>` : `<ul id="feedList"></ul>`}
         <div class="feedAdd"><input id="fn" class="setIn" placeholder="Name, e.g. Downtown Library"><input id="fu" class="setIn" type="url" placeholder="https://…/events.ics"><button class="btn coral" id="fa">${icon("plus")} Add</button></div>
@@ -475,12 +473,10 @@ export function openProfile(pane = "goal") {
   const segVal = (id) => $(`[data-seg=${id}] .on`, el)?.dataset.v;
   const save = () => {
     set((st) => {
-      st.profile.boldness = +segVal("boldness");
       st.profile.minutes = +segVal("minutes");
       st.profile.city = $("#sc", el).value.trim();
       st.profile.deliverAt = $("#sd", el).value;
       st.profile.theme = segVal("theme");
-      st.profile.quiet = $("#sq", el).checked;
       st.profile.restDays = $$("[data-rest].on", el).map((b) => +b.dataset.rest);
     });
     const pref = get().profile.theme;
@@ -492,7 +488,7 @@ export function openProfile(pane = "goal") {
     scheduleReminders();
   };
   $$("[data-rest]", el).forEach((b) => (b.onclick = () => (b.classList.toggle("on"), b.setAttribute("aria-pressed", b.classList.contains("on")), save())));
-  ["#sc", "#sd", "#sq"].forEach((q) => ($(q, el).onchange = save));
+  ["#sc", "#sd"].forEach((q) => ($(q, el).onchange = save));
   $$("[data-find]", el).forEach(
     (b) =>
       (b.onclick = () =>

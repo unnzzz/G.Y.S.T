@@ -102,10 +102,9 @@ assert.match(
 );
 await next();
 await wait(500);
-await page.locator("#bold").fill("2");
 await page.click('.obPage:last-child .seg button[data-m="15"]');
 await wait(400);
-await shot("bold");
+await shot("time");
 await next();
 await wait(500);
 await typeIn("#city", "Ann Arbor");
@@ -172,6 +171,14 @@ await shot("after-done");
 await page.keyboard.press("Escape");
 await wait(500);
 assert.equal(await page.locator(".qcard.done").count(), 1);
+// Streak sheet: week strip, milestones, shield
+await page.click('[data-open="streak"]');
+await wait(500);
+assert.ok(await page.locator(".streakSheet .wkRow").isVisible());
+assert.match(await page.locator(".streakSheet .sunBig b").textContent(), /^[1-9]/);
+await shot("streak");
+await page.keyboard.press("Escape");
+await wait(400);
 // Daily question
 await page.locator(".question .chip").first().click();
 await wait(600);

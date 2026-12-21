@@ -1,8 +1,8 @@
 // The 30-day plan. Every day ahead gets its own quests (a rest day gets none), all on the calendar.
-// The plan follows what you do: finish or skip quests, add a person, change your goal, boldness,
+// The plan follows what you do: finish or skip quests, add a person, change your goal,
 // city or rest days, and the days you haven't touched are re-dealt. Days you edited, moved or added to stay as you set them.
 import { get, set, today } from "./store.js";
-import { deal } from "./engine.js";
+import { deal, autoBold } from "./engine.js";
 import { loadOpportunities } from "./data.js";
 
 const DAY = 86400000;
@@ -23,7 +23,7 @@ const signature = (s) =>
     Object.values(s.quests).filter((q) => q.status !== "open").length,
     s.profile.goal,
     s.profile.domain,
-    s.profile.boldness,
+    Math.round(autoBold(s)),
     s.profile.minutes,
     s.profile.city,
     s.profile.freeOnly,
@@ -35,7 +35,7 @@ const hash = (str) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997
 // Fills the next 30 days. Returns true when something changed.
 export async function ensurePlan({ force = false } = {}) {
   const s0 = get();
-  if (s0.profile.quiet || !s0.profile.domain) return false;
+  if (!s0.profile.domain) return false;
   const sig = signature(s0);
   const needsToday = !isRest(today(), s0) && !s0.deals[today()]?.length && s0.planTried !== today();
   if (!force && !needsToday && s0.planSig === sig && s0.planThrough >= dayKey(29)) return false;

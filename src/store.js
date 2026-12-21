@@ -155,6 +155,8 @@ export const BADGES = {
     title: "Seven suns",
     body: "Seven days in a row, rest days included.",
   },
+  month: { title: "Thirty suns", body: "A month in a row. That is a habit." },
+  hundred: { title: "Hundred suns", body: "One hundred days. Luck is following you." },
   connector: { title: "Connector", body: "Five people in your constellation." },
   dreamer: { title: "Make it manifest", body: "Turned a pin into a plan." },
 };

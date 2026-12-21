@@ -152,6 +152,249 @@ const openalex = {
   },
 };
 
+
+// ---------- More open people sources (no key unless noted) ----------
+const words = (q) => (q.name || "").toLowerCase().split(/\s+/).filter(Boolean);
+const nameMatches = (q, n = "") => !q.name || words(q).every((w) => String(n).toLowerCase().includes(w));
+
+const mastodon = {
+  id: "mastodon",
+  label: "Mastodon",
+  kind: "people",
+  about: "People across the fediverse. Bios are public; emails only if they list one.",
+  async run(q, f) {
+    const host = process.env.MASTODON_INSTANCE || "mastodon.social";
+    const term = q.name || [q1(q), q.city].filter(Boolean).join(" ");
+    const j = await getJSON(f, `https://${host}/api/v2/search?type=accounts&limit=12&q=${encodeURIComponent(term)}`);
+    const kws = keywordsFor(q.domain).map((k) => k.toLowerCase());
+    return (j.accounts || [])
+      .map((a) => ({ a, bio: strip(a.note) }))
+      .filter(({ a, bio }) => (q.name ? nameMatches(q, a.display_name || a.acct) : kws.some((k) => `${a.display_name} ${bio}`.toLowerCase().includes(k))))
+      .slice(0, 8)
+      .map(({ a, bio }) => ({
+        type: "person",
+        name: a.display_name || a.username,
+        role: bio.slice(0, 120),
+        org: "",
+        location: "",
+        url: https(a.url),
+        site: https((a.fields || []).find((x) => /^https?:/.test(strip(x.value)))?.value ? strip(a.fields.find((x) => /^https?:/.test(strip(x.value))).value) : ""),
+        email: emailsIn(bio)[0] || null,
+        source: "Mastodon",
+        sourceUrl: https(a.url),
+        why: `${a.followers_count} followers, posts publicly`,
+      }))
+      .filter((p) => p.url);
+  },
+};
+
+const wikidata = {
+  id: "wikidata",
+  label: "Wikidata and Wikipedia",
+  kind: "people",
+  about: "Notable people by name, with a one-line description and their Wikipedia page.",
+  async run(q, f) {
+    if (!q.name) return [];
+    const j = await getJSON(f, `https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&type=item&limit=6&search=${encodeURIComponent(q.name)}`);
+    return (j.search || [])
+      .filter((e) => /\b(actor|actress|director|producer|writer|author|poet|composer|musician|singer|rapper|designer|architect|engineer|scientist|researcher|professor|journalist|editor|photographer|entrepreneur|founder|businessperson|politician|artist|curator|chef|athlete)\b/i.test(e.description || ""))
+      .map((e) => ({
+        type: "person",
+        name: e.label,
+        role: e.description || "",
+        org: "",
+        location: "",
+        url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(e.label).replace(/ /g, "_"))}`,
+        email: null,
+        source: "Wikidata",
+        sourceUrl: `https://www.wikidata.org/wiki/${e.id}`,
+        why: "Notable person with a public record",
+      }));
+  },
+};
+
+const stackoverflow = {
+  id: "stackoverflow",
+  label: "Stack Overflow",
+  kind: "people",
+  about: "Developers by name, with reputation and a public profile link.",
+  async run(q, f) {
+    if (!q.name) return [];
+    const j = await getJSON(f, `https://api.stackexchange.com/2.3/users?pagesize=6&order=desc&sort=reputation&site=stackoverflow&inname=${encodeURIComponent(q.name)}`);
+    return (j.items || [])
+      .filter((u) => nameMatches(q, u.display_name))
+      .map((u) => ({
+        type: "person",
+        name: strip(u.display_name),
+        role: "Developer",
+        org: "",
+        location: strip(u.location || ""),
+        url: https(u.link),
+        site: https(u.website_url),
+        email: null,
+        source: "Stack Overflow",
+        sourceUrl: https(u.link),
+        why: `${u.reputation} reputation`,
+      }))
+      .filter((p) => p.url);
+  },
+};
+
+const devto = {
+  id: "devto",
+  label: "Dev.to",
+  kind: "people",
+  about: "Writers and developers who publish on Dev.to, with their site and GitHub when they list them.",
+  async run(q, f) {
+    if (!q.name && !["tech", "design", "writing", "founder"].includes(q.domain)) return [];
+    const url = q.name
+      ? `https://dev.to/search/feed_content?per_page=10&search_fields=${encodeURIComponent(q.name)}&class_name=User`
+      : `https://dev.to/api/articles?per_page=15&tag=${encodeURIComponent(String(q1(q)).split(/\s+/)[0].toLowerCase())}`;
+    const j = await getJSON(f, url);
+    const rows = q.name ? j.result || [] : (j.map ? j : []).map((a) => a.user).filter(Boolean);
+    const seen = new Set();
+    return rows
+      .map((u) => ({ name: u.name, username: u.username, site: u.website_url, gh: u.github_username }))
+      .filter((u) => u.username && !seen.has(u.username) && seen.add(u.username) && nameMatches(q, u.name))
+      .slice(0, 8)
+      .map((u) => ({
+        type: "person",
+        name: u.name || u.username,
+        role: "Writes on Dev.to",
+        org: "",
+        location: "",
+        url: `https://dev.to/${u.username}`,
+        site: https(u.site),
+        email: null,
+        source: "Dev.to",
+        sourceUrl: `https://dev.to/${u.username}`,
+        why: u.gh ? `Also on GitHub as ${u.gh}` : "Publishes articles",
+      }));
+  },
+};
+
+const openlibrary = {
+  id: "openlibrary",
+  label: "Open Library",
+  kind: "people",
+  about: "Published authors, with their best-known work.",
+  async run(q, f) {
+    if (!q.name && q.domain !== "writing") return [];
+    const url = q.name
+      ? `https://openlibrary.org/search/authors.json?limit=6&q=${encodeURIComponent(q.name)}`
+      : `https://openlibrary.org/search.json?limit=12&fields=author_name,author_key,title&q=${encodeURIComponent((q.city || "") + " " + q1(q)).trim()}`;
+    const j = await getJSON(f, url);
+    const rows = q.name
+      ? (j.docs || []).map((d) => ({ name: d.name, key: d.key, top: d.top_work, n: d.work_count }))
+      : (j.docs || []).flatMap((d) => (d.author_name || []).slice(0, 1).map((n, k) => ({ name: n, key: (d.author_key || [])[k], top: d.title })));
+    const seen = new Set();
+    return rows
+      .filter((r) => r.name && r.key && !seen.has(r.key) && seen.add(r.key) && nameMatches(q, r.name))
+      .slice(0, 8)
+      .map((r) => ({
+        type: "person",
+        name: r.name,
+        role: "Author",
+        org: "",
+        location: "",
+        url: `https://openlibrary.org/authors/${r.key}`,
+        email: null,
+        source: "Open Library",
+        sourceUrl: `https://openlibrary.org/authors/${r.key}`,
+        why: r.top ? `Known for "${r.top}"${r.n ? `, ${r.n} works` : ""}` : "Published author",
+      }));
+  },
+};
+
+const crossref = {
+  id: "crossref",
+  label: "Crossref",
+  kind: "people",
+  about: "Authors of published papers, with their affiliation and ORCID.",
+  async run(q, f) {
+    if (!q.name && !["tech", "writing", "money"].includes(q.domain)) return [];
+    const url = q.name
+      ? `https://api.crossref.org/works?rows=6&select=author,title,DOI&query.author=${encodeURIComponent(q.name)}`
+      : `https://api.crossref.org/works?rows=8&select=author,title,DOI&sort=issued&order=desc&query=${encodeURIComponent(q1(q))}`;
+    const j = await getJSON(f, url);
+    const seen = new Set();
+    const out = [];
+    for (const w of j.message?.items || [])
+      for (const a of w.author || []) {
+        const name = `${a.given || ""} ${a.family || ""}`.trim();
+        if (!name || seen.has(name) || !nameMatches(q, name)) continue;
+        seen.add(name);
+        const orcid = https(a.ORCID);
+        out.push({
+          type: "person",
+          name,
+          role: "Author",
+          org: (a.affiliation || [])[0]?.name || "",
+          location: "",
+          url: orcid || `https://doi.org/${w.DOI}`,
+          email: null,
+          source: "Crossref",
+          sourceUrl: `https://doi.org/${w.DOI}`,
+          why: `Co-author of "${String((w.title || [""])[0]).slice(0, 70)}"`,
+        });
+      }
+    return out.slice(0, 8);
+  },
+};
+
+const musicbrainz = {
+  id: "musicbrainz",
+  label: "MusicBrainz",
+  kind: "people",
+  about: "Musicians and bands by name or by city, with genre tags.",
+  async run(q, f) {
+    if (!q.name && q.domain !== "music") return [];
+    const qs = q.name ? `artist:"${q.name}"` : q.city ? `area:"${q.city}"` : `tag:${q1(q)}`;
+    const j = await getJSON(f, `https://musicbrainz.org/ws/2/artist/?fmt=json&limit=10&query=${encodeURIComponent(qs)}`);
+    return (j.artists || [])
+      .filter((a) => nameMatches(q, a.name))
+      .slice(0, 8)
+      .map((a) => ({
+        type: "person",
+        name: a.name,
+        role: [a.type, a.disambiguation].filter(Boolean).join(", "),
+        org: "",
+        location: a.area?.name || "",
+        url: `https://musicbrainz.org/artist/${a.id}`,
+        email: null,
+        source: "MusicBrainz",
+        sourceUrl: `https://musicbrainz.org/artist/${a.id}`,
+        why: (a.tags || []).slice(0, 3).map((t) => t.name).join(", ") || "Listed artist",
+      }));
+  },
+};
+
+const tmdbPeople = {
+  id: "tmdb_people",
+  label: "TMDB (film people)",
+  kind: "people",
+  key: "TMDB_KEY",
+  about: "Directors, crew and actors by name, with what they're known for.",
+  async run(q, f) {
+    if (!q.name) return [];
+    const j = await getJSON(f, `https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(q.name)}&api_key=${encodeURIComponent(process.env.TMDB_KEY)}`);
+    return (j.results || [])
+      .slice(0, 6)
+      .map((r) => ({
+        type: "person",
+        name: r.name,
+        role: r.known_for_department || "",
+        org: "",
+        location: "",
+        url: `https://www.themoviedb.org/person/${r.id}`,
+        email: null,
+        source: "TMDB",
+        sourceUrl: `https://www.themoviedb.org/person/${r.id}`,
+        why: (r.known_for || []).map((k) => k.title || k.name).filter(Boolean).slice(0, 3).join(", ") || "Credited on TMDB",
+      }));
+  },
+};
+
 // Hacker News monthly threads: "Who is hiring" (people hiring, with emails) and "Who wants to be hired".
 async function hnThread(f, title) {
   const j = await getJSON(f, `https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=6&query=${encodeURIComponent(title)}`);
@@ -415,7 +658,7 @@ const osm = {
   },
 };
 
-export const CHANNELS = [osm, github, bluesky, orcid, openalex, hnPeople, youtube, devpost, hnJobs, seatgeek, predicthq];
+export const CHANNELS = [osm, github, bluesky, mastodon, orcid, openalex, crossref, wikidata, stackoverflow, devto, openlibrary, musicbrainz, tmdbPeople, hnPeople, youtube, devpost, hnJobs, seatgeek, predicthq];
 
 // Channels covered elsewhere, listed so the app can show the full picture.
 export const OTHER_CHANNELS = [
@@ -424,7 +667,7 @@ export const OTHER_CHANNELS = [
   { id: "ical", label: "Library, museum, university and venue calendars", kind: "events", about: "Any public iCal feed: LibCal, Localist, WordPress event calendars, Google Calendar, Meetup groups and Luma calendars." },
   { id: "grants", label: "Grants.gov", kind: "online", about: "Federal grants and fellowships, including arts and humanities." },
   { id: "remotive", label: "Remotive", kind: "online", about: "Remote jobs in tech, design, writing and marketing." },
-  { id: "tmdb", label: "TMDB", kind: "online", key: "TMDB_KEY", about: "Films and the crews who made them." },
+  { id: "tmdb", label: "TMDB (films)", kind: "online", key: "TMDB_KEY", about: "Films, for opportunities. Film people are a separate channel." },
   { id: "hunter", label: "Hunter", kind: "people", key: "HUNTER_KEY", about: "Work email for a named person at a company, plus mailbox verification." },
   { id: "linkedin_csv", label: "LinkedIn connections (CSV export)", kind: "people", about: "Your own connections, imported from LinkedIn's data export. LinkedIn offers no API for connections." },
   { id: "linkedin_signin", label: "Sign in with LinkedIn", kind: "people", key: "LINKEDIN_CLIENT_ID", about: "Fills your name, headline, photo and email. LinkedIn's open API covers only your own profile." },

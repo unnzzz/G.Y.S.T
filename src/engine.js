@@ -567,6 +567,14 @@ import { questsForDomain } from "./goalquests.js";
 const DIFF_MIN = { easy: 0, stretch: 1, wild: 2 };
 
 // Score: fit + timeliness + effort vs time + novelty + learned yield + boldness.
+// How bold to go is learned from what you do: finishing stretch and wild quests raises it, skipping them lowers it.
+export function autoBold(s = get()) {
+  const recent = Object.values(s.quests).filter((q) => (q.createdAt || 0) > Date.now() - 30 * 86400000 && q.diff !== "easy");
+  const done = recent.filter((q) => q.status === "done").length;
+  const skipped = recent.filter((q) => q.status === "skipped").length;
+  return Math.max(0, Math.min(3, 2 + (done - skipped) / 4));
+}
+
 export function score(t, opts = {}) {
   const s = get();
   const p = s.profile;
@@ -584,7 +592,7 @@ export function score(t, opts = {}) {
     ? Math.max(0, 3 - (Date.parse(t.date) - Date.now()) / (7 * 86400000))
     : 0;
   const effort = t.min <= p.minutes ? 1 : -1.5;
-  const bold = -Math.abs(DIFF_MIN[t.diff] - (p.boldness - 1) * 0.66) * 0.6;
+  const bold = -Math.abs(DIFF_MIN[t.diff] - (autoBold(s) - 1) * 0.66) * 0.6;
   const price = t.price === "Free" ? 0.5 : 0;
   const loveGuard = p.domain === "love" && t.kind === "ask" ? -5 : 0; // exposure only
   const rnd = opts.seed

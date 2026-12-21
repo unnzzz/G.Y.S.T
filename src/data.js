@@ -42,7 +42,6 @@ export async function scheduleReminders() {
     await LocalNotifications.cancel({
       notifications: [{ id: 1 }, { id: 2 }, ...[...Array(64)].map((_, k) => ({ id: 100 + k }))],
     }).catch(() => {});
-    if (p.quiet) return;
     const follow = followNotifications();
     if (follow.length) await LocalNotifications.schedule({ notifications: follow });
     await LocalNotifications.schedule({

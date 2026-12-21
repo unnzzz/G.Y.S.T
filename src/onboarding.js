@@ -1,11 +1,10 @@
 // Onboarding: 7 quick answers, ~60 seconds, every tap gives Clover more signal.
-// Name → life sectors → main goal → stage → (luck map payoff) → boldness + time → city → first deal.
+// Name → life sectors → main goal → stage → (luck map payoff) → time → city → first deal.
 import { get, set, today, addXP } from "./store.js";
 import {
   SECTORS,
   GOAL_IDEAS,
   STAGES,
-  BOLD_PREVIEW,
   detect,
   targetsFor,
   milestonesFor,
@@ -38,7 +37,7 @@ const STEPS = [
   "stage",
   "network",
   "map",
-  "bold",
+  "time",
   "city",
   "deal",
 ];
@@ -260,15 +259,10 @@ const VIEWS = {
       { cta: "Looks right" },
     ),
 
-  bold: () =>
+  time: () =>
     frame(`
-    <h2>How <em>bold</em> should I go?</h2>
-    <div class="boldBox">
-      <div class="preview c-${["butter", "sky", "peach", "lilac"][d.boldness]}"><span class="pe">${BOLD_PREVIEW[d.boldness].emoji}</span><div><small>A ${BOLD_PREVIEW[d.boldness].label.toLowerCase()} quest</small><b>${BOLD_PREVIEW[d.boldness].line}</b></div></div>
-      <input type="range" id="bold" min="0" max="3" step="1" value="${d.boldness}" aria-label="Boldness">
-      <div class="boldLabels">${BOLD_PREVIEW.map((b, k) => `<span class="${k === d.boldness ? "on" : ""}">${b.label}</span>`).join("")}</div>
-    </div>
-    <h3 class="mini">Time per day</h3>
+    <h2>How much <em>time</em> a day?</h2>
+    <p class="sub">Clover sizes every quest to fit. You can change it any time.</p>
     <div class="seg">${[5, 15, 30, 60].map((m) => `<button class="${d.minutes === m ? "on" : ""}" data-m="${m}">${m < 60 ? m + " min" : "1 hr+"}</button>`).join("")}</div>`),
 
   city: () =>
@@ -589,29 +583,8 @@ const WIRE = {
     });
     $(".next", w).onclick = () => (gain(10), go(1));
   },
-  bold: (w) => {
-    say("Cosy or chaos goblin? You can change this any time.");
-    const r = $("#bold", w),
-      pv = $(".preview", w);
-    const paint = () => {
-      const b = BOLD_PREVIEW[d.boldness];
-      pv.className =
-        "preview pop c-" + ["butter", "sky", "peach", "lilac"][d.boldness];
-      pv.innerHTML = `<span class="pe">${b.emoji}</span><div><small>A ${b.label.toLowerCase()} quest</small><b>${b.line}</b></div>`;
-      $$(".boldLabels span", w).forEach((s, k) =>
-        s.classList.toggle("on", k === d.boldness),
-      );
-      r.style.setProperty("--p", (d.boldness / 3) * 100 + "%");
-    };
-    r.oninput = () => {
-      if (+r.value !== d.boldness) buzz("light");
-      d.boldness = +r.value;
-      paint();
-      if (d.boldness === 3) say("Chaos goblin mode. I respect it. 😈", "wink");
-    };
-    $$(".boldLabels span", w).forEach(
-      (s, k) => (s.onclick = () => ((r.value = k), r.oninput())),
-    );
+  time: (w) => {
+    say("Tiny moves compound. How long can you give it?");
     $$(".seg button", w).forEach(
       (b) =>
         (b.onclick = () => {
@@ -630,7 +603,6 @@ const WIRE = {
           );
         }),
     );
-    paint();
     $(".next", w).onclick = () => (gain(5), go(1));
   },
   city: (w) => {

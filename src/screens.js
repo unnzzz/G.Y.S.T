@@ -1,6 +1,7 @@
 // Calendar, Progress, People and Manifest board.
 // Each screen says in one line what it is for, works with sample data, and leads to one action.
-import { get, set, today, streak, award, addXP, XP } from "./store.js";
+import { get, set, today, award, addXP, XP } from "./store.js";
+import { streak, streakInfo } from "./streaks.js";
 import { KINDS, questFromText } from "./engine.js";
 import { discoverBlock, wireDiscover } from "./finder.js";
 import { contextBanner, wireContextBanner } from "./context.js";
@@ -248,7 +249,7 @@ export function renderProgress(v) {
     <div class="pStat"><b>${done.filter((e) => e.at > since).length}</b><small>Quests done<br>last 30 days</small></div>
     <div class="pStat"><b>${wins.length}</b><small>Things that<br>came back</small></div>
     <div class="pStat"><b>${s.people.length}</b><small>People in<br>your network</small></div>
-    <div class="pStat"><b>${streak()}</b><small>Day<br>streak</small></div>
+    <div class="pStat"><b>${streak()}</b><small>Day streak<br>best ${streakInfo().longest}</small></div>
   </section>
   <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
   <section class="card">
