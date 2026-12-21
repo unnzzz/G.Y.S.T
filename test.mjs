@@ -328,6 +328,19 @@ await wait(400);
 // People: filters and search
 await page.click('[data-tab="people"]');
 await wait(500);
+// Map first: you in the middle, people around, organisations on the edge
+assert.ok((await page.locator(".netMap .nd").count()) >= 1);
+await shot("people-map");
+if (await page.locator(".netMap .og").count()) {
+  await page.locator(".netMap .og").first().click();
+  await wait(500);
+  assert.ok((await page.locator(".orgSheet details").count()) >= 1);
+  await shot("people-org");
+  await page.keyboard.press("Escape");
+  await wait(300);
+}
+await page.click('[data-view="list"]');
+await wait(400);
 assert.ok((await page.locator(".prow").count()) >= 1);
 await shot("people-list");
 // Look up someone you met, and the send-with picker

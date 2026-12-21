@@ -5419,3 +5419,45 @@ body.night .ciRow input { background: #1e1433; color: #fff; }
 .forGoal { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #ffffffb0; font-size: 11.5px; font-weight: 650; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .forGoal .ic { width: 12px; height: 12px; }
 body.night .goalCard { background: #2a1f44; }
+
+/* ---------- People map ---------- */
+.viewSwitch { display: inline-flex; gap: 4px; padding: 4px; border-radius: 16px; background: #f4f0ff; margin: 4px 0 10px; }
+.viewSwitch button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px; font-weight: 650; font-size: 14px; color: var(--ink2); }
+.viewSwitch button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+.viewSwitch .ic { width: 16px; height: 16px; }
+.netWrap { display: grid; gap: 12px; }
+.netMap { width: 100%; max-width: 560px; margin: 0 auto; display: block; background: radial-gradient(circle at 50% 50%, #fff 0, #fff7e8 70%); border-radius: 28px; box-shadow: var(--shadow), inset 0 0 0 1.5px var(--line); }
+.netMap .ring { fill: none; stroke: #2e1f4720; stroke-width: 1; }
+.netMap .ring.out { stroke-dasharray: 3 5; }
+.netMap .sep line { stroke: #2e1f4714; stroke-width: 1; }
+.netMap .links line { stroke: #2e1f4733; stroke-width: 1; stroke-dasharray: 2 3; }
+.netMap .meNode circle { fill: #2e1f47; }
+.netMap .meNode text { fill: #fff; font: 700 11px "DM Sans", sans-serif; text-anchor: middle; }
+.netMap .nd { cursor: pointer; }
+.netMap .nd circle { stroke: #fff; stroke-width: 2; transition: transform .25s var(--spring); transform-box: fill-box; transform-origin: center; }
+.netMap .nd:hover circle, .netMap .nd:focus-visible circle { transform: scale(1.25); }
+.netMap .nd.field circle { stroke: #2e1f47; stroke-width: 2.5; }
+.netMap .nd.new circle { stroke-dasharray: 3 2; }
+.netMap .nd text { fill: #fff; font: 700 9px "DM Sans", sans-serif; text-anchor: middle; pointer-events: none; }
+.netMap .nd:focus-visible, .netMap .og:focus-visible { outline: none; }
+.netMap .nd:focus-visible circle { stroke: #ff6b5b; }
+.netMap .og { cursor: pointer; }
+.netMap .og rect { fill: #fff; stroke: #2e1f4766; stroke-width: 1.5; }
+.netMap .og.field rect { stroke: #2e1f47; fill: #ffd966; }
+.netMap .og text { fill: #2e1f47; font: 700 10px "DM Sans", sans-serif; text-anchor: middle; pointer-events: none; }
+.mapKey, .mapLegend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 12.5px; color: var(--ink2); }
+.mapKey span, .mapLegend span { display: inline-flex; align-items: center; gap: 6px; }
+.mapLegend i { width: 10px; height: 10px; border-radius: 50%; }
+.mapKey .k { width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 2px #2e1f47; }
+.mapKey .k.in { border-radius: 50%; background: #2e1f47; } .mapKey .k.mid { border-radius: 50%; background: #a79bb8; box-shadow: none; } .mapKey .k.org { background: #ffd966; }
+.warmPaths { display: grid; gap: 8px; }
+.wp { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); }
+.wp b, .wp small { display: block; } .wp small { color: var(--ink2); }
+.wp > span:nth-child(2) { flex: 1; }
+.wpI { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #e6e9ff; color: #5a6bd6; }
+.orgP { display: grid; gap: 8px; padding: 10px 0; border-top: 1px dashed #0002; }
+.orgP details summary { cursor: pointer; font-weight: 650; color: #6a4fd1; padding: 6px 0; }
+.orgP textarea { width: 100%; border-radius: 14px; border: 1.5px solid var(--line); padding: 12px; font: inherit; }
+body.night .netMap { background: radial-gradient(circle, #2a1f44, #1e1433 70%); }
+body.night .netMap .og rect { fill: #2a1f44; } body.night .netMap .og text { fill: #fff; } body.night .netMap .og.field text { fill: #2e1f47; }
+body.night .wp { background: #2a1f44; }

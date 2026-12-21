@@ -6,6 +6,7 @@ import { KINDS, questFromText } from "./engine.js";
 import { discoverBlock, wireDiscover } from "./finder.js";
 import { contextBanner, wireContextBanner } from "./context.js";
 import { renderVision } from "./vision.js";
+import { peopleMapHTML, wirePeopleMap } from "./netmap.js";
 import { esc, icon, glyph, $, $$, buzz, toast, openLink, mailLink, sendMail, sheet } from "./ui.js";
 import { openQuest, openWin, go, rerender } from "./app.js";
 import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
@@ -341,6 +342,7 @@ const isDue = (p) =>
 export function renderPeople(v) {
   const s = get();
   const f = renderPeople.f || "all";
+  const view = renderPeople.view || "map";
   const qText = (renderPeople.q || "").toLowerCase();
   const list = s.people
     .filter((p) =>
@@ -377,9 +379,12 @@ export function renderPeople(v) {
     <button class="btn primary" id="addP">${icon("plus")} Add</button>
     <button class="pill" id="impP">${icon("link")} Import</button>
   </div>
+  <div class="viewSwitch" role="group" aria-label="How to view people"><button data-view="map" class="${view === "map" ? "on" : ""}" aria-pressed="${view === "map"}">${icon("people")} Map</button><button data-view="list" class="${view === "list" ? "on" : ""}" aria-pressed="${view === "list"}">${icon("board")} List</button></div>
   <div class="chips filt">${FILTERS.map(([k, l]) => `<button class="chip ${k === f ? "on" : ""}" data-f="${k}" aria-pressed="${k === f}">${l} <span>${counts[k]}</span></button>`).join("")}</div>
   ${
-    list.length
+    view === "map" && s.people.length
+      ? peopleMapHTML(s.people, list)
+      : list.length
       ? `<ul class="plist">${list
           .map(
             (p) => `<li class="prow">
@@ -399,6 +404,8 @@ export function renderPeople(v) {
   ${discoverBlock()}
   <p class="tiny center">Public work contacts only. One note per person; a follow-up only after a reply or one polite nudge.</p><div class="spacer"></div>`;
   wireDiscover(v);
+  wirePeopleMap(v);
+  $$("[data-view]", v).forEach((b) => (b.onclick = () => ((renderPeople.view = b.dataset.view), buzz("light"), renderPeople(v))));
   wireContextBanner(v, () => renderPeople(v));
   const q = $("#pq", v);
   q.oninput = () => {
