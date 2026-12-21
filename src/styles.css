@@ -4859,7 +4859,7 @@ body.night .emptyCta {
 .fuActs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .fuActs .btn { flex: 0 0 auto; }
 .fuMore { display: block; margin-top: 10px; color: #8b8396; font-size: 12px; }
-[data-theme="dark"] .followUp { background: #2a1f3f; border-color: #6b5a2a; }
+body.night .followUp { background: #2a1f3f; border-color: #6b5a2a; }
 @media (max-width: 520px) { .fuActs .btn { flex: 1 1 100%; } }
 
 /* ---------- Settings ---------- */

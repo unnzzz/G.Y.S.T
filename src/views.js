@@ -405,7 +405,7 @@ export function openProfile(pane = "goal") {
       </div>
       <h3 class="setH">Look</h3>
       <div class="setGroup">
-        ${row("Theme", "Auto follows your device", seg("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], p.theme || "auto"))}
+        ${row("Theme", "Light is the default, Auto follows your device", seg("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], p.theme || "light"))}
       </div>
     </section>
 

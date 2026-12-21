@@ -125,7 +125,7 @@ export const rerender = () => go(tab, true);
 
 function theme() {
   // Auto follows the device setting, never the clock, so the app doesn't change look on its own.
-  const pref = get().profile.theme || "auto";
+  const pref = get().profile.theme || "light";
   const sys = matchMedia("(prefers-color-scheme: dark)").matches;
   document.body.classList.toggle(
     "night",
