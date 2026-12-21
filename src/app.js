@@ -1,4 +1,5 @@
 // App shell, Today, quest detail, check-in, win logging, Clover chat.
+import { ensurePlan, isRest, setRest } from "./plan.js";
 import { followCard, wireFollow } from "./followups.js";
 import {
   get,
@@ -113,6 +114,7 @@ export function go(t, first = false) {
   v.scrollTop = 0;
   window.scrollTo(0, 0);
   if (!first) buzz("light");
+  if (t === "today" || t === "calendar") ensureDeal();
   ({
     today: renderToday,
     calendar: renderCalendar,
@@ -134,15 +136,7 @@ function theme() {
 }
 
 async function ensureDeal() {
-  const s = get();
-  if (s.profile.quiet || s.deals[today()]?.length) return;
-  const opps = await loadOpportunities().catch(() => []);
-  const cards = deal(opps);
-  set((s) => {
-    for (const q of cards) s.quests[q.id] = q;
-    s.deals[today()] = cards.map((q) => q.id);
-  });
-  if (tab === "today") rerender();
+  if (await ensurePlan()) if (tab === "today" || tab === "calendar") rerender();
 }
 
 // ---------- Today ----------
@@ -168,6 +162,7 @@ function renderToday(v) {
   const cards = (s.deals[today()] || [])
     .map((id) => s.quests[id])
     .filter(Boolean);
+  const rest = isRest(today()) && !p.quiet;
   const doneN = cards.filter((q) => q.status === "done").length;
   const lv = level();
   const q = questionFor();
@@ -194,11 +189,14 @@ function renderToday(v) {
 
   ${p.quiet ? `<section class="quiet"><span>🌙</span><div><b>Quiet week</b><p>No deals, streak protected. Rest counts.</p></div><button class="pill" id="unquiet">I'm back</button></section>` : ""}
 
-  ${pin && !p.quiet ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">Here's how you make it manifest today 👇</p></div></section>` : ""}
+  ${pin && !p.quiet && !rest ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">Here's how you make it manifest today 👇</p></div></section>` : ""}
 
+  ${rest ? restCard() : ""}
   ${
-    p.quiet
-      ? ""
+    p.quiet || rest
+      ? rest
+        ? followCard()
+        : ""
       : `
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
@@ -236,6 +234,22 @@ function renderToday(v) {
   wireToday(v, cards);
 }
 
+// Rest day: no quests. Streak-safe, and the only job is manifesting.
+function restCard() {
+  const s = get();
+  const pins = s.pins.slice(0, 3);
+  const saved = s.manifest?.[today()];
+  return `<section class="card restDay">
+    <p class="eyebrow">🌙 Rest day</p>
+    <h3>No quests today. <em>Just manifest.</em></h3>
+    <p class="sub">Rest counts for your streak. Spend two minutes with your vision board and say what you are calling in.</p>
+    ${pins.length ? `<div class="restPins">${pins.map((x) => `<div class="polaroid mini">${x.img ? `<img src="${x.img}" alt="">` : `<span class="pq">“${esc(x.wish)}”</span>`}</div>`).join("")}</div>` : `<p class="tiny">Your vision board is empty. Add a pin to see it here.</p>`}
+    <label class="field"><span>What am I calling in today?</span><input id="mfIn" maxlength="140" value="${esc(saved || "")}" placeholder="${esc(pins[0]?.wish || "One sentence, present tense")}"></label>
+    <div class="rowBtns"><button class="btn coral" id="mfSave">${saved ? "Update" : "Save and count today"}</button><button class="btn ghost" id="toBoard">Open vision board</button></div>
+    <button class="textBtn" id="notRest">I want a quest today instead</button>
+  </section>`;
+}
+
 function questCard(q, k) {
   const [rar, art] = RAR[q.diff];
   const done = q.status === "done";
@@ -251,6 +265,27 @@ function questCard(q, k) {
 }
 
 function wireToday(v, cards) {
+  if ($("#mfSave", v)) {
+    $("#mfSave", v).onclick = () => {
+      const t = $("#mfIn", v).value.trim() || $("#mfIn", v).placeholder;
+      set((st) => {
+        (st.manifest ||= {})[today()] = t;
+        if (!st.ledger.some((e) => e.type === "manifest" && today(new Date(e.at)) === today())) {
+          st.ledger.push({ id: uid(), type: "manifest", at: Date.now(), text: `Rest day: ${t}`, xp: 5 });
+          addXP(st, 5);
+        }
+      });
+      buzz("success");
+      toast("Counted. Rest well 🌙 +5 XP", "good");
+      rerender();
+    };
+    $("#toBoard", v).onclick = () => go("board");
+    $("#notRest", v).onclick = async () => {
+      setRest(today(), false);
+      await ensurePlan({ force: true });
+      rerender();
+    };
+  }
   wireFollow(v, { markDone, openWin, openAddPerson, rerender });
   $("[data-go=calendar]", v) &&
     ($("[data-go=calendar]", v).onclick = () => go("calendar"));

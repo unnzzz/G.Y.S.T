@@ -82,7 +82,8 @@ export function followCard() {
   if (f.type === "how")
     return `<section class="card followUp" data-id="${q.id}" data-type="how">
       <p class="eyebrow">${icon("clock")} Clover is checking in · ended ${ago(f.at)}</p>
-      <h3>How did <em>${title}</em> go?</h3>
+      <h3>Did you get to this one?</h3>
+      <p class="fuQuest">${title}</p>
       <div class="fuActs">
         <button class="btn coral" data-fu="done">${icon("check")} I did it</button>
         <button class="btn ghost" data-fu="later">Still on it, remind me tomorrow</button>
@@ -92,7 +93,8 @@ export function followCard() {
   if (f.type === "met")
     return `<section class="card followUp" data-id="${q.id}" data-type="met">
       <p class="eyebrow">${icon("people")} Quick one</p>
-      <h3>Did you meet anyone at <em>${title}</em>?</h3>
+      <h3>Did you meet anyone?</h3>
+      <p class="fuQuest">${title}</p>
       <p class="sub">Add them now while you remember their name. Clover will suggest when to follow up.</p>
       <div class="fuActs">
         <button class="btn coral" data-fu="add">Add who I met</button>
@@ -101,7 +103,8 @@ export function followCard() {
     </section>`;
   return `<section class="card followUp" data-id="${q.id}" data-type="back">
       <p class="eyebrow">${icon("clock")} Done ${ago(q.doneAt)}</p>
-      <h3>Anything come back from <em>${title}</em>?</h3>
+      <h3>Did anything come back?</h3>
+      <p class="fuQuest">${title}</p>
       <p class="sub">A reply, an intro, an invite. Logging it shows which quests pay off for you.</p>
       <div class="fuActs">
         <button class="btn coral" data-fu="yes">Yes, log it</button>

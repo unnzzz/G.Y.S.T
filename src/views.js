@@ -401,6 +401,7 @@ export function openProfile(pane = "goal") {
       <h3 class="setH">Rhythm</h3>
       <div class="setGroup">
         ${row("Morning deal", "When your 3 new quests arrive", `<input id="sd" class="setIn time" type="time" value="${p.deliverAt}">`)}
+        ${row("Rest days", "No quests on these days, only manifesting and your vision board", `<div class="chips restChips">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, k) => `<button class="chip ${(p.restDays ?? [0]).includes(k) ? "on" : ""}" data-rest="${k}" aria-pressed="${(p.restDays ?? [0]).includes(k)}">${d}</button>`).join("")}</div>`)}
         ${row("Quiet week", "Pause quests. Your streak and progress are kept.", `<label class="switch"><input type="checkbox" id="sq" ${p.quiet ? "checked" : ""}><i></i></label>`)}
       </div>
       <h3 class="setH">Look</h3>
@@ -480,6 +481,7 @@ export function openProfile(pane = "goal") {
       st.profile.deliverAt = $("#sd", el).value;
       st.profile.theme = segVal("theme");
       st.profile.quiet = $("#sq", el).checked;
+      st.profile.restDays = $$("[data-rest].on", el).map((b) => +b.dataset.rest);
     });
     const pref = get().profile.theme;
     document.body.classList.toggle(
@@ -489,6 +491,7 @@ export function openProfile(pane = "goal") {
     );
     scheduleReminders();
   };
+  $$("[data-rest]", el).forEach((b) => (b.onclick = () => (b.classList.toggle("on"), b.setAttribute("aria-pressed", b.classList.contains("on")), save())));
   ["#sc", "#sd", "#sq"].forEach((q) => ($(q, el).onchange = save));
   $$("[data-find]", el).forEach(
     (b) =>

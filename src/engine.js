@@ -775,9 +775,12 @@ function peopleCandidates() {
     }));
 }
 
-export function deal(opps = [], { reroll = null } = {}) {
+export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null, avoid = null } = {}) {
   const s = get();
-  const seed = Date.now() % 1000;
+  const seed = seedIn ?? Date.now() % 1000;
+  // A planned day only takes dated listings that happen on that day, and skips what other days already use.
+  const ok = (t) =>
+    (!avoid || !avoid.has(t.id)) && (!day || !t.date || today(new Date(t.date)) === day);
   // Goal first: when the goal has its own library, the deal draws from it, live listings
   // and people follow-ups. Generic templates only fill a difficulty the library lacks.
   const own = questsForDomain(s.profile.domain);
@@ -794,7 +797,7 @@ export function deal(opps = [], { reroll = null } = {}) {
       ? pool
       : [...pool, ...TEMPLATES];
     const ranked = base
-      .filter((t) => t.diff === diff && !picked.some((p) => p.kind === t.kind))
+      .filter((t) => t.diff === diff && ok(t) && !picked.some((p) => p.kind === t.kind))
       .map((t) => [score(t, { seed }), t])
       .sort((a, b) => b[0] - a[0]);
     if (ranked[0]) picked.push(ranked[0][1]);

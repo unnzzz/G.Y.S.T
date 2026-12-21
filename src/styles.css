@@ -4848,18 +4848,16 @@ body.night .emptyCta {
 .spec .vfy .src { display: inline; margin: 0; color: inherit; font-size: inherit; }
 /* Follow-up card on Today */
 .followUp {
-  border: 1.5px solid #ffd966;
-  background: linear-gradient(135deg, #fff7e8, #fffdf7);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
+.fuQuest { margin: 0 0 4px; font-size: 14px; opacity: 0.75; }
 .followUp .eyebrow { display: flex; align-items: center; gap: 6px; }
 .followUp .eyebrow svg { width: 14px; height: 14px; }
-.followUp h3 { margin: 6px 0 4px; font-family: Fraunces, serif; font-size: 21px; line-height: 1.25; }
+.followUp h3 { margin: 6px 0 4px; }
 .followUp h3 em { color: #e2553f; font-style: italic; }
 .fuActs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .fuActs .btn { flex: 0 0 auto; }
 .fuMore { display: block; margin-top: 10px; color: #8b8396; font-size: 12px; }
-body.night .followUp { background: #2a1f3f; border-color: #6b5a2a; }
 @media (max-width: 520px) { .fuActs .btn { flex: 1 1 100%; } }
 
 /* ---------- Settings ---------- */
@@ -5190,3 +5188,15 @@ body.night .lookup, body.night .fCard, body.night .chan, body.night .mpBtn { bac
 .ctxBar{position:sticky;bottom:0;background:var(--cream,#FFF7E8);padding:10px 0}
 .aboutBlock{margin:10px 0}
 .aboutBlock h4 small{font-weight:400;margin-left:6px}
+
+/* 30-day plan, rest days */
+.calDay.rest { background: rgba(169, 184, 255, 0.18); }
+.calDay .restTag { display: flex; align-items: center; gap: 3px; font-size: 12px; }
+.calDay .restTag small { display: none; font-size: 11px; opacity: 0.7; }
+@media (min-width: 900px) { .calDay .restTag small { display: inline; } }
+.dayActs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mvBtn { display: block; margin: 0 0 6px 28px; font-size: 12px; }
+.restDay h3 em { color: #e2553f; font-style: italic; }
+.restPins { display: flex; gap: 10px; margin: 8px 0 12px; }
+.restPins .polaroid { width: 84px; flex: none; }
+.restChips { flex-wrap: wrap; justify-content: flex-end; }

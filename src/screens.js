@@ -4,10 +4,13 @@ import { get, set, today, streak, award, addXP, XP } from "./store.js";
 import { KINDS, questFromText } from "./engine.js";
 import { discoverBlock, wireDiscover } from "./finder.js";
 import { contextBanner, wireContextBanner } from "./context.js";
-import { esc, icon, $, $$, buzz, toast, openLink, mailLink, sendMail } from "./ui.js";
+import { esc, icon, $, $$, buzz, toast, openLink, mailLink, sendMail, sheet } from "./ui.js";
 import { openQuest, openWin, go, rerender } from "./app.js";
 import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
 import { loadSample } from "./sample.js";
+import { isRest, setRest, moveQuest, addQuestOn, dayKey, ensurePlan } from "./plan.js";
+import { deal } from "./engine.js";
+import { loadOpportunities } from "./data.js";
 
 const DAY = 86400000;
 const ago = (t) => {
@@ -82,8 +85,10 @@ export function renderCalendar(v) {
     d.setDate(start.getDate() + k);
     const key = iso(d);
     const qs = byDay[key] || [];
-    cells.push(`<button class="calDay ${d.getMonth() !== month ? "out" : ""} ${key === today() ? "now" : ""} ${key === sel ? "sel" : ""}" data-d="${key}" aria-label="${d.toDateString()}, ${qs.length} quests">
+    const rest = key >= today() && isRest(key, s) && !qs.length;
+    cells.push(`<button class="calDay ${rest ? "rest" : ""} ${d.getMonth() !== month ? "out" : ""} ${key === today() ? "now" : ""} ${key === sel ? "sel" : ""}" data-d="${key}" aria-label="${d.toDateString()}, ${qs.length} quests">
       <span class="n">${d.getDate()}</span>
+      ${rest ? '<span class="restTag">🌙<small>Rest</small></span>' : ""}
       <span class="dots">${qs
         .slice(0, 4)
         .map((q) => `<i class="${stateOf(q)}"></i>`)
@@ -112,16 +117,17 @@ export function renderCalendar(v) {
     (q) => q.status === "done" && q.doneAt > Date.now() - 30 * DAY,
   ).length;
   v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">Calendar</p><h1>Every <em>quest</em></h1><p class="sub">What you did, what you skipped, and what's coming up. Tap a day to see its quests.</p></header>
+  <header class="pageHead"><p class="eyebrow">Calendar</p><h1>Every <em>quest</em></h1><p class="sub">The next 30 days, planned for you. Clover re-plans the days ahead when you finish quests, add people or change your goal. Days you edit stay as you set them.</p></header>
   <div class="segTabs"><button data-go="today">Today</button><button class="on">Calendar</button></div>
   <section class="card calCard">
     <div class="calHead"><button class="iconBtn" id="prevM" aria-label="Previous month">${icon("back")}</button><b>${base.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</b><button class="iconBtn calNext" id="nextM" aria-label="Next month">${icon("back")}</button></div>
     <div class="calGrid">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span class="wd">${d}</span>`).join("")}${cells.join("")}</div>
-    <div class="legend"><span><i class="done"></i>Done</span><span><i class="open"></i>Open</span><span><i class="planned"></i>Planned</span><span><i class="skipped"></i>Skipped</span><span class="tot">${done30} done in 30 days</span></div>
+    <div class="legend"><span><i class="done"></i>Done</span><span><i class="open"></i>Open</span><span><i class="planned"></i>Planned</span><span><i class="skipped"></i>Skipped</span><span>🌙 Rest day</span><span class="tot">${done30} done in 30 days</span></div>
   </section>
   <section class="card">
     <h3>${new Date(sel + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h3>
-    ${list.length ? `<ul class="qList">${list.map(qRow).join("")}</ul>` : `<p class="tiny">No quests on this day.</p>`}
+    ${isRest(sel, s) && !list.length ? `<p class="tiny">🌙 Rest day. No quests, only manifesting and your vision board. Rest keeps your streak.</p>` : list.length ? `<ul class="qList">${list.map((q) => qRow(q, true)).join("")}</ul>` : `<p class="tiny">No quests on this day.</p>`}
+    <div class="dayActs"><button class="pill" id="addQ">${icon("plus")} Add a quest here</button><button class="pill" id="togRest">${isRest(sel, s) && !list.length ? "Make it a quest day" : "Make it a rest day"}</button></div>
   </section>
   ${upcoming.length ? `<section class="card"><h3>Coming up</h3><ul class="qList">${upcoming.map(qRow).join("")}</ul></section>` : ""}
   ${Object.keys(byDay).length < 3 ? `<div class="emptyCta"><p>Your calendar fills as you play. Want to see how it looks?</p>${sampleBtn()}</div>` : ""}
@@ -145,13 +151,74 @@ export function renderCalendar(v) {
   $$("[data-q]", v).forEach((b) => {
     b.onclick = () => openQuest(b.dataset.q);
   });
+  $("#togRest", v).onclick = async () => {
+    const rest = isRest(sel, get()) && !list.length;
+    setRest(sel, !rest);
+    if (!rest) {
+      // A rest day clears what Clover planned there; quests you added yourself stay.
+      set((st) => {
+        for (const id of st.deals[sel] || []) {
+          const q = st.quests[id];
+          if (q?.auto && !q.manual && q.status === "open") delete st.quests[id];
+        }
+        st.deals[sel] = (st.deals[sel] || []).filter((id) => st.quests[id]);
+      });
+    }
+    buzz("light");
+    await ensurePlan({ force: true });
+    renderCalendar(v);
+  };
+  $("#addQ", v).onclick = () => openAddQuest(sel, () => renderCalendar(v));
+  $$("[data-mv]", v).forEach((b) => (b.onclick = () => openMove(b.dataset.mv, () => renderCalendar(v))));
   wireSample(v);
 }
-const qRow = (q) => `<li><button class="qRow s-${stateOf(q)}" data-q="${q.id}">
+const qRow = (q, mv = false) => `<li><button class="qRow s-${stateOf(q)}" data-q="${q.id}">
   <span class="qDot"></span>
   <span class="qT"><b>${esc(q.title)}</b><small>${KINDS[q.kind]?.icon || ""} ${KINDS[q.kind]?.label || ""} · ${esc(timeOf(q))}${q.address ? " · " + esc(q.address) : ""}${q.isSample ? ' · <em class="sTag">Sample</em>' : ""}</small></span>
   <span class="qS">${{ done: "Done", skipped: "Skipped", planned: q.date ? new Date(q.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Planned", open: "Open" }[stateOf(q)]}</span>
-</button></li>`;
+</button>${mv && stateOf(q) !== "done" ? `<button class="textBtn mvBtn" data-mv="${q.id}">Move to another day</button>` : ""}</li>`;
+
+function openMove(id, after) {
+  const q = get().quests[id];
+  const { el, close } = sheet(`<div class="formSheet"><h2>Move to <em>another day</em></h2><p class="sub">${esc(q.title)}</p>
+    <label class="field"><span>New day</span><input type="date" id="mvd" min="${dayKey(0)}" max="${dayKey(60)}" value="${dayKey(1)}"></label>
+    <button class="btn primary wide" id="mvGo">Move it</button></div>`);
+  $("#mvGo", el).onclick = () => {
+    const d = $("#mvd", el).value;
+    if (!d) return;
+    moveQuest(id, d);
+    renderCalendar.sel = d;
+    close();
+    toast("Moved. That day is now yours, Clover won't change it.", "good");
+    after();
+  };
+}
+
+function openAddQuest(day, after) {
+  const { el, close } = sheet(`<div class="formSheet"><h2>Add a quest on <em>${new Date(day + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</em></h2>
+    <label class="field"><span>Your own quest</span><input id="aqT" maxlength="100" placeholder="Email the festival programmer"></label>
+    <button class="btn primary wide" id="aqOwn">Add it</button>
+    <p class="tiny center">or</p>
+    <button class="btn ghost wide" id="aqPick">${icon("spark")} Let Clover pick one for this day</button></div>`);
+  $("#aqOwn", el).onclick = () => {
+    const t = $("#aqT", el).value.trim();
+    if (!t) return $("#aqT", el).focus();
+    addQuestOn(questFromText(t, "explore"), day);
+    close();
+    toast("Added", "good");
+    after();
+  };
+  $("#aqPick", el).onclick = async () => {
+    const opps = await loadOpportunities().catch(() => []);
+    const used = new Set((get().deals[day] || []).map((id) => get().quests[id]?.template));
+    const q = deal(opps, { day, avoid: used })[0];
+    if (!q) return toast("Nothing new to suggest for that day");
+    addQuestOn(q, day);
+    close();
+    toast("Clover added one", "good");
+    after();
+  };
+}
 
 // ---------------- Progress (was "Garden") ----------------
 export function renderProgress(v) {

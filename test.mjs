@@ -273,7 +273,33 @@ await wait(500);
 await page.click("[data-go=calendar]");
 await wait(600);
 assert.ok((await page.locator(".calDay").count()) >= 28);
+// The next 30 days are planned: most days ahead hold quests, and one weekday a week is a rest day.
+await wait(800);
+const plan = await page.evaluate(() => {
+  const st = JSON.parse(localStorage.getItem("gyst.v2"));
+  const days = Object.entries(st.deals).filter(([, ids]) => ids.length);
+  return { days: days.length, auto: Object.values(st.quests).filter((q) => q.auto).length };
+});
+assert.ok(plan.days >= 20 && plan.days <= 29, "30-day plan has quests on 20-29 days: " + JSON.stringify(plan));
+assert.ok((await page.locator(".calDay.rest").count()) >= 3, "rest days show on the calendar");
 await shot("calendar");
+// Add your own quest to a later day, then move it
+await page.locator(".calDay:not(.out):not(.rest)").nth(20).click();
+await page.click("#addQ");
+await typeIn("#aqT", "Email the festival programmer");
+await page.click("#aqOwn");
+await wait(500);
+assert.match(await page.locator(".qList").first().textContent(), /festival programmer/);
+await page.click(".mvBtn");
+await wait(300);
+await page.click("#mvGo");
+await wait(500);
+assert.ok(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("gyst.v2")).quests).some((q) => q.manual && /festival programmer/.test(q.title))));
+// Rest day toggle
+await page.locator(".calDay:not(.out):not(.rest)").nth(22).click();
+await page.click("#togRest");
+await wait(900);
+assert.ok((await page.locator(".calDay.rest.sel").count()) === 1);
 await page.click("[data-go=today]");
 await wait(500);
 // Profile + letter
@@ -314,7 +340,7 @@ await page.evaluate(() => {
 });
 await page.reload();
 await wait(1200);
-assert.match(await page.locator(".followUp h3").textContent(), /Test Screening/);
+assert.match(await page.locator(".followUp").textContent(), /Test Screening/);
 await shot("follow-up");
 await page.click('.followUp [data-fu="done"]');
 await wait(600);
