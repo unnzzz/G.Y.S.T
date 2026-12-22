@@ -5893,3 +5893,9 @@ body.night *::-webkit-scrollbar-thumb { background: #ffffff2e; background-clip: 
   width: 18px;
   height: 18px;
 }
+.face.front b {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
