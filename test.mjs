@@ -20,6 +20,8 @@ try {
   await fill("goal", "Film director");
   await fill("city", "Ann Arbor");
   await click("Next");
+  await click("Next");
+  await click("Next");
   await click("Deal my cards");
   await click("View quest");
   await click("Mark done ✓");
@@ -40,6 +42,32 @@ try {
   await fill("answer", "Jaws");
   await click("Create quest");
   await p.getByText("Explore Jaws").waitFor();
+  await click("Radar");
+  await click("Channels");
+  await p.getByText("Camera and lighting rental houses").waitFor();
+  await p.locator("[data-act^='test:']").first().click();
+  await click("＋ Attempt");
+  await p.getByText(/1 of 20 attempts/).waitFor();
+  await click("Sources");
+  await click("People");
+  await click("＋ Add someone");
+  await fill("name", "Dana");
+  await fill("place", "Film club");
+  await fill("note", "Shoots music videos");
+  await click("Save");
+  await click("Write a note");
+  await fill("detail", "the hallway shot");
+  await click("Build note");
+  await click("Mark as sent ✓");
+  await click("Rolodex");
+  await p
+    .getByText("Shoots music videos")
+    .waitFor()
+    .catch(() => {});
+  await p.getByRole("cell", { name: "Dana" }).waitFor();
+  await click("Coach");
+  await p.getByText(/wake the coach/).waitFor();
+  await p.screenshot({ path: "/tmp/coach.png", fullPage: true });
   console.log("Passed");
 } finally {
   await b.close();

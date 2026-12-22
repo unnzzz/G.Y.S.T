@@ -1,1 +1,6 @@
-{ "appId": "app.gyst.luck", "appName": "GYST", "webDir": "dist" }
+{
+  "appId": "app.gyst.luck",
+  "appName": "GYST",
+  "webDir": "dist",
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
