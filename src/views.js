@@ -1,4 +1,5 @@
 // Garden (ledger), People constellation, Vision board, Profile, Weekly luck letter.
+import { scenarioChips, scenarioText, exportRolodex } from "./library.js";
 import { streak } from "./streaks.js";
 import {
   get,
@@ -149,7 +150,7 @@ export function openPerson(id) {
   const { el, close } = sheet(
     `<div class="personSheet"><div class="pHero"><span class="pAv big">${esc(p.name[0])}</span><h2>${esc(p.name)}</h2><p class="sub">${esc([p.role, p.where].filter(Boolean).join(" · "))}</p>${p.story ? `<p class="hook">${icon("calendar")} ${esc(p.story)}</p>` : ""}${p.hook ? `<p class="hook">${icon("bulb")} ${esc(p.hook)}</p>` : ""}</div>
   <div class="warmth"><span>Warmth</span><div>${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= (p.warmth || 1) ? "on" : ""}"></i>`).join("")}</div><small>Last contact ${ago(p.lastContact)}</small></div>
-  <div class="draft"><div class="dHead"><b>${icon("mail")} Follow-up draft</b></div><textarea id="pd" rows="6">${esc(draft)}</textarea><div class="dActs"><button class="pill" id="cp">${icon("copy")} Copy</button><button class="pill" id="ml">${icon("mail")} Send email</button>${p.link ? `<button class="pill" id="lk">${icon("link")} Profile</button>` : ""}</div></div>
+  <div class="draft"><div class="dHead"><b>${icon("mail")} Follow-up draft</b></div><p class="tiny">Three sentences: what you loved, who you are, one small ask.</p>${scenarioChips()}<textarea id="pd" rows="6">${esc(draft)}</textarea><div class="dActs"><button class="pill" id="cp">${icon("copy")} Copy</button><button class="pill" id="ml">${icon("mail")} Send email</button>${p.link ? `<button class="pill" id="lk">${icon("link")} Profile</button>` : ""}</div></div>
   ${p.email ? `<p class="pEmail">${icon("mail")} ${esc(p.email)} ${emailBadge(p.emailCheck)}</p>` : ""}
   ${aboutBlock(p)}
   ${lookupBlock(p)}
@@ -169,6 +170,7 @@ export function openPerson(id) {
       $("#pd", el).value,
     );
   $("#lk", el) && ($("#lk", el).onclick = () => openLink(p.link));
+  $$(".scen .chip", el).forEach((c) => (c.onclick = () => (($("#pd", el).value = scenarioText(+c.dataset.sc, p)), $$(".scen .chip", el).forEach((x) => x.classList.toggle("on", x === c)), buzz("light"))));
   wireAbout(el, p, () => ($("#pd", el).value = $("#pd", el).value));
   wireLookup(el, p, () => (close(), openPerson(id), rerender()));
   $("#sent", el).onclick = () => {
@@ -447,6 +449,7 @@ export function openProfile(pane = "goal") {
       <h3 class="setH">Your data</h3>
       <div class="setGroup">
         ${row("Export", "Download everything as a JSON file", `<button class="btn ghost" id="exp">${icon("download")} Export</button>`)}
+        ${row("Rolodex", "Your people as a spreadsheet (CSV)", `<button class="btn ghost" id="rolo">${icon("addressbook")} Export</button>`)}
         ${row("Delete everything", "Removes all quests, people and progress from this device. Can't be undone.", `<button class="btn ghost danger" id="wipe">${icon("trash")} Delete</button>`, "danger")}
       </div>
       <p class="setP small">Your data stays on this device. Clover drafts; you always press send. Event data from Ticketmaster and campus calendars; film data from TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB).</p>
@@ -566,6 +569,7 @@ export function openProfile(pane = "goal") {
     (location.hash = "onboarding"),
     location.reload()
   );
+  $("#rolo", el).onclick = () => exportRolodex();
   $("#exp", el).onclick = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(

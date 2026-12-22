@@ -1,5 +1,6 @@
 // Calendar, Progress, People and Manifest board.
 // Each screen says in one line what it is for, works with sample data, and leads to one action.
+import { testsCard, wireTests, exportRolodex } from "./library.js";
 import { get, set, today, award, addXP, XP } from "./store.js";
 import { streak, streakInfo } from "./streaks.js";
 import { KINDS, questFromText } from "./engine.js";
@@ -331,6 +332,7 @@ export function renderProgress(v) {
   </section>
   <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
   ${surfaceCard(s)}
+  ${testsCard(s)}
   ${(s.profile.goals || []).length ? goalsCard(s) : ""}
   <section class="card">
     <h3>Which kinds of quests pay off</h3>
@@ -352,6 +354,7 @@ export function renderProgress(v) {
     }
   </section><div class="spacer"></div>`;
   $("#came", v).onclick = () => openWin();
+  wireTests(v, () => renderProgress(v));
   if ($("#newDoor", v))
     $("#newDoor", v).onclick = async () => {
       const opps = await loadOpportunities().catch(() => []);

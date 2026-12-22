@@ -133,3 +133,20 @@ LinkedIn has no public connections or messages API; sign-in only returns your ow
 - `Connections.csv` → name, company, position, profile link, "Connected on LinkedIn, Mar 2024".
 - `messages.csv` → merged into the same people: "3 LinkedIn messages" and a real last-contact date.
 - Upload both files together; no keys needed.
+
+## Added in the luckmaxxing update
+
+| Env var | What it unlocks | Cost |
+|---|---|---|
+| `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default `gemini-3.5-flash`; `GYST_AI=gemini` to prefer it over Claude) | Clover's brain, the quest scout with Google Search grounding, Snap a flyer, and city ecosystem maps | Free tier, then paid |
+| `GOOGLE_PLACES_KEY` | Studios, rental houses, run clubs and cafés with website and phone | Monthly free credit |
+| `APIFY_TOKEN` (optional `APIFY_EVENTS_ACTOR`) | Eventbrite, Meetup and Luma listings for your city | Free monthly credit |
+| `VIMEO_TOKEN` | People who just posted a short or a reel | Free |
+| `TAVILY_KEY` | Niche conferences, Discords and open calls no feed lists | Free tier |
+| `APOLLO_KEY` | Licensed people search with work emails | Paid |
+| `PDL_KEY` | People Data Labs person search | Free tier, then paid |
+| `LEGISTAR_CLIENT` (e.g. `annarbor`) | City council and civic board meetings | Free, no key |
+| `REDDIT_SUB` (optional) | Your city's subreddit; defaults to the city name | Free, no key |
+| arXiv | Researchers whose paper just came out | Free, no key |
+
+Front end: a channel library (all 102 playbook channels in the 7 types, quest it or test it for 3 weeks), Channel tests on Progress (tries and conversations counted automatically from quests and wins), Snap a flyer on Today, the five-backdoors ecosystem and credit-trail guide, 3-sentence note scenarios on each person, and a rolodex CSV export in Settings.

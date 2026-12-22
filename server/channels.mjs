@@ -658,11 +658,183 @@ const osm = {
   },
 };
 
-export const CHANNELS = [osm, github, bluesky, mastodon, orcid, openalex, crossref, wikidata, stackoverflow, devto, openlibrary, musicbrainz, tmdbPeople, hnPeople, youtube, devpost, hnJobs, seatgeek, predicthq];
+
+// ---------- More channels from the luckmaxxing playbook ----------
+const today10 = () => new Date().toISOString().slice(0, 10);
+const apify = {
+  id: "apify",
+  label: "Eventbrite, Meetup and Luma (via Apify)",
+  kind: "events",
+  key: "APIFY_TOKEN",
+  about: "The three big event sites have no free public search. An Apify scraper reads their public listings for your city.",
+  async run(q, f) {
+    if (!q.city) return [];
+    const actor = (process.env.APIFY_EVENTS_ACTOR || "trendcraft~events-scraper").replace("/", "~");
+    const items = await getJSON(f, `https://api.apify.com/v2/acts/${encodeURIComponent(actor)}/run-sync-get-dataset-items?token=${encodeURIComponent(process.env.APIFY_TOKEN)}&timeout=120&maxItems=30`, {
+      method: "POST",
+      headers: { ...UA, "Content-Type": "application/json" },
+      body: JSON.stringify({ location: q.city, city: q.city, keyword: q1(q), query: q1(q), sources: ["eventbrite", "luma", "meetup"], platforms: ["eventbrite", "luma", "meetup"], maxItems: 30 }),
+      signal: T(130000),
+    });
+    return (items || []).map((e) => ({
+      type: "event",
+      title: e.title || e.name,
+      url: https(e.url || e.link || e.eventUrl),
+      date: e.startDate || e.start || e.date || e.startTime || null,
+      place: e.venue?.name || e.venueName || e.location?.name || e.address || q.city,
+      priceText: e.isFree || e.free ? "Free" : e.price ? String(e.price) : null,
+      sourceName: e.source || e.platform || "Apify",
+      domains: [q.domain],
+    }));
+  },
+};
+const legistar = {
+  id: "legistar",
+  label: "City council and civic boards (Legistar)",
+  kind: "events",
+  key: "LEGISTAR_CLIENT",
+  about: "Public city meetings. Developers, architects, organisers and local journalists are all in that room.",
+  async run(q, f) {
+    const c = encodeURIComponent(process.env.LEGISTAR_CLIENT);
+    const j = await getJSON(f, `https://webapi.legistar.com/v1/${c}/events?$filter=EventDate+ge+datetime'${today10()}'&$orderby=EventDate&$top=10`);
+    return (j || []).map((e) => ({
+      type: "event",
+      title: `${e.EventBodyName} meeting`,
+      url: https(e.EventInSiteURL) || `https://${process.env.LEGISTAR_CLIENT}.legistar.com/Calendar.aspx`,
+      date: e.EventDate,
+      place: e.EventLocation || q.city,
+      priceText: "Free",
+      sourceName: "Legistar",
+      domains: ["explore"],
+    }));
+  },
+};
+const places = {
+  id: "places",
+  label: "Google Places",
+  kind: "places",
+  key: "GOOGLE_PLACES_KEY",
+  about: "Studios, rental houses, run clubs and cafés near where your field works, with website and phone.",
+  async run(q, f) {
+    if (!q.city) return [];
+    const queries = [`${q1(q)} studio`, keywordsFor(q.domain)[1] || "coworking", "run club"];
+    const out = [];
+    for (const text of queries) {
+      const j = await getJSON(f, "https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        headers: { ...UA, "Content-Type": "application/json", "X-Goog-Api-Key": process.env.GOOGLE_PLACES_KEY, "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.googleMapsUri,places.websiteUri,places.nationalPhoneNumber,places.primaryTypeDisplayName" },
+        body: JSON.stringify({ textQuery: `${text} in ${q.city}`, pageSize: 5 }),
+      });
+      for (const p of j.places || [])
+        out.push({ type: "place", name: p.displayName?.text, role: p.primaryTypeDisplayName?.text || text, org: "", location: p.formattedAddress, address: p.formattedAddress, url: https(p.websiteUri) || p.googleMapsUri, site: https(p.websiteUri), email: null, phone: p.nationalPhoneNumber || null, source: "Google Places", sourceUrl: p.googleMapsUri });
+    }
+    return out;
+  },
+};
+const vimeo = {
+  id: "vimeo",
+  label: "Vimeo",
+  kind: "people",
+  key: "VIMEO_TOKEN",
+  about: "Directors, cinematographers and editors who just posted a short or a reel.",
+  async run(q, f) {
+    const j = await getJSON(f, `https://api.vimeo.com/videos?sort=date&per_page=12&query=${encodeURIComponent([q.name || q1(q), q.name ? "" : q.city].filter(Boolean).join(" "))}`, { headers: { ...UA, Authorization: `Bearer ${process.env.VIMEO_TOKEN}` } });
+    return (j.data || []).map((v) => ({
+      type: "person",
+      name: v.user?.name,
+      role: `Posted “${v.name}”`,
+      org: "",
+      location: v.user?.location || "",
+      url: https(v.user?.link),
+      email: null,
+      source: "Vimeo",
+      sourceUrl: https(v.link),
+      why: `New work on Vimeo · ${String(v.created_time || "").slice(0, 10)}`,
+    }));
+  },
+};
+const apollo = {
+  id: "apollo",
+  label: "Apollo",
+  kind: "people",
+  key: "APOLLO_KEY",
+  about: "People by role and city from a licensed contact database, with work emails.",
+  async run(q, f) {
+    const j = await getJSON(f, "https://api.apollo.io/api/v1/mixed_people/search", {
+      method: "POST",
+      headers: { ...UA, "Content-Type": "application/json", "X-Api-Key": process.env.APOLLO_KEY },
+      body: JSON.stringify({ q_keywords: q.name || q1(q), person_locations: q.city ? [q.city] : [], per_page: 8 }),
+    });
+    return (j.people || []).map((p) => ({ type: "person", name: p.name, role: p.title || "", org: p.organization?.name || "", location: [p.city, p.state].filter(Boolean).join(", "), url: https(p.linkedin_url) || https(p.organization?.website_url), email: p.email || null, source: "Apollo", sourceUrl: https(p.linkedin_url) || https(p.organization?.website_url), why: "Licensed contact data" }));
+  },
+};
+const pdl = {
+  id: "pdl",
+  label: "People Data Labs",
+  kind: "people",
+  key: "PDL_KEY",
+  about: "People by job, industry and city. Licensed for use inside apps.",
+  async run(q, f) {
+    const kw = String(q.name || q1(q)).replace(/'/g, "");
+    const city = String(q.city || "").split(",")[0].replace(/'/g, "").toLowerCase();
+    const sql = q.name ? `SELECT * FROM person WHERE full_name='${kw.toLowerCase()}'` : `SELECT * FROM person WHERE job_title LIKE '%${kw.toLowerCase()}%'${city ? ` AND location_locality='${city}'` : ""}`;
+    const j = await getJSON(f, `https://api.peopledatalabs.com/v5/person/search?size=8&sql=${encodeURIComponent(sql)}`, { headers: { ...UA, "X-Api-Key": process.env.PDL_KEY } });
+    return (j.data || []).map((p) => {
+      const li = p.linkedin_url ? `https://${String(p.linkedin_url).replace(/^https?:\/\//, "")}` : null;
+      return { type: "person", name: p.full_name, role: p.job_title || "", org: p.job_company_name || "", location: p.location_name || "", url: li, email: p.work_email || null, source: "People Data Labs", sourceUrl: li, why: "Licensed contact data" };
+    });
+  },
+};
+const arxiv = {
+  id: "arxiv",
+  label: "arXiv",
+  kind: "people",
+  about: "Researchers whose paper came out this week. Nobody emails on day one, so you will be the first.",
+  async run(q, f) {
+    const r = await f(`https://export.arxiv.org/api/query?sortBy=submittedDate&max_results=8&search_query=${encodeURIComponent(`all:${q.name || q1(q)}`)}`, { headers: UA, signal: T() });
+    if (!r.ok) throw Error(`arxiv ${r.status}`);
+    const xml = await r.text();
+    return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => {
+      const pick = (t) => (e.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)) || [])[1]?.replace(/\s+/g, " ").trim() || "";
+      const link = (e.match(/<id>(https?:\/\/arxiv\.org\/abs\/[^<]+)<\/id>/) || [])[1]?.replace("http:", "https:");
+      return { type: "person", name: pick("name"), role: `Author of “${pick("title")}”`, org: "", location: "", url: link, email: null, source: "arXiv", sourceUrl: link, why: `Published ${pick("published").slice(0, 10)}` };
+    });
+  },
+};
+const reddit = {
+  id: "reddit",
+  label: "Reddit",
+  kind: "online",
+  about: "New posts in your city's subreddit: people asking for collaborators, crews and coffee.",
+  async run(q, f) {
+    if (!q.city) return [];
+    const sub = (process.env.REDDIT_SUB || q.city.split(",")[0]).replace(/\s+/g, "");
+    const j = await getJSON(f, `https://www.reddit.com/r/${encodeURIComponent(sub)}/search.json?restrict_sr=1&sort=new&limit=10&q=${encodeURIComponent(q1(q))}`);
+    return (j.data?.children || []).map(({ data: p }) => ({ type: "online", title: p.title, url: `https://www.reddit.com${p.permalink}`, place: `r/${p.subreddit}`, org: "", when: new Date(p.created_utc * 1000).toISOString().slice(0, 10), sourceName: "Reddit", domains: [q.domain] }));
+  },
+};
+const tavily = {
+  id: "tavily",
+  label: "Tavily web search",
+  kind: "online",
+  key: "TAVILY_KEY",
+  about: "Niche conferences, Discord directories, open calls and public contact pages that no feed lists.",
+  async run(q, f) {
+    const j = await getJSON(f, "https://api.tavily.com/search", {
+      method: "POST",
+      headers: { ...UA, "Content-Type": "application/json", Authorization: `Bearer ${process.env.TAVILY_KEY}` },
+      body: JSON.stringify({ query: `${q1(q)} open call OR meetup OR workshop ${q.city || ""} upcoming`, max_results: 8 }),
+    });
+    return (j.results || []).map((x) => ({ type: "online", title: x.title, url: https(x.url), place: new URL(x.url).hostname, org: "", when: "", sourceName: "Tavily", domains: [q.domain] }));
+  },
+};
+
+export const CHANNELS = [osm, places, github, bluesky, mastodon, orcid, openalex, crossref, arxiv, wikidata, stackoverflow, devto, openlibrary, musicbrainz, tmdbPeople, vimeo, hnPeople, youtube, apollo, pdl, devpost, hnJobs, reddit, tavily, seatgeek, predicthq, apify, legistar];
 
 // Channels covered elsewhere, listed so the app can show the full picture.
 export const OTHER_CHANNELS = [
   { id: "claude", label: "Web search (Claude)", kind: "all", key: "ANTHROPIC_API_KEY", about: "Finds named people, venues and tickets on any public page, then re-opens each page to check it." },
+  { id: "gemini", label: "Gemini with Google Search", kind: "all", key: "GEMINI_API_KEY", about: "Clover's brain and quest scout on Gemini. Reads flyers and screenshots. Every page it cites is re-opened and checked." },
   { id: "ticketmaster", label: "Ticketmaster", kind: "events", key: "TICKETMASTER_KEY", about: "Concerts and shows with venue, time and price." },
   { id: "ical", label: "Library, museum, university and venue calendars", kind: "events", about: "Any public iCal feed: LibCal, Localist, WordPress event calendars, Google Calendar, Meetup groups and Luma calendars." },
   { id: "grants", label: "Grants.gov", kind: "online", about: "Federal grants and fellowships, including arts and humanities." },

@@ -1,4 +1,5 @@
 // App shell, Today, quest detail, check-in, win logging, Clover chat.
+import { bumpTest, openSnap, openLibrary } from "./library.js";
 import { ensurePlan, isRest, setRest } from "./plan.js";
 import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
@@ -198,7 +199,7 @@ function renderToday(v) {
   ${rest ? restCard() : ""}
   ${
     rest
-      ? followCard() + wrappedCard() + `<button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button>`
+      ? followCard() + wrappedCard() + `<div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button><button class="pill" id="libBtn">${icon("compass")} All channels</button></div>`
       : `
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
@@ -207,7 +208,7 @@ function renderToday(v) {
     <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
   </section>
   ${wrappedCard()}
-  <button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button>
+  <div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button><button class="pill" id="libBtn">${icon("compass")} All channels</button></div>
   <section class="hand" aria-label="Today's quest cards">
     ${cards.length ? cards.map((c, k) => questCard(c, k)).join("") : `<div class="dealing"><div class="deck"><i></i><i></i><i></i></div><p>Dealing your cards…</p></div>`}
   </section>`
@@ -311,6 +312,8 @@ function wireToday(v, cards) {
   }
   $("#wrapOpen", v) && ($("#wrapOpen", v).onclick = () => openWrapped(today()));
   $("#logTodayBtn", v) && ($("#logTodayBtn", v).onclick = () => openLogDay(today(), () => rerender()));
+  $("#snapBtn", v) && ($("#snapBtn", v).onclick = () => openSnap());
+  $("#libBtn", v) && ($("#libBtn", v).onclick = () => openLibrary());
   $("[data-go=calendar]", v) &&
     ($("[data-go=calendar]", v).onclick = () => go("calendar"));
   $(".avatar", v).onclick = () => openProfile();
@@ -570,6 +573,7 @@ export function markDone(id) {
           (p.warmth = Math.min(5, (p.warmth || 1) + 1)));
     }
     (s.feedback[qq.kind] ||= { done: 0, skipped: 0, wins: 0 }).done++;
+    bumpTest(s, qq.channelId, "attempts");
     leveled = addXP(s, gain);
     const b = (k) => award(s, k) && badges.push(k);
     b("first_seed");

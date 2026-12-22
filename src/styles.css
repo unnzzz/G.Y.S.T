@@ -3449,6 +3449,7 @@ body.night {
   background-attachment: fixed;
 }
 body.night .card,
+body.night .chCard,
 body.night .stat,
 body.night .bed,
 body.night .ledgerStats div,
@@ -5640,3 +5641,255 @@ body.night *::-webkit-scrollbar-thumb { background: #ffffff2e; background-clip: 
 .debrief .feels svg { width: 28px; height: 28px; }
 .xpHint { font-size: 12px; opacity: .85; margin-left: 6px; }
 .debrief .textBtn.wide { display: block; width: 100%; margin-top: 6px; }
+
+/* ---------- Channel library, channel tests, snap a flyer ---------- */
+.todayTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.todayTools .logTodayBtn {
+  margin: 0;
+}
+.libHead {
+  margin-bottom: 14px;
+}
+.libHead h2 em,
+.snapSheet h2 em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+}
+.libTypes {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin: 10px -4px 14px;
+  padding: 2px 4px 6px;
+  scrollbar-width: none;
+}
+.libTypes .chip {
+  flex: none;
+}
+.chip.on {
+  background: var(--ink);
+  color: #fff;
+}
+.libGroup {
+  margin-bottom: 18px;
+}
+.libGroup .mini small {
+  opacity: 0.55;
+  font-weight: 600;
+}
+.libGroup > .tiny {
+  margin: -2px 0 10px;
+}
+.chCard {
+  background: #fff;
+  border-radius: 20px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+  animation: rise 0.45s var(--curve) both;
+}
+.chCard > b {
+  display: block;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.chCard > p {
+  color: var(--ink2);
+  font-size: 14.5px;
+  margin: 2px 0 6px;
+}
+.chCard details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.chCard details .tiny {
+  margin: 4px 0 2px;
+}
+.chTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.chMove {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.chMove .ic {
+  width: 14px;
+  height: 14px;
+}
+.chSrc {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--cream);
+}
+.chSrc.s-live {
+  background: #e2fff1;
+}
+.chSrc.s-snap {
+  background: #fff0e6;
+}
+.chSrc.s-search {
+  background: #efe6ff;
+}
+.chBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.tag.good {
+  background: #d9f8e8;
+}
+.tag.bad {
+  background: #ffe1dc;
+}
+.ecoCard summary {
+  cursor: pointer;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.ecoCard summary::-webkit-details-marker {
+  display: none;
+}
+.ecoCard summary small {
+  color: var(--ink2);
+}
+.eco {
+  margin: 12px 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+}
+.eco li span {
+  display: block;
+  color: var(--ink2);
+  font-size: 14.5px;
+}
+.eco .textBtn {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+}
+.testsCard .tRow {
+  border-top: 1.5px solid var(--line);
+  padding: 12px 0 4px;
+}
+.tTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.tMeters {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0 4px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.tMeters b {
+  display: block;
+  font-size: 22px;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+}
+.tDays {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--cream);
+  overflow: hidden;
+}
+.tDays i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--butter), var(--peach));
+}
+.testsCard .chips {
+  margin: 8px 0 6px;
+}
+.testsCard .btn {
+  margin-top: 10px;
+}
+.tDone {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.tDone small {
+  display: block;
+  color: var(--ink2);
+}
+.snapDrop {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 26px 16px;
+  border-radius: var(--r);
+  border: 2px dashed #2e1f4733;
+  background: linear-gradient(135deg, #fff7e8, #f4ecff);
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.3s var(--spring);
+}
+.snapDrop:active {
+  transform: scale(0.98);
+}
+.snapDrop.on {
+  border-style: solid;
+  border-color: var(--mint);
+}
+.snapDrop .ic {
+  width: 30px;
+  height: 30px;
+}
+.snapDrop small {
+  color: var(--ink2);
+}
+.orLine {
+  text-align: center;
+  color: var(--ink2);
+  font-size: 13px;
+  margin: 12px 0;
+}
+.snapSheet .btn {
+  margin: 4px 0 16px;
+}
+.scen {
+  margin: 6px 0 8px;
+}
+.libGroup .mini {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.libGroup .mini .ic {
+  width: 18px;
+  height: 18px;
+}

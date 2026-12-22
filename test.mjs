@@ -357,6 +357,39 @@ assert.ok(await page.locator(".surfCard .surfBars .sb").count() === 4, "luck sur
 await shot("progress");
 assert.ok((await page.locator(".hist .win").count()) >= 1);
 assert.equal(await page.locator(".pStat b").nth(1).textContent(), "1");
+// Channel library and a 3-week test
+await page.click(".testsCard [data-lib]");
+await wait(700);
+assert.ok((await page.locator(".libSheet .chCard").count()) > 5, "library lists channels for the goal");
+await shot("library");
+await page.click('.libTypes [data-f="all"]');
+await wait(300);
+assert.ok((await page.locator(".libSheet .chCard").count()) >= 100, "all playbook channels listed");
+await page.fill("#libQ", "screening");
+await wait(300);
+await shot("library-search");
+await page.fill("#libQ", "");
+await page.locator(".libSheet [data-t]").first().click();
+await wait(500);
+await page.keyboard.press("Escape");
+await wait(700);
+assert.equal(await page.locator(".testsCard .tRow").count(), 1, "test started");
+await page.click(".testsCard [data-tc]");
+await wait(300);
+await shot("channel-test");
+// Snap a flyer (no AI here: falls back to saving the link)
+await page.click('[data-tab="today"]');
+await wait(500);
+await page.click("#snapBtn");
+await wait(600);
+await page.fill("#snapUrl", "https://example.com/event");
+await page.click("#snapGo");
+await wait(1200);
+await shot("snap");
+await page.keyboard.press("Escape");
+await wait(500);
+await page.click('[data-tab="progress"]');
+await wait(500);
 // Board
 await page.click('[data-tab="board"]');
 await wait(500);
@@ -571,7 +604,7 @@ await page.click("#mvGo");
 await wait(500);
 assert.ok(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("gyst.v2")).quests).some((q) => q.manual && /festival programmer/.test(q.title))));
 // Rest day toggle
-await page.locator(".calDay:not(.out):not(.rest)").nth(22).click();
+await page.locator(".calDay:not(.out):not(.rest)").last().click();
 await page.click("#togRest");
 await wait(900);
 assert.ok((await page.locator(".calDay.rest.sel").count()) === 1);

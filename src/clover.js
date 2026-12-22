@@ -1,5 +1,6 @@
 // Clover: the mascot and the assistant. Local intent rules always work offline;
 // when the server has an Anthropic key, Claude answers and proposes the same actions.
+import { bumpTest } from "./library.js";
 import { streak } from "./streaks.js";
 import { setRest } from "./plan.js";
 import { autoBold } from "./engine.js";
@@ -89,6 +90,7 @@ export function apply(action) {
         });
         if (seed?.kind)
           (s.feedback[seed.kind] ||= { done: 0, skipped: 0, wins: 0 }).wins++;
+        if (seed?.questId) bumpTest(s, s.quests[seed.questId]?.channelId, "convos");
         addXP(s, XP.win);
         award(s, "first_win");
         note = seed ? `Win traced to “${esc(seed.text)}”` : "Win logged";

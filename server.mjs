@@ -2,9 +2,10 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem } from "./server/clover.mjs";
+import { pageText } from "./server/verify.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
-import { icalFeed, configuredFeeds } from "./server/ical.mjs";
+import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
 // Single-instance beta server. Keep its private data directory outside dist.
 import http from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -188,7 +189,7 @@ http
         res.writeHead(204);
         return res.end();
       }
-      if (pathname === "/api/status") return json({ community: true, ai });
+      if (pathname === "/api/status") return json({ community: true, ai, brain: aiName() });
       if (pathname === "/api/events") return json(events());
       if (pathname === "/api/jobs")
         return json(Date.now() - received < 86400000 ? jobs : []);
@@ -242,6 +243,39 @@ http
         const site = (url.searchParams.get("url") || "").trim().slice(0, 300);
         if (!site) return json({ items: [], pages: [] });
         return json(await placeContacts(site));
+      }
+      // Snap a flyer or paste a link: read it into events (needs Gemini or Claude).
+      if (pathname === "/api/read" && req.method === "POST") {
+        if (!ai) return json({ items: [], error: "no-ai" });
+        const ip = req.socket.remoteAddress;
+        const n = (counts.get("r" + ip) || 0) + 1;
+        counts.set("r" + ip, n);
+        if (n > 30 || remaining <= 0) return json({ items: [], error: "slow down" });
+        remaining--;
+        let raw = "";
+        req.setEncoding("utf8");
+        for await (const c of req) {
+          raw += c;
+          if (raw.length > 8e6) throw Error();
+        }
+        const body = JSON.parse(raw || "{}");
+        let text = "";
+        const link = typeof body.url === "string" ? body.url.trim().slice(0, 400) : "";
+        if (link) {
+          const u = await safeUrl(link);
+          if (!u) return json({ items: [], error: "Use a public https link." });
+          const r = await fetch(u, { signal: AbortSignal.timeout(9000), headers: { "User-Agent": "GYST/1.0" } }).catch(() => null);
+          if (r?.ok) text = pageText((await r.text()).slice(0, 400000));
+        }
+        const image = body.image && typeof body.image.data === "string" ? { data: body.image.data, mime: String(body.image.mime || "") } : null;
+        if (!image && !text) return json({ items: [], error: "Couldn’t open that page. Try a screenshot instead." });
+        return json({ items: await readFlyer({ image, text, url: link, city: String(body.city || "") }) });
+      }
+      if (pathname === "/api/ecosystem" && req.method === "POST") {
+        if (!ai || remaining <= 0) return json({ rows: [] });
+        remaining--;
+        const body = JSON.parse((await readBody(req)) || "{}");
+        return json({ rows: await ecosystem({ goal: body.goal, city: body.city }) });
       }
       if (pathname === "/api/film") return json({ items: await tmdbSearch((url.searchParams.get("q") || "").slice(0, 80)) });
       if (pathname === "/api/match" || ((pathname === "/api/clover" || pathname === "/api/breakdown" || pathname === "/api/goals" || pathname === "/api/scout") && ai)) {

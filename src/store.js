@@ -71,6 +71,7 @@ const blank = () => ({
   feedback: {}, // kind -> {done, skipped, wins}
   lastLetter: 0,
   networks: {}, // source -> {at, count} or GitHub details
+  tests: [], // 3-week channel tests: {id, chId, name, start, attempts, convos, endedAt?, result?}
 });
 
 let state = load();
