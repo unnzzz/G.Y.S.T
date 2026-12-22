@@ -1,6 +1,4 @@
 import "@fontsource-variable/dm-sans";
-import "@fontsource-variable/fraunces";
-import "@fontsource-variable/fraunces/wght-italic.css";
 import "./styles.css";
 import { get } from "./store.js";
 import { startOnboarding } from "./onboarding.js";

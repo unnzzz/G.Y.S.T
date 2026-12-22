@@ -62,7 +62,7 @@ export function testsCard(s = get()) {
   };
   return `<section class="card testsCard">
     <h3>${icon("target")} Channel tests</h3>
-    <p class="sub">${live.length ? "Give each channel three weeks. Count tries and real conversations, then keep, tweak or drop it." : "Pick a channel from the library and test it for three weeks. Your numbers decide whether it stays."}</p>
+    <p class="sub">${live.length ? "Three weeks each, then keep, tweak or drop it." : "Test a channel for three weeks and let the numbers decide."}</p>
     ${live.map(row).join("")}
     ${ended.length ? `<h4 class="mini">Finished</h4><ul class="tDone">${ended.map((t) => `<li><b>${esc(t.name)}</b><small>${t.attempts || 0} tries · ${t.convos || 0} conversations · ${esc(t.result || "")}</small></li>`).join("")}</ul>` : ""}
     <button class="btn ghost wide" data-lib>${icon("compass")} Open the channel library</button>
@@ -107,8 +107,8 @@ export function openLibrary({ onClose } = {}) {
   const eco = ecosystem[lane] || ecosystem.all;
   const { el, close } = sheet(
     `<div class="libSheet">
-      <div class="libHead"><p class="eyebrow">${icon("compass")} Channel library</p><h2>Every way luck <em>finds you</em></h2>
-      <p class="sub">${channels.length} channels in seven kinds. Make any one a quest for today, or test it for three weeks.</p></div>
+      <div class="libHead"><h2>Channels</h2>
+      <p class="sub">${channels.length} ways to meet people and find work. Quest one today or test it for three weeks.</p></div>
       <label class="field withIcon">${icon("search")}<input id="libQ" type="search" placeholder="Search: screenings, Discord, grants, run club…" /></label>
       <div class="chips libTypes" role="tablist">
         <button class="chip on" data-f="mine">${icon("star")} For my goal</button>
@@ -200,8 +200,8 @@ async function shrink(file) {
 export function openSnap() {
   const { el, close } = sheet(
     `<div class="snapSheet">
-      <div class="libHead"><p class="eyebrow">${icon("camera")} Snap a flyer</p><h2>Saw something <em>lucky?</em></h2>
-      <p class="sub">A poster on a café corkboard, a screenshot of a story, an event page. Clover reads it and turns it into a quest with the date on your calendar.</p></div>
+      <div class="libHead"><h2>Snap a flyer</h2>
+      <p class="sub">Clover reads a poster, screenshot or event page and turns it into a quest.</p></div>
       <label class="snapDrop"><input type="file" accept="image/*" capture="environment" id="snapFile" hidden />${icon("camera")}<b>Take or choose a photo</b><small>Flyers, posters, screenshots</small></label>
       <p class="orLine"><span>or</span></p>
       <label class="field withIcon">${icon("link")}<input id="snapUrl" type="url" placeholder="Paste an event link" /></label>

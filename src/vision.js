@@ -61,7 +61,7 @@ export function renderVision(v) {
   const pins = [...s.pins].sort((a, b) => b.at - a.at);
   const doneFor = (p) => Object.values(s.quests).filter((q) => q.pinId === p.id && q.status === "done").length;
   v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">Vision board</p><h1>See it. Say it. <em>Do it.</em></h1><p class="sub">Pin what you want, write it as if it's already true, and look at it every day. Each goal keeps a plan, so it turns into quests.</p></header>
+  <header class="pageHead"><h1>Vision board</h1><p class="sub">What you want, and the plan that turns it into quests.</p></header>
   <section class="card callIn">
     <p class="eyebrow">Today I'm calling in…</p>
     <div class="ciRow"><input id="ciIn" maxlength="140" value="${esc(m[today()] || "")}" placeholder="${esc(starters(s)[0])}" aria-label="What I'm calling in today"><button class="btn primary" id="ciSave">${m[today()] ? "Update" : "Save"}</button></div>

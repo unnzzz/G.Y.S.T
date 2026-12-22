@@ -299,8 +299,7 @@ const VIEWS = {
   hello: () => `
   <div class="ob hello">
     <div class="helloArt"><div class="helloGlow"></div><div class="helloClover">${cloverSVG("happy", 190)}</div></div>
-    <p class="eyebrow">${icon("spark")} Get your shit together</p>
-    <h1>Make your own <em>luck.</em></h1>
+    <h1>Make your own luck</h1>
     <p class="lede">I'm Clover. Each morning I deal you 3 small quests that put you in more rooms, in front of more people, with the prep already done.</p>
     <div class="helloMeta"><span>${icon("clock")} 60 seconds</span><span>${icon("tap")} 7 taps</span><span>${icon("lock")} Stays on your device</span></div>
     <footer class="obFoot"><button class="btn primary next big">Let's make some luck ${icon("arrow")}</button></footer>

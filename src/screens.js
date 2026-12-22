@@ -126,7 +126,7 @@ export function renderCalendar(v) {
     (q) => q.status === "done" && q.doneAt > Date.now() - 30 * DAY,
   ).length;
   v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">Calendar</p><h1>Every <em>quest</em></h1><p class="sub">The next 30 days, planned for you. Clover re-plans the days ahead when you finish quests, add people or change your goal. Days you edit stay as you set them.</p></header>
+  <header class="pageHead"><h1>Calendar</h1><p class="sub">Your next 30 days. Days you edit stay as you set them.</p></header>
   <div class="segTabs"><button data-go="today">Today</button><button class="on">Calendar</button></div>
   <div class="calTools"><div class="viewSwitch" role="group" aria-label="Calendar view">${[["day", "Day"], ["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button data-cm="${k}" class="${mode === k ? "on" : ""}" aria-pressed="${mode === k}">${l}</button>`).join("")}</div><button class="pill strong" id="logToday">${icon("camera")} Log today</button></div>
   ${mode === "week" ? weekHTML(sel, s) : mode === "day" ? dayHTML(sel, s) : ""}
@@ -323,7 +323,7 @@ export function renderProgress(v) {
     .slice(0, 20);
   const seedText = (id) => s.ledger.find((e) => e.id === id)?.text;
   v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">Progress</p><h1>What's <em>working</em></h1><p class="sub">Every quest you finish is logged here. When something good comes back, a reply, an invite or a gig, log it and link it to the quest that caused it. Clover then deals more of what works for you.</p></header>
+  <header class="pageHead"><h1>Progress</h1><p class="sub">What you did, and what came back from it.</p></header>
   <section class="pStats">
     <div class="pStat"><b>${done.filter((e) => e.at > since).length}</b><small>Quests done<br>last 30 days</small></div>
     <div class="pStat"><b>${wins.length}</b><small>Things that<br>came back</small></div>
@@ -455,7 +455,7 @@ export function renderPeople(v) {
     new: s.people.filter((p) => !p.lastContact).length,
   };
   v.innerHTML = `
-  <header class="pageHead"><p class="eyebrow">People</p><h1>Your <em>network</em></h1><p class="sub">Everyone you've met or imported. People in your field come first. Tap someone for a ready-written note.</p></header>
+  <header class="pageHead"><h1>People</h1><p class="sub">Tap someone for a ready-written note.</p></header>
   <div class="peopleBar">
     <label class="search">${icon("people")}<input id="pq" placeholder="Search name, role, where you met" value="${esc(renderPeople.q || "")}"></label>
     <button class="btn primary" id="addP">${icon("plus")} Add</button>

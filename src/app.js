@@ -245,8 +245,7 @@ function restCard() {
   const pins = s.pins.slice(0, 3);
   const saved = s.manifest?.[today()];
   return `<section class="card restDay">
-    <p class="eyebrow">${icon("moon")} Rest day</p>
-    <h3>No quests today. <em>Just manifest.</em></h3>
+    <h3>Rest day</h3>
     <p class="sub">Rest counts for your streak. Spend two minutes with your vision board and say what you are calling in.</p>
     ${pins.length ? `<div class="restPins">${pins.map((x) => `<div class="polaroid mini">${x.img ? `<img src="${x.img}" alt="">` : `<span class="pq">“${esc(x.wish)}”</span>`}</div>`).join("")}</div>` : `<p class="tiny">Your vision board is empty. Add a pin to see it here.</p>`}
     <label class="field"><span>What am I calling in today?</span><input id="mfIn" maxlength="140" value="${esc(saved || "")}" placeholder="${esc(pins[0]?.wish || "One sentence, present tense")}"></label>
