@@ -86,7 +86,7 @@ const body = (sl) => {
     return `<p class="wEye">${esc(sl.eyebrow)}</p><div class="wPics n${sl.photos.length}">${sl.photos.map((p, i) => `<img src="${esc(p.src)}" alt="" style="--r:${(i % 2 ? 1 : -1) * (2 + i)}deg;--d:${i * 0.12}s">`).join("")}</div><h2 class="wBig">${esc(sl.big)}</h2>`;
   if (sl.k === "note") return `<p class="wEye">${esc(sl.eyebrow)}</p><blockquote class="wQuote">“${esc(sl.quote)}”</blockquote>`;
   return `<p class="wEye">${esc(sl.eyebrow)}</p>${n}<h2 class="wBig ${sl.k === "bold" ? "wTitle" : ""}">${esc(sl.big)}</h2>${sl.sub ? `<p class="wSub">${esc(sl.sub)}</p>` : ""}${
-    sl.share ? `<div class="wActs"><button class="btn coral" id="wShare">${icon("share")} Share my day</button><button class="textBtn" id="wClose2">Close</button></div>` : ""
+    sl.share ? `<div class="wActs"><button class="btn coral" id="wShare">${icon("share")} ${esc(sl.shareLabel || "Share my day")}</button><button class="textBtn" id="wClose2">Close</button></div>` : ""
   }`;
 };
 
@@ -101,14 +101,19 @@ export function openWrapped(day = today(), { auto = false } = {}) {
     return false;
   }
   set((x) => void ((x.wrapped ||= {})[day] = Date.now()));
-  const slides = slidesFor(st);
+  return playStory(slidesFor(st), shareText(st), "Your day, wrapped", "Share my day");
+}
+
+// Plays any list of slides as a full-screen story. The last slide (share: true) has a share button.
+export function playStory(slides, text, label = "Your story", shareLabel = "Share") {
+  slides = slides.map((x) => (x.share ? { ...x, shareLabel } : x));
   const SEC = 5;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wrap = document.createElement("div");
   wrap.className = "wrapStory";
   wrap.setAttribute("role", "dialog");
   wrap.setAttribute("aria-modal", "true");
-  wrap.setAttribute("aria-label", "Your day, wrapped");
+  wrap.setAttribute("aria-label", label);
   wrap.innerHTML = `<div class="wBars">${slides.map(() => `<i><b></b></i>`).join("")}</div>
     <button class="iconBtn wX" aria-label="Close">${icon("close")}</button>
     <div class="wStage" id="wStage"></div>
@@ -153,7 +158,6 @@ export function openWrapped(day = today(), { auto = false } = {}) {
     stage.innerHTML = `<div class="wIn">${body(sl)}</div>`;
     $$(".wNum", stage).forEach(countUp);
     $("#wShare", stage) && ($("#wShare", stage).onclick = async () => {
-      const text = shareText(st);
       try {
         if (navigator.share) await navigator.share({ text });
         else {

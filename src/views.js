@@ -44,6 +44,9 @@ import {
 } from "./ui.js";
 import { go, rerender, openWin, openQuest } from "./app.js";
 import { scheduleReminders, clearOpportunityCache } from "./data.js";
+import { privacyHTML, wirePrivacy } from "./privacy.js";
+import { openPause } from "./care.js";
+import { ensurePlan } from "./plan.js";
 import { networkRows, wireNetworks } from "./networks.js";
 import { aboutPane, wireAbout as wireAboutMe } from "./about.js";
 import { loadSample, clearSample } from "./sample.js";
@@ -369,7 +372,7 @@ export function openProfile(pane = "about") {
     ["goal", "target", "Goal"],
     ["prefs", "sliders", "Preferences"],
     ["conn", "link", "Connections"],
-    ["data", "shield", "Your data"],
+    ["data", "shield", "Privacy and data"],
   ];
   const { el, close } = sheet(
     `<div class="set">
@@ -415,7 +418,9 @@ export function openProfile(pane = "about") {
       </div>
       <h3 class="setH">Rhythm</h3>
       <div class="setGroup">
-        ${row("Morning deal", "When your 3 new quests arrive", `<input id="sd" class="setIn time" type="time" value="${p.deliverAt}">`)}
+        ${row("Clover's tone", "How Clover talks to you", seg("tone", [["gentle", "Gentle"], ["hype", "Hype"], ["straight", "Straight"]], p.tone || "gentle"))}
+        ${row("Take a break", get().pausedUntil > new Date().toISOString().slice(0, 10) ? "Paused until " + get().pausedUntil : "Pause a goal or everything. Your streak is safe.", `<button class="btn ghost" id="pauseBtn">${icon("moon")} Pause</button>`)}
+        ${row("Morning deal", "When your new quests arrive", `<input id="sd" class="setIn time" type="time" value="${p.deliverAt}">`)}
         ${row("Rest days", "No quests on these days, only manifesting and your vision board", `<div class="chips restChips">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, k) => `<button class="chip ${(p.restDays ?? [0]).includes(k) ? "on" : ""}" data-rest="${k}" aria-pressed="${(p.restDays ?? [0]).includes(k)}">${d}</button>`).join("")}</div>`)}
       </div>
       <h3 class="setH">Look</h3>
@@ -451,6 +456,7 @@ export function openProfile(pane = "about") {
     </section>
 
     <section class="setPane" data-p="data" ${pane === "data" ? "" : "hidden"}>
+      ${privacyHTML()}
       <h3 class="setH">Sample data</h3>
       <div class="setGroup">
         ${row(s.sampleLoaded ? "Sample data is on" : "Try with sample data", "Fictional people, quests and history for your goal, clearly marked “Sample”.", s.sampleLoaded ? `<button class="btn ghost" id="noSample">${icon("trash")} Remove</button>` : `<button class="btn ghost" id="trySample">${icon("spark")} Add</button>`)}
@@ -461,7 +467,7 @@ export function openProfile(pane = "about") {
         ${row("Rolodex", "Your people as a spreadsheet (CSV)", `<button class="btn ghost" id="rolo">${icon("addressbook")} Export</button>`)}
         ${row("Delete everything", "Removes all quests, people and progress from this device. Can't be undone.", `<button class="btn ghost danger" id="wipe">${icon("trash")} Delete</button>`, "danger")}
       </div>
-      <p class="setP small">Your data stays on this device. Clover drafts; you always press send. Event data from Ticketmaster and campus calendars; film data from TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB).</p>
+      <p class="setP small">Event data from Ticketmaster and campus calendars; film data from TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB).</p>
     </section>
   </div>
   </div>`,
@@ -503,6 +509,7 @@ export function openProfile(pane = "about") {
       st.profile.lane = $("#sl", el).value.trim();
       st.profile.deliverAt = $("#sd", el).value;
       st.profile.theme = segVal("theme");
+      st.profile.tone = segVal("tone") || st.profile.tone;
       st.profile.restDays = $$("[data-rest].on", el).map((b) => +b.dataset.rest);
     });
     const pref = get().profile.theme;
@@ -513,6 +520,8 @@ export function openProfile(pane = "about") {
     );
     scheduleReminders();
   };
+  wirePrivacy(el);
+  $("#pauseBtn", el) && ($("#pauseBtn", el).onclick = () => openPause(() => ensurePlan({ force: true }).then(rerender)));
   $$("[data-rest]", el).forEach((b) => (b.onclick = () => (b.classList.toggle("on"), b.setAttribute("aria-pressed", b.classList.contains("on")), save())));
   ["#sc", "#sd", "#sl"].forEach((q) => ($(q, el).onchange = save));
   $$("[data-find]", el).forEach(

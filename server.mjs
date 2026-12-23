@@ -169,7 +169,19 @@ setInterval(() => {
   remaining = CAP;
 }, 3600000).unref();
 const counts = new Map();
-const researchCache = new Map();
+// Research is shared: the same goal in the same city is researched once a day, and survives restarts,
+// so the second person with a goal gets their quests instantly. Each person's answers still rank
+// and filter what they see on their own device.
+db.exec("CREATE TABLE IF NOT EXISTS research(key TEXT PRIMARY KEY, at INTEGER, items TEXT);CREATE TABLE IF NOT EXISTS feedback(at INTEGER, v TEXT, title TEXT, url TEXT, kind TEXT, niche INTEGER, source TEXT, goal TEXT, city TEXT, note TEXT);");
+const researchCache = {
+  get(key) {
+    const r = db.prepare("SELECT at, items FROM research WHERE key=?").get(key);
+    return r ? { at: r.at, items: JSON.parse(r.items) } : null;
+  },
+  set(key, v) {
+    db.prepare("INSERT OR REPLACE INTO research(key, at, items) VALUES(?,?,?)").run(key, v.at, JSON.stringify(v.items));
+  },
+};
 const calCache = new Map();
 const cityCache = new Map();
 // "Ann Arbor, Michigan, United States" → is this listing in the same city or state (or online)?
@@ -215,6 +227,21 @@ const srv = http
         return json(Date.now() - received < 86400000 ? jobs : []);
       const url = new URL(req.url, "http://localhost");
       // Items the app fetched itself (e.g. the University of Michigan calendar), scored against the goals.
+      // Quest ratings from the app: "great", "meh" (not for me) or "wrong" (wrong info).
+      if (pathname === "/api/feedback" && req.method === "POST") {
+        const b = JSON.parse((await readBody(req)) || "{}");
+        if (!["great", "meh", "wrong"].includes(b.v)) return json({ ok: false });
+        const t = (x, n = 300) => String(x || "").slice(0, n);
+        db.prepare("INSERT INTO feedback VALUES(?,?,?,?,?,?,?,?,?,?)").run(Date.now(), b.v, t(b.title), t(b.url, 600), t(b.kind, 20), b.niche ? 1 : 0, t(b.source, 120), t(b.goal), t(b.city, 80), t(b.note));
+        if (b.v === "wrong") console.log(`[GYST feedback] wrong info: ${t(b.title, 80)} ${t(b.url, 200)} ${t(b.note, 120)}`);
+        return json({ ok: true });
+      }
+      // A quick quality summary for whoever runs the server (only from this machine).
+      if (pathname === "/api/feedback" && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || "")) {
+        const rows = db.prepare("SELECT v, niche, COUNT(*) n FROM feedback WHERE at > ? GROUP BY v, niche").all(Date.now() - 30 * 864e5);
+        const wrong = db.prepare("SELECT at, title, url, note FROM feedback WHERE v='wrong' ORDER BY at DESC LIMIT 30").all();
+        return json({ last30days: rows, wrong });
+      }
       if (pathname === "/api/relevant" && req.method === "POST") {
         const body = JSON.parse((await readBody(req, 400000)) || "{}");
         const items = [].concat(body.items || []).slice(0, 80).filter((x) => x && typeof x.title === "string" && /^https:\/\//.test(x.url || ""));

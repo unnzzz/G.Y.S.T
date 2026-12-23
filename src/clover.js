@@ -87,6 +87,7 @@ export function apply(action) {
           text: action.text,
           from: seed?.id || null,
           kind: seed?.kind,
+          personId: action.personId || null,
         });
         if (seed?.kind)
           (s.feedback[seed.kind] ||= { done: 0, skipped: 0, wins: 0 }).wins++;
@@ -301,6 +302,8 @@ function local(text) {
 
 let remote = null;
 export async function aiStatus() {
+  // Someone who chose "Use GYST without AI" never has anything sent to an AI provider.
+  if (get().profile.aiConsent === false) return false;
   if (remote !== null) return remote;
   try {
     const r = await fetch(apiBase() + "/api/status", {
@@ -402,6 +405,24 @@ export const LINES = {
     "Swapped. Here's another angle.",
   ],
 };
-export const line = (k) =>
-  LINES[k][Math.floor(Math.random() * LINES[k].length)];
+export const line = (k) => {
+  const tone = get().profile.tone;
+  const v = tone && TONE_LINES[k]?.[tone];
+  const list = v || LINES[k];
+  return list[Math.floor(Math.random() * list.length)];
+};
+const TONE_LINES = {
+  dealt: {
+    gentle: ["Here's today. Pick whatever feels doable.", "A few gentle doors to knock on today.", "No rush. One of these is enough."],
+    straight: ["Today's quests.", "Five quests. Do one.", "Here's what to do today."],
+  },
+  done: {
+    gentle: ["That counts. Proud of you.", "Seed planted. Well done.", "Lovely. That's how it grows."],
+    straight: ["Done.", "Logged.", "Good. Next."],
+  },
+  skip: {
+    gentle: ["No stress. Here's another one.", "Swapped. Go easy on yourself."],
+    straight: ["Swapped.", "Here's another."],
+  },
+};
 export { KINDS };

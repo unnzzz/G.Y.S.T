@@ -67,6 +67,12 @@ await wait(700);
 await shot("name");
 await next();
 await wait(500);
+// A plain privacy screen, with a real choice.
+assert.match(await page.locator(".obPage:last-child h2").textContent(), /your data/i);
+assert.equal(await page.locator("#noAI").count(), 1);
+await shot("privacy");
+await next();
+await wait(500);
 // City comes first, with suggestions while typing.
 assert.match(await page.locator(".obPage:last-child h2").textContent(), /based/i);
 await page.locator("#city").fill("");
@@ -91,7 +97,10 @@ await wait(1200);
 assert.ok((await page.locator(".askGoal").count()) >= 3, "questions grouped under each goal");
 assert.match(await page.locator(".askGoal").first().textContent(), /film director/i);
 assert.match(await page.locator(".askQ").first().textContent(), /filmmaking/i, "first, what the goal really is");
+// Two questions per goal show at first; the rest are optional.
+assert.ok(await page.locator(".askQ.later").first().isHidden(), "later questions hidden");
 await page.locator(".askQ").first().locator('.chip[data-o="Directing"]').click();
+await page.locator("#askMore").click();
 await page.locator(".askQ").nth(3).locator('.chip[data-o="Finding the time"]').click();
 await page.locator(".askQ").nth(1).locator("input").fill("Made two shorts");
 await shot("ask");
@@ -111,6 +120,8 @@ const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2
 assert.ok(saved.answers.some((x) => x.goal && /film director/i.test(x.goal)), "answers keep their goal");
 assert.ok(saved.answers.some((x) => /two shorts/i.test(x.a)));
 assert.ok(!saved.questions && !saved.answerMap);
+assert.ok(saved.aiConsent === true, "consent recorded");
+assert.ok(Array.isArray(saved.laterQs) && saved.laterQs.length > 0, "skipped questions saved for later");
 await shot("deal-backs");
 for (const c of await page.locator(".flip").all()) await c.click();
 await wait(1000);
@@ -235,8 +246,12 @@ assert.match(await page.locator(".streakSheet .sunBig b").textContent(), /^[1-9]
 await shot("streak");
 await page.keyboard.press("Escape");
 await wait(400);
-// Daily question
-await page.locator(".question .chip").first().click();
+// Daily question: the first ones are the questions skipped during setup.
+assert.ok((await page.locator(".question h3").textContent()).length > 5);
+if (await page.locator(".question .chip").count()) await page.locator(".question .chip").first().click();
+else (await page.locator(".question form input").fill("Weekends, mostly"), await page.locator(".question form button").click());
+await wait(400);
+assert.match(await page.locator(".question").textContent(), /next quests use this/i);
 await wait(600);
 // No separate check-in: the Log today card replaces it.
 assert.equal(await page.locator("#checkin").count(), 0);
@@ -274,6 +289,18 @@ await typeIn("#winTxt", "Maya replied and invited me to a screening");
 await shot("win");
 await page.click("#saveWin");
 await wait(1500);
+// After a win: the doors-opened feed, with the chain back to the quest that started it.
+assert.ok(await page.locator(".winsFeed").isVisible(), "doors feed opens");
+assert.match(await page.locator(".doorList").textContent(), /Maya replied/);
+assert.ok((await page.locator(".doorList .chain").count()) >= 1, "win traced to its quest");
+await shot("doors");
+await page.keyboard.press("Escape");
+await wait(400);
+assert.match(await page.locator("#doorsOpen").textContent(), /opened in/i);
+await page.click('.stat.luck');
+await wait(500);
+await page.click("#luckGo");
+await wait(900);
 assert.ok(await page.locator(".surfCard .surfBars .sb").count() === 4, "luck surface card shows 4 weeks");
 await shot("progress");
 assert.ok((await page.locator(".hist .win").count()) >= 1);
@@ -617,6 +644,51 @@ if (await page.locator("#letter").count()) {
   await shot("letter");
   await page.keyboard.press("Escape");
 }
+// Rating, snoozing, a low-energy day and pausing.
+await page.click('[data-tab="today"]');
+await wait(600);
+const openCards = page.locator(".qcard:not(.done)");
+if (await openCards.count()) {
+  const before = await openCards.first().locator("h3").textContent();
+  await openCards.first().click();
+  await wait(500);
+  assert.equal(await page.locator(".rateRow [data-rate]").count(), 3, "three rating buttons");
+  await shot("quest-rate");
+  await page.locator('.rateRow [data-rate="meh"]').click();
+  await wait(1200);
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")));
+  assert.ok(Object.values(st.ratings).includes("meh"), "rating saved");
+  assert.notEqual(await page.locator(".qcard").first().locator("h3").textContent(), before, "rated-down quest leaves the hand");
+  // Not today: move to another day.
+  await page.locator(".qcard:not(.done)").first().click();
+  await wait(500);
+  await page.click("#notToday");
+  await wait(400);
+  assert.equal(await page.locator("[data-sn]").count(), 3);
+  await shot("snooze");
+  await page.locator("[data-sn]").first().click();
+  await wait(1200);
+  const st2 = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")));
+  assert.ok(Object.keys(st2.snoozed).length >= 1, "snoozed");
+  // Low-energy day swaps untouched cards for gentle ones, and can be undone.
+  await page.click("#lowGo");
+  await wait(600);
+  assert.ok((await page.locator(".qcard", { hasText: /thank-you|walk|one line|Save “|work you love/i }).count()) >= 1, "gentle quests");
+  await shot("low-energy");
+  await page.click("#lowUndo");
+  await wait(600);
+  assert.equal(await page.locator(".qcard", { hasText: /10-minute walk/ }).count(), 0, "undo brings the quests back");
+}
+await page.click("#pauseGo");
+await wait(400);
+await page.locator("[data-pa]").first().click();
+await wait(900);
+assert.match(await page.locator(".paused").textContent(), /paused/i);
+await shot("paused");
+await page.click("#unpause");
+await wait(900);
+assert.equal(await page.locator(".paused").count(), 0);
+
 // Night
 await page.evaluate(() => document.body.classList.add("night"));
 await page.click('[data-tab="today"]');

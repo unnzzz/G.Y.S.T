@@ -8,6 +8,8 @@ import { openLogDay, unlogged, useMarkDone } from "./daylog.js";
 import { openSaved } from "./saved.js";
 import { postHTML, wirePost, notesHTML, wireNotes, notesCount, openDebrief } from "./questnotes.js";
 import { openWrapped, wrappedCard } from "./wrapped.js";
+import { winsCard, openWins, monthCard, openMonth, monthFrom } from "./wins.js";
+import { rateHTML, rate, snooze, snoozeOptions, lowEnergy, undoLowEnergy, isLowDay, pausedCard, pauseAll, openPause, rememberLine } from "./care.js";
 import {
   get,
   set,
@@ -96,7 +98,11 @@ export function startApp(el) {
   if (location.hash === "#log") setTimeout(() => window.dispatchEvent(new Event("gyst:log")), 400);
   if (native)
     import("@capacitor/local-notifications").then(({ LocalNotifications }) =>
-      LocalNotifications.addListener("localNotificationActionPerformed", (e) => e.notification?.extra?.open === "log" && window.dispatchEvent(new Event("gyst:log"))),
+      LocalNotifications.addListener("localNotificationActionPerformed", (e) => {
+        const x = e.notification?.extra || {};
+        if (x.open === "log") window.dispatchEvent(new Event("gyst:log"));
+        if (x.open === "quest" && x.id) setTimeout(() => openQuest(x.id), 300);
+      }),
     ).catch(() => {});
   // Find real people, places and tickets for today's cards in the background.
   aiStatus().then(
@@ -153,7 +159,7 @@ function theme() {
 // Research runs in the background; when it lands, re-plan the days around what it found.
 window.addEventListener("gyst:research", async (e) => {
   if (!document.querySelector("#view")) return; // still onboarding
-  if (e.detail?.done) await ensurePlan({ force: true });
+  if (e.detail?.done) (await ensurePlan({ force: true }), scheduleReminders());
   if (tab === "today" || tab === "calendar") rerender();
 });
 
@@ -215,10 +221,10 @@ function renderToday(v) {
 
   ${pin && !rest ? `<section class="manifest"><div class="polaroid mini" style="--r:-3deg">${pin.img ? `<img src="${pin.img}" alt="">` : `<span class="pq">“${esc(pin.wish)}”</span>`}<i class="washi"></i></div><div class="mmBody"><p class="eyebrow">Morning moment · 30 sec</p><b>${esc(pin.wish)}</b><p class="sub">${s.manifest?.[today()] ? "Counted for today. Nice." : "Picture it as already true for 30 seconds."}</p><div class="mmActs">${s.manifest?.[today()] ? "" : `<button class="btn primary sm" id="mmDone">${icon("check")} I pictured it</button>`}<button class="pill sm" id="mmBoard">Vision board</button></div></div></section>` : ""}
 
-  ${rest ? restCard() : ""}
+  ${rest ? pausedCard() || restCard() : ""}
   ${
     rest
-      ? followCard() + wrappedCard() + logCard(evening) + todayTools()
+      ? followCard() + wrappedCard() + monthCard() + winsCard() + logCard(evening) + todayTools()
       : `
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
@@ -226,10 +232,12 @@ function renderToday(v) {
     <div><h2>Today's <em>deal</em></h2><p class="sub">${cards.length && doneN === cards.length ? "Full house. Legend." : doneN ? `${doneN} of ${cards.length} done. Keep rolling.` : line("dealt")}</p></div>
     <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
   </section>
-  ${wrappedCard()}
+  ${wrappedCard()}${monthCard()}
   <section class="hand" aria-label="Today's quest cards">
     ${cards.length ? cards.map((c, k) => questCard(c, k)).join("") : emptyDeal()}
   </section>
+  ${cards.some((c) => c.status === "open") || isLowDay() ? `<div class="lowRow">${isLowDay() ? `<button class="textBtn" id="lowUndo">${icon("bolt")} Feeling better? Bring back today's quests</button>` : `<button class="textBtn" id="lowGo">${icon("moon")} Low on energy today? Swap in gentle quests</button>`}<button class="textBtn" id="pauseGo">Take a break</button></div>` : ""}
+  ${winsCard()}
   ${logCard(evening)}
   ${todayTools()}`
   }
@@ -239,7 +247,7 @@ function renderToday(v) {
     <h3>${esc(q.q)}</h3>
     ${
       answered
-        ? `<p class="ans">“${esc(answered.a)}”</p><p class="sub">${icon("check")} Turned into a quest. Nice.</p>`
+        ? `<p class="ans">“${esc(answered.a)}”</p><p class="sub">${icon("check")} Thanks. Your next quests use this.</p>`
         : `
     <div class="chips">${q.chips.map((c) => `<button class="chip" data-a="${esc(c)}">${esc(c)}</button>`).join("")}</div>
     <form class="inline"><input placeholder="Or type your answer" maxlength="140" aria-label="Your answer"><button class="iconBtn" aria-label="Send">${icon("send")}</button></form>`
@@ -314,7 +322,7 @@ function questCard(q, k) {
     <img src="./${art}.webp" alt="" class="orb" draggable="false">
     <div class="kind">${icon(KINDS[q.kind]?.icon || "spark")} ${KINDS[q.kind]?.label || ""}${q.source ? ` · <span class="live">● Live</span>` : ""}${q.price ? ` <span class="price ${q.price.toLowerCase()}">${q.price}</span>` : ""}${q.goalText && (get().profile.goals || []).length > 1 ? ` <span class="forGoal">${icon("target")} ${esc(q.goalText)}</span>` : ""}</div>
     <h3>${esc(q.title)}</h3>
-    <p class="why">${esc(q.why)}</p>
+    ${rememberLine(q) ? `<p class="because">${esc(rememberLine(q))}</p>` : `<p class="why">${esc(q.why)}</p>`}
     <footer>${done ? `<span class="stamp">Planted ${icon("seed")}</span>` : `<span class="prep">${q.draft ? `${icon("mail")} Draft ready` : q.hold ? `${icon("calendar")} Hold ready` : q.link ? `${icon("link")} Link ready` : `${icon("check_circle")} Steps ready`}</span><button class="swap" data-swap="${q.id}" aria-label="Swap this card">${icon("refresh")}</button>`}</footer>
   </article>`;
 }
@@ -432,7 +440,13 @@ function wireToday(v, cards) {
       $("input", f).value.trim() && answer($("input", f).value.trim())
     );
   $("#checkin", v) && ($("#checkin", v).onclick = openCheckin);
-  $("#lucky", v).onclick = openWin;
+  $("#lucky", v).onclick = () => openWin();
+  $("#doorsOpen", v) && ($("#doorsOpen", v).onclick = () => openWins({ onLog: () => openWin() }));
+  $("#monthOpen", v) && ($("#monthOpen", v).onclick = () => openMonth(monthFrom(+$("#monthOpen", v).dataset.m)));
+  $("#lowGo", v) && ($("#lowGo", v).onclick = () => { const n = lowEnergy(); buzz("light"); toast(n ? "Gentle day. Any one of these counts, and your streak is safe." : "Nothing left to swap. Rest counts too."); rerender(); });
+  $("#lowUndo", v) && ($("#lowUndo", v).onclick = () => (undoLowEnergy(), rerender()));
+  $("#pauseGo", v) && ($("#pauseGo", v).onclick = () => openPause(() => ensurePlan({ force: true }).then(rerender)));
+  $("#unpause", v) && ($("#unpause", v).onclick = async () => (pauseAll(0), await ensurePlan({ force: true }), scheduleReminders(), rerender()));
   $("#letter", v) && ($("#letter", v).onclick = openLetter);
 }
 
@@ -460,7 +474,7 @@ if (typeof DeviceOrientationEvent !== "undefined")
     });
   });
 
-async function swap(id, silent = false) {
+async function swap(id, silent = false, status = "swapped") {
   const s = get();
   const q = s.quests[id];
   if (!q) return;
@@ -473,8 +487,8 @@ async function swap(id, silent = false) {
   const [nq] = deal(opps, { reroll: q.diff, goal: g, avoid: new Set([q.id]) });
   if (!nq) return;
   set((s) => {
-    s.quests[id].status = "swapped";
-    (s.feedback[q.kind] ||= { done: 0, skipped: 0, wins: 0 }).skipped++;
+    s.quests[id].status = status;
+    if (status === "swapped") (s.feedback[q.kind] ||= { done: 0, skipped: 0, wins: 0 }).skipped++;
     s.quests[nq.id] = nq;
     s.deals[today()] = s.deals[today()].map((x) => (x === id ? nq.id : x));
   });
@@ -501,7 +515,7 @@ export function openQuest(id) {
       <h2>${esc(q.title)}</h2>
       <div class="qTabs" role="tablist"><button role="tab" class="on" data-qt="d" aria-selected="true">Details</button><button role="tab" data-qt="n" aria-selected="false">Notes<em id="qtCount">${notesCount(q) ? " " + notesCount(q) : ""}</em></button></div>
       <div class="qPane" data-qpane="d">
-      <div class="whyBox"><b>Why you, why now</b><p>${esc(q.why)}</p></div>
+      <div class="whyBox"><b>Why you, why now</b>${rememberLine(q) ? `<p class="because">${esc(rememberLine(q))}</p>` : ""}<p>${esc(q.why)}</p></div>
       ${renderSpecifics(q, person)}
       <h4 class="mini">Your steps <span class="cnt">${q.done.length}/${q.steps.length}</span></h4>
       <ul class="steps">${q.steps.map((st, k) => `<li><button class="${q.done.includes(k) ? "on" : ""}" data-k="${k}"><span class="box">${icon("check")}</span>${esc(st)}</button></li>`).join("")}</ul>
@@ -511,6 +525,7 @@ export function openQuest(id) {
         ${q.link ? `<button class="pill" id="link">${icon("link")} ${q.source ? "Open listing" : "Find options"}</button>` : ""}
         <button class="pill" id="hold">${icon("calendar")} ${q.hold ? "Add to calendar" : "Block time"}</button>
       </div>
+      ${rateHTML(q)}
       </div>
       <div class="qPane" data-qpane="n" hidden>${notesHTML(q)}</div>
     </div>
@@ -596,7 +611,28 @@ export function openQuest(id) {
       }),
     );
   $("#notToday", el) &&
-    ($("#notToday", el).onclick = () => (close(), swap(id)));
+    ($("#notToday", el).onclick = () => {
+      const { el: m, close: c2 } = sheet(`<div class="formSheet"><h2>Not today</h2><p class="sub">Move it to another day, or get a different quest now.</p>
+        <div class="seg">${snoozeOptions().map(([l, d]) => `<button data-sn="${d}">${l}</button>`).join("")}</div>
+        <button class="btn ghost wide" id="snSwap">${icon("refresh")} Give me a different one</button></div>`);
+      $$("[data-sn]", m).forEach((b) => (b.onclick = () => { snooze(id, b.dataset.sn); c2(); close(); swap(id, true, "snoozed"); }));
+      $("#snSwap", m).onclick = () => (c2(), close(), swap(id));
+    });
+  $$("[data-rate]", el).forEach((b) => (b.onclick = () => {
+    const v = b.dataset.rate;
+    const go = (note) => {
+      const leave = rate(id, v, note);
+      buzz("light");
+      toast(v === "great" ? "Noted. More like this." : v === "meh" ? "Got it. Fewer like this." : "Thanks. Clover won't show it again.", v === "great" ? "good" : "");
+      if (leave) (close(), swap(id, true, "rated"));
+      else $$("[data-rate]", el).forEach((x) => x.classList.toggle("on", x === b));
+    };
+    if (v !== "wrong") return go("");
+    const { el: m, close: c2 } = sheet(`<div class="formSheet"><h2>What's wrong?</h2><div class="chips">${["Link is broken", "Date is past", "Too far away", "Not real", "Not my field"].map((x) => `<button class="chip" data-w="${x}">${x}</button>`).join("")}</div><label class="field"><input id="wrN" maxlength="200" placeholder="Anything else? (optional)"></label><button class="btn coral wide" id="wrGo">Send</button></div>`);
+    let pick = "";
+    $$("[data-w]", m).forEach((c) => (c.onclick = () => { pick = c.dataset.w; $$("[data-w]", m).forEach((x) => x.classList.toggle("on", x === c)); }));
+    $("#wrGo", m).onclick = () => (c2(), go([pick, $("#wrN", m).value.trim()].filter(Boolean).join(": ")));
+  }));
   $("#logwin", el) &&
     ($("#logwin", el).onclick = () => (close(), openWin(q.seedId)));
   $("#doit", el) && ($("#doit", el).onclick = () => complete(id, el, close));
@@ -797,6 +833,9 @@ export function openWin(seedId) {
     .filter((e) => e.type === "seed")
     .slice(0, 12);
   let pick = seedId || null;
+  let who = null;
+  // People you've been in touch with lately, newest first: one of them is usually the bridge.
+  const people = [...s.people].filter((p) => p.lastContact || p.addedAt).sort((a, b) => (b.lastContact || b.addedAt) - (a.lastContact || a.addedAt)).slice(0, 8);
   const { el, close } = sheet(
     `
   <div class="winSheet">
@@ -805,6 +844,7 @@ export function openWin(seedId) {
     <div class="chips">${["Got a reply", "Got an intro", "Got invited", "Got selected", "Got paid work"].map((c) => `<button class="chip" data-w="${c}">${c}</button>`).join("")}</div>
     <h4 class="mini">Which seed led to it?</h4>
     <div class="seedPick">${seeds.length ? seeds.map((e) => `<button class="seedOpt ${pick === e.id ? "on" : ""}" data-id="${e.id}"><span>${icon("seed")}</span><span><b>${esc(e.text)}</b><small>${new Date(e.at).toLocaleDateString()}</small></span></button>`).join("") : `<p class="sub">No seeds yet. Do a quest and the next win can trace back to it.</p>`}<button class="seedOpt ${seeds.length ? "" : "on"}" data-id=""><span>${icon("clover")}</span><span><b>Not sure / pure luck</b></span></button></div>
+    ${people.length ? `<h4 class="mini">Who made it happen?</h4><div class="chips" id="winWho">${people.map((p) => `<button class="chip" data-p="${p.id}">${esc(p.name)}</button>`).join("")}</div>` : ""}
     <button class="btn coral wide" id="saveWin">Log the win ${icon("check")}</button>
   </div>`,
     { tall: true },
@@ -824,14 +864,19 @@ export function openWin(seedId) {
         buzz("light");
       }),
   );
+  $$("#winWho .chip", el).forEach((c) => (c.onclick = () => {
+    who = who === c.dataset.p ? null : c.dataset.p;
+    $$("#winWho .chip", el).forEach((x) => x.classList.toggle("on", x.dataset.p === who));
+    buzz("light");
+  }));
   $("#saveWin", el).onclick = () => {
     const text = $("#winTxt", el).value.trim() || "Something lucky happened";
-    const note = apply({ type: "log_win", text, seedId: pick });
+    const note = apply({ type: "log_win", text, seedId: pick, personId: who });
     buzz("success");
     confetti(innerWidth / 2, innerHeight / 2, 40);
     close();
     toast(note + ` · +${XP.win} XP`, "gold");
-    setTimeout(() => go("garden"), 400);
+    setTimeout(() => openWins({ onLog: () => openWin() }), 400);
   };
 }
 

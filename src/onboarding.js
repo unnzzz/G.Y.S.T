@@ -32,12 +32,14 @@ import {
   countUp,
   openLink,
 } from "./ui.js";
-import { loadOpportunities, scheduleReminders, startResearch, researchState } from "./data.js";
+import { loadOpportunities, scheduleReminders, startResearch, researchState, bestQuest } from "./data.js";
+import { privacyHTML, setConsent } from "./privacy.js";
+import { rememberLine } from "./care.js";
 import { readIntoAbout, aboutForAI } from "./about.js";
 import { splitText } from "./goals.js";
 import { networkRows, wireNetworks } from "./networks.js";
 
-const STEPS = ["hello", "name", "city", "goal", "ask", "goals", "deal"];
+const STEPS = ["hello", "name", "privacy", "city", "goal", "ask", "goals", "deal"];
 let i = 0;
 let d; // draft profile
 // The first sentence of what someone desires, short enough to quote back in a heading.
@@ -334,6 +336,9 @@ const VIEWS = {
       { disabled: !d.name },
     ),
 
+  privacy: () =>
+    frame(privacyHTML({ onboarding: true }), { cta: "Sounds good" }),
+
   sectors: () =>
     frame(
       `
@@ -357,14 +362,15 @@ const VIEWS = {
     frame(
       `
     <h2>${new Set((d.questions || []).map((q) => q.goal)).size > 1 ? "A few questions about each" : "Tell me a bit more"}</h2>
-    <p class="sub">${d.vague ? "That's a big one, so let's make it clearer together." : "Answer what you like and skip what you don't. The more I know, the better I can find things that fit you."}</p>
-    <div class="askList">${(d.questions || [])
+    <p class="sub">${d.vague ? "That's a big one, so let's make it clearer together." : "Two quick ones per goal is enough to start. Clover asks the rest over the next few days, one a day."}</p>
+    <div class="askList ${d.showAll ? "all" : ""}">${(d.questions || [])
       .map(
-        (q, k, all) => `${q.goal && (k === 0 || all[k - 1].goal !== q.goal) && new Set(all.map((x) => x.goal)).size > 1 ? `<h2 class="askGoal">${esc(q.goal.charAt(0).toUpperCase() + q.goal.slice(1))}</h2>` : ""}<section class="askQ" data-k="${k}"><h3>${esc(q.q)}</h3>
+        (q, k, all) => `${q.goal && (k === 0 || all[k - 1].goal !== q.goal) && new Set(all.map((x) => x.goal)).size > 1 ? `<h2 class="askGoal">${esc(q.goal.charAt(0).toUpperCase() + q.goal.slice(1))}</h2>` : ""}<section class="askQ ${all.slice(0, k).filter((x) => x.goal === q.goal).length >= 2 ? "later" : ""}" data-k="${k}"><h3>${esc(q.q)}</h3>
         ${q.options?.length ? `<div class="chips" data-kind="${q.kind}">${q.options.map((o) => `<button type="button" class="chip ${((d.answerMap || {})[k] || []).includes(o) ? "on" : ""}" data-o="${esc(o)}" aria-pressed="${((d.answerMap || {})[k] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
         <label class="field"><input data-free="${k}" maxlength="300" placeholder="${q.options?.length ? "Anything else? (optional)" : "Your answer"}" value="${esc((d.freeMap || {})[k] || "")}"></label></section>`,
       )
       .join("")}
+    ${(d.questions || []).length > 2 * new Set((d.questions || []).map((x) => x.goal)).size ? `<button type="button" class="btn ghost wide" id="askMore">${d.showAll ? "Show fewer questions" : "Answer more now (optional)"}</button>` : ""}
     <section class="askQ"><h3>Have a resume, portfolio or reel?</h3><p class="sub">Optional. Clover reads it so it doesn't ask what you've already done and can match you to people looking for someone like you.</p>
       <label class="pill">${icon("plus")} <span id="obAbMsg">Add a file</span><input type="file" id="obAb" accept="application/pdf,image/*,.txt,.md" hidden></label>
       <label class="field"><input id="obReel" maxlength="300" placeholder="Link to your reel, site or portfolio (optional)" value="${esc(d.reel || "")}"></label></section></div>`,
@@ -386,7 +392,8 @@ const VIEWS = {
       <ol class="gSteps">${g.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
     </article>`,
       )
-      .join("")}</div>`,
+      .join("")}</div>
+    <div class="wowSlot" aria-live="polite"></div>`,
       { cta: "Looks right" },
     ),
 
@@ -468,6 +475,11 @@ const WIRE = {
       confetti(innerWidth / 2, innerHeight * 0.3, 16);
       go(1);
     };
+  },
+  privacy: (w) => {
+    say("The plain version of what I keep and what I send.");
+    $(".next", w).onclick = () => (setConsent(true), gain(5), go(1));
+    $("#noAI", w).onclick = () => (setConsent(false), go(1));
   },
   name: (w) => {
     say("Hi! I'm Clover, your luck sidekick.");
@@ -608,6 +620,11 @@ const WIRE = {
       }
     };
     $("#obReel", w).oninput = (e) => (d.reel = e.target.value.trim());
+    $("#askMore", w) && ($("#askMore", w).onclick = () => {
+      d.showAll = !d.showAll;
+      $(".askList", w).classList.toggle("all", d.showAll);
+      $("#askMore", w).textContent = d.showAll ? "Show fewer questions" : "Answer more now (optional)";
+    });
     $(".next", w).onclick = async () => {
       if (d.reel) {
         const u = /^https?:/.test(d.reel) ? d.reel : "https://" + d.reel;
@@ -615,6 +632,8 @@ const WIRE = {
       }
       d.answers = d.questions.map((q, k) => ({ goal: q.goal || "", q: q.q, a: [...(d.answerMap[k] || []), d.freeMap[k]].filter(Boolean).join("; ") })).filter((x) => x.a);
       if (d.answers.some((x) => /\bfree only\b/i.test(x.a))) d.budget = "free";
+      // Questions left unanswered come back as daily questions, one a day.
+      d.laterQs = d.questions.filter((q, k) => !d.answers.some((a) => a.q === q.q && a.goal === (q.goal || ""))).map((q) => ({ goal: q.goal || "", q: q.q, options: q.options || [], kind: q.kind }));
       const btn = $(".next", w);
       btn.disabled = true;
       say("Making a plan for each goal from your answers. About 15 seconds…", "think");
@@ -653,6 +672,11 @@ const WIRE = {
       if (list[0].domain === "general") list[0].domain = dom.domain;
       d.goalList = list;
       applyGoals(list, list[0]);
+      for (const q of d.laterQs || []) { const g = list.find((x) => x.asked === q.goal); if (g) q.goal = g.text; }
+      // Research starts now, while they read their plan. It only restarts if they change the goals.
+      commitDraft();
+      researchSig = goalSig(list.filter((g) => g.on !== false));
+      researchPromise = startResearch({ profile: { ...get().profile, ...d }, force: true }).catch(() => {});
       btn.disabled = false;
       gain(10);
       go(1);
@@ -660,6 +684,7 @@ const WIRE = {
   },
   goals: (w) => {
     say(d.goalList.length > 1 ? `${d.goalList.length} goals. Every one gets a quest each day.` : "Here's your plan.", "wow");
+    showWow(w);
     const list = () => d.goalList;
     const sync = () => enable(w, list().some((g) => g.on));
     $$(".goalCard", w).forEach((card) => {
@@ -692,8 +717,9 @@ const WIRE = {
       const lead = gs.find((x) => x.lead) || gs[0];
       gs.forEach((x) => (x.lead = x === lead));
       applyGoals(gs, lead);
-      // Research starts now and runs while the first deal is dealt.
-      researchPromise = startResearch({ profile: { ...get().profile, ...d }, force: true }).catch(() => {});
+      commitDraft();
+      // Research already started on the ask step; only goals they changed need it again.
+      if (goalSig(gs) !== researchSig) researchPromise = startResearch({ profile: { ...get().profile, ...d }, force: true }).catch(() => {});
       gain(10);
       go(1);
     };
@@ -893,14 +919,16 @@ const WIRE = {
     if (d.budget === "free") d.freeOnly = true;
     // Commit the profile now so the engine can score against it.
     set((s) => {
-      const { targets, goalList, questions, answerMap, freeMap, reel, ...profile } = d;
+      const { targets, goalList, questions, answerMap, freeMap, reel, showAll, wow, ...profile } = d;
       s.profile = { ...s.profile, ...profile };
       s.targets = targets;
     });
-    say("Researching real grants, events, groups and people for your goal…", "think");
+    say("Pulling together your first cards…", "think");
     const table0 = $(".table", w);
-    table0.insertAdjacentHTML("beforeend", `<p class="sub center researchNote">This takes about a minute. Every card will name the exact thing and link to it.</p>`);
-    await (researchPromise || startResearch({ profile: { ...get().profile, ...d } }));
+    table0.insertAdjacentHTML("beforeend", `<p class="sub center researchNote">A few seconds. Clover keeps researching in the background and adds more as it finds them.</p>`);
+    // Up to 12 seconds for research; after that, deal what's ready and let the rest land on Today.
+    const pending = researchPromise || startResearch({ profile: { ...get().profile, ...d } });
+    const finished = await Promise.race([pending.then(() => true), new Promise((r) => setTimeout(() => r(false), 12000))]);
     $(".researchNote", w)?.remove();
     say("Shuffling…", "think");
     const opps =
@@ -909,6 +937,11 @@ const WIRE = {
         new Promise((r) => setTimeout(() => r([]), 2500)),
       ])) || [];
     dealt = dealAll(opps, { dayIndex: 0 });
+    // Cards dealt before research finished are swapped for researched ones when it lands, unless touched.
+    if (!finished) dealt.forEach((q) => (q.quick = true));
+    if (d.wow) {
+      dealt = [{ ...d.wow, manual: true, quick: false }, ...dealt.filter((q) => q.title !== d.wow.title)].slice(0, 5);
+    }
     const table = $(".table", w);
     await new Promise((r) => setTimeout(r, reduced() ? 0 : 700));
     table.innerHTML = dealt.map((q, k) => cardBack(q, k)).join("");
@@ -917,7 +950,7 @@ const WIRE = {
       $(".tapHint", w) && ($(".tapHint", w).hidden = true);
       $(".commit", w).hidden = false;
       $(".next", w).disabled = false;
-    } else say(`${d.name}, your ${dealt.length} cards are in. Each one names the exact place to go.`, "wow");
+    } else say(finished ? `${d.name}, your ${dealt.length} cards are in. Each one names the exact place to go.` : `${d.name}, here's a start. More researched cards land on Today in a minute or two.`, "wow");
     let flipped = 0;
     $$(".flip", table).forEach(
       (c) =>
@@ -969,6 +1002,49 @@ function cardBack(q, k) {
     <span class="face back"><span class="logoMark">${cloverSVG("happy", 40)}</span><span class="bk">${label}</span></span>
     <span class="face front"><span class="rar">${label} · ${q.min} min</span><img src="./${["pearl", "loop", "twist"][k]}.webp" alt="" class="orb"><b>${esc(q.title)}</b></span>
   </span></div>`;
+}
+
+let researchSig = "";
+const goalSig = (gs) => gs.map((g) => g.text.toLowerCase().trim()).sort().join("|");
+// Save what we have so far, so research, dealing and the daily question can use it.
+function commitDraft() {
+  set((s) => {
+    const { targets, goalList, questions, answerMap, freeMap, reel, showAll, wow, ...profile } = d;
+    s.profile = { ...s.profile, ...profile };
+  });
+}
+
+// While they read their plan, Clover shows the single best thing it has found so far.
+async function showWow(w) {
+  const slot = $(".wowSlot", w);
+  if (!slot || d.wowSeen) return;
+  const t0 = Date.now();
+  let best = null;
+  while (!best && Date.now() - t0 < 45000 && slot.isConnected) {
+    const opps = await Promise.race([oppsPromise || Promise.resolve([]), new Promise((r) => setTimeout(() => r([]), 4000))]).catch(() => []);
+    best = bestQuest(dealAll(opps || [], { dayIndex: 0 }).filter((q) => q.url && !q.stepOf));
+    if (!best) await new Promise((r) => setTimeout(r, 3000));
+  }
+  if (!best || !slot.isConnected) return;
+  d.wowSeen = true;
+  const when = best.date || best.eventDate;
+  const because = rememberLine(best, { ...get().profile, ...d });
+  slot.innerHTML = `<article class="wowCard"><p class="mini">While you read this, Clover found one</p><h3>${esc(best.title)}</h3>
+    <p>${esc(because || best.why).slice(0, 220)}</p>
+    ${when || best.priceText || best.address ? `<p class="tiny">${[when ? new Date(when + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "", best.time, best.priceText, best.address?.split(",")[0]].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
+    <div class="rowBtns"><button class="btn coral" id="wowYes">I want it</button><button class="btn ghost" id="wowNo">Not for me</button></div></article>`;
+  say("Found something for you already.", "wow");
+  buzz("medium");
+  $("#wowYes", slot).onclick = () => {
+    d.wow = best;
+    buzz("success");
+    confetti(innerWidth / 2, slot.getBoundingClientRect().top, 18);
+    slot.innerHTML = `<p class="sub">${icon("check")} It's first in your hand.</p>`;
+  };
+  $("#wowNo", slot).onclick = () => {
+    set((s) => void ((s.ratings ||= {})[best.url || best.id] = "meh"));
+    slot.innerHTML = `<p class="sub">Got it. Clover won't show that one.</p>`;
+  };
 }
 
 function finish() {

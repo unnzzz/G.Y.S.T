@@ -69,6 +69,11 @@ const blank = () => ({
   restTokens: 2,
   badges: [],
   feedback: {}, // kind -> {done, skipped, wins}
+  ratings: {}, // quest url or id -> great | meh | wrong
+  ratingLog: [], // {v, kind, host, niche, at}
+  snoozed: {}, // quest url or id -> day it comes back
+  pausedUntil: null, // whole app paused until this day
+  lowDay: {}, // day -> {swapped: [{from, to}]}
   lastLetter: 0,
   networks: {}, // source -> {at, count} or GitHub details
   tests: [], // 3-week channel tests: {id, chId, name, start, attempts, convos, endedAt?, result?}

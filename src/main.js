@@ -20,3 +20,11 @@ function boot() {
   }
 }
 boot();
+
+// Offline support on the web (the iOS app bundles its files already). Skipped in Vite dev.
+if ("serviceWorker" in navigator && !import.meta.env.DEV && !window.Capacitor?.isNativePlatform?.())
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+// Tell the person when they're offline; their quests still work.
+addEventListener("offline", () => document.body.classList.add("offline"));
+addEventListener("online", () => document.body.classList.remove("offline"));
+if (!navigator.onLine) document.body.classList.add("offline");

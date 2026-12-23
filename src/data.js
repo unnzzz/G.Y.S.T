@@ -47,21 +47,32 @@ export async function scheduleReminders() {
       await import("@capacitor/local-notifications");
     const perm = await LocalNotifications.requestPermissions();
     if (perm.display !== "granted") return;
-    const p = get().profile;
+    const s = get();
+    const p = s.profile;
     const [h, m] = (p.deliverAt || "08:00").split(":").map(Number);
     await LocalNotifications.cancel({
-      notifications: [{ id: 1 }, { id: 2 }, ...[...Array(64)].map((_, k) => ({ id: 100 + k }))],
+      notifications: [{ id: 1 }, { id: 2 }, ...[...Array(64)].map((_, k) => ({ id: 100 + k })), ...[...Array(14)].map((_, k) => ({ id: 300 + k }))],
     }).catch(() => {});
+    // Paused: nothing at all until the pause ends.
+    if (s.pausedUntil && s.pausedUntil > today()) return;
     const follow = followNotifications();
     if (follow.length) await LocalNotifications.schedule({ notifications: follow });
+    // Each morning names that day's best quest, not "your cards are ready".
+    const mornings = [];
+    for (let k = 0; k < 14; k++) {
+      const at = new Date();
+      at.setDate(at.getDate() + k);
+      at.setHours(h, m, 0, 0);
+      if (at < new Date()) continue;
+      const day = today(at);
+      const best = bestQuest((s.deals[day] || []).map((id) => s.quests[id]).filter((q) => q && q.status === "open"));
+      if (!best) continue;
+      mornings.push({ id: 300 + k, title: morningTitle(best), body: morningBody(best), schedule: { at }, extra: { open: "quest", id: best.id } });
+    }
     await LocalNotifications.schedule({
       notifications: [
-        {
-          id: 1,
-          title: "Today's quests are in",
-          body: "Easy, stretch and a spicy wild card. Prep's done.",
-          schedule: { on: { hour: h, minute: m }, repeats: true },
-        },
+        ...mornings,
+        ...(mornings.length ? [] : [{ id: 1, title: "Today's quests are in", body: "Open GYST for today's quests.", schedule: { on: { hour: h, minute: m }, repeats: true } }]),
         {
           id: 2,
           title: "Log today",
@@ -72,6 +83,23 @@ export async function scheduleReminders() {
       ],
     });
   } catch {}
+}
+
+// The quest worth leading with: something dated today, then a reply to someone looking for you,
+// then a person to write to, then a niche find.
+export function bestQuest(qs) {
+  const w = (q) => (q.date || q.eventDate ? 5 : 0) + (q.wanted ? 4 : 0) + (q.person?.email || q.organizer?.email ? 3 : 0) + (q.niche ? 2 : 0) + (q.diff === "wild" ? 1 : 0);
+  return [...qs].sort((a, b) => w(b) - w(a))[0] || null;
+}
+const tonePrefix = () => ({ gentle: "Whenever you're ready: ", hype: "Today's big one: ", straight: "Today: " })[get().profile.tone] || "Today: ";
+export function morningTitle(q) {
+  const t = String(q.time || "");
+  const evening = /pm/i.test(t) && parseInt(t, 10) >= 5 && parseInt(t, 10) < 12;
+  if ((q.date || q.eventDate) && t) return `${evening ? "Tonight" : "Today"}, ${t}`;
+  return tonePrefix().replace(/: $/, "");
+}
+export function morningBody(q) {
+  return [q.title, q.priceText || q.price || "", q.address ? q.address.split(",")[0] : ""].filter(Boolean).join(" · ").slice(0, 160);
 }
 
 // On the web: one evening reminder to log the day, shown if the app is open (or in the background tab).
@@ -177,6 +205,16 @@ export async function loadDailyQuestion() {
   const day = today();
   const goals = (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text);
   if (s.aiQ?.[day] || !goals.length) return;
+  // Questions skipped during setup come first, one a day.
+  const later = (s.profile.laterQs || []).find((q) => !(s.profile.answers || []).some((a) => a.q === q.q));
+  if (later) {
+    set((st) => {
+      (st.aiQ ||= {})[day] = { q: later.q, chips: later.options || [], goal: later.goal };
+      st.profile.laterQs = (st.profile.laterQs || []).filter((q) => q.q !== later.q);
+    });
+    window.dispatchEvent(new Event("gyst:question"));
+    return;
+  }
   // A different goal each day, so every goal's quests get sharper over time.
   const goal = goals[Math.floor(Date.now() / 864e5) % goals.length];
   try {

@@ -3,7 +3,7 @@
 // city or rest days, and the days you haven't touched are re-dealt. Days you edited, moved or added to stay as you set them.
 import { goalForDay } from "./goals.js";
 import { get, set, today } from "./store.js";
-import { deal, dealAll, autoBold } from "./engine.js";
+import { deal, dealAll, autoBold, researchFor } from "./engine.js";
 import { loadOpportunities } from "./data.js";
 
 const DAY = 86400000;
@@ -12,6 +12,7 @@ export const dayKey = (i) => today(new Date(Date.now() + i * DAY));
 
 // Rest days: one weekday a week by default (Sunday). A single date can be switched either way.
 export function isRest(day, s = get()) {
+  if (s.pausedUntil && day < s.pausedUntil) return true;
   const o = s.restDates?.[day];
   if (o !== undefined) return o;
   return (s.profile.restDays ?? [0]).includes(new Date(day + "T12:00:00").getDay());
@@ -25,7 +26,10 @@ const signature = (s) =>
     Object.values(s.quests).filter((q) => q.status !== "open").length,
     s.profile.goal,
     s.profile.domain,
-    (s.profile.goals || []).map((g) => g.id + g.on + g.lead).join(),
+    (s.profile.goals || []).map((g) => g.id + g.on + g.lead + (g.pausedUntil || "")).join(),
+    s.pausedUntil || "",
+    Object.keys(s.ratings || {}).length,
+    Object.keys(s.snoozed || {}).length,
     Math.round(autoBold(s)),
     s.profile.minutes,
     s.profile.city,
@@ -68,8 +72,10 @@ export async function ensurePlan({ force = false } = {}) {
     // Which templates each day uses. A template can come back after a week, so 30 days never run dry.
     const byDay = Array.from({ length: 30 }, () => new Set());
     // Today keeps the cards you've seen, unless every one is an untouched generic card from before research.
-    const generic = (q) => isAuto(q) && !q.researched && !q.source && !q.personId;
-    const keepDay = (i, qs) => (i === 0 ? qs.length > 0 && !qs.every(generic) : qs.some((q) => !isAuto(q)));
+    // Cards dealt in the first seconds (q.quick) also make way for researched ones, unless touched.
+    const generic = (q) => (isAuto(q) || (q?.quick && q.status === "open" && !q.rating && !q.done?.length)) && (q.quick || (!q.researched && !q.source && !q.personId));
+    const researchedNow = (s.profile.goals || []).some((g) => researchFor(g.text).length);
+    const keepDay = (i, qs) => (i === 0 ? qs.length > 0 && !(researchedNow && qs.every(generic)) && !qs.every((q) => generic(q) && !q.quick) : qs.some((q) => !isAuto(q)));
     for (let i = 0; i < 30; i++) {
       const qs = (s.deals[dayKey(i)] || []).map((id) => s.quests[id]).filter(Boolean);
       if (keepDay(i, qs)) qs.forEach((q) => q.template && byDay[i].add(q.template));
@@ -78,7 +84,19 @@ export async function ensurePlan({ force = false } = {}) {
       const key = dayKey(i);
       const ids = s.deals[key] || [];
       const qs = ids.map((id) => s.quests[id]).filter(Boolean);
-      if (keepDay(i, qs)) continue;
+      if (keepDay(i, qs)) {
+        // A kept day still swaps out its untouched quick cards and is topped up to 5 (a snoozed
+        // quest alone shouldn't make a one-card day).
+        const keep = qs.filter((q) => !(i === 0 && researchedNow && q.quick && generic(q)) && q.status !== "swapped" && q.status !== "snoozed" && q.status !== "rated");
+        const need = isRest(key, s) ? 0 : 5 - keep.length;
+        if (need > 0 && (keep.length < qs.length || keep.length < 3)) {
+          const have = new Set(keep.map((q) => q.title));
+          const extra = dealAll(opps, { day: key, seed: hash(key + sig + "top"), avoid: new Set(keep.map((q) => q.template).filter(Boolean)), dayIndex: i }).filter((q) => !have.has(q.title)).slice(0, need);
+          for (const q of extra) ((q.auto = true), (q.planned = i > 0), (s.quests[q.id] = q));
+          if (extra.length || keep.length < qs.length) s.deals[key] = [...keep.map((q) => q.id), ...extra.map((q) => q.id)];
+        }
+        continue;
+      }
       for (const id of ids) if (s.quests[id]?.auto) delete s.quests[id];
       if (isRest(key, s)) {
         delete s.deals[key];

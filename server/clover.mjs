@@ -6,6 +6,7 @@ import { verifyScout } from "./verify.mjs";
 import Anthropic from "@anthropic-ai/sdk";
 import { geminiOn, geminiStructured, geminiSearch } from "./gemini.mjs";
 import { verifyItems } from "./verify.mjs";
+import { nicheFinds, NICHE_SEARCH } from "./niche.mjs";
 import { channels as PLAYBOOK, laneOf } from "../src/catalog.js";
 
 const MODEL = process.env.GYST_MODEL || "claude-opus-5-5";
@@ -662,7 +663,7 @@ const RESEARCH_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["kind", "name", "org", "what", "deadline", "date", "time", "price", "place", "url", "email", "action", "steps", "sourceUrl", "role", "draft", "niche", "relevance", "outcome"],
+        required: ["kind", "name", "org", "what", "deadline", "date", "time", "price", "place", "url", "email", "action", "steps", "sourceUrl", "role", "draft", "niche", "relevance", "outcome", "because"],
         properties: {
           kind: { type: "string", enum: ["grant", "open_call", "festival", "program", "job", "event", "community", "place", "person", "wanted"] },
           name: { type: "string", description: "exact name of the program, event, group, place or person" },
@@ -683,6 +684,7 @@ const RESEARCH_SCHEMA = {
           niche: { type: "boolean", description: "true for a niche, little-known find most people pursuing this goal would not discover with a quick search" },
           relevance: { type: "integer", description: "0 to 10: how directly this moves THIS goal forward for THIS person" },
           outcome: { type: "string", description: "what the user concretely gets from doing it (a contact, a credit, a screening, money, feedback, a skill)" },
+          because: { type: "string", description: "one short sentence tying this item to something the user said in their profile answers; empty if nothing fits" },
         },
       },
     },
@@ -709,7 +711,10 @@ export async function research({ goal = "", city = "", profile = {} }) {
     `${head}\nFind, with at least 5 searches: open calls, grants, fellowships, residencies, competitions, festivals taking submissions, programs, jobs and gigs for this goal (with deadlines), AND current posts from the last 30 days by people or productions looking for someone like this person (crew calls, collaborator-wanted posts, gigs) with how to reply.`,
     `${head}\nFind, with at least 5 searches, things happening in or near ${c || "their city"} in the next 6 weeks: named meetups, talks, screenings, workshops, classes, mixers, public lectures at universities, libraries and museums, each with exact date, start time, venue address, price and the RSVP or ticket page; plus named venues, studios, shops or cafes where people doing this gather.`,
     `${head}\nFind, with at least 5 searches: named niche communities to join (the exact subreddit, Discord, Slack, club or forum, local first) and named people whose job is to be approached for this goal (programmers, organisers, editors, curators, recruiters, teachers), with their public page and a public work email if printed.`,
+    `${head}\n${NICHE_SEARCH.replaceAll("<city>", c || "").replaceAll("<field>", g.slice(0, 60))}`,
   ];
+  // Niche sources that don't go through a search engine run alongside, and land in the same notes.
+  const nichePromise = nicheFinds(g, c).catch(() => ({ items: [], note: "" }));
   const found = await webResearch(
     love ? RESEARCH_SYSTEM + "\n" + LOVE_RULES : RESEARCH_SYSTEM,
     `Today is ${today}.\n<goal>${g}</goal>\n<city>${c || "unknown"}</city>\n<profile>${JSON.stringify(p)}</profile>\n\nUse EVERY answer in the profile, especially the ones about this goal: they say what kind of thing they want, what they already do, what gets in their way and how much time and money they have. About is who they are (experience, credits, skills, education, links), so pick opportunities they qualify for and skip ones below their level; its answers say what they have already done (skip those), what they want exactly, their budget, time and who they want to meet; aim at the smallerGoals. Only report items that directly serve THIS goal; nothing generic or off-field.
@@ -726,10 +731,14 @@ Then go down this checklist of channels and, for each one, find the specific ins
     20,
     parts,
   );
-  if (!found) return null;
+  const niche = await nichePromise;
+  if (!found && !niche.items.length) return null;
+  const all = found || { notes: [], seen: new Set() };
+  if (niche.note) (all.notes.push(niche.note), niche.items.forEach((x) => all.seen.add(x.url)));
+  const tone = { gentle: "warm and gentle", hype: "upbeat and energising", straight: "plain and direct" }[profile.tone] || "warm";
   const out = await structured({
     system: RESEARCH_SYSTEM,
-    messages: [{ role: "user", content: `Today is ${today}.\n<goal>${g}</goal>\n<city>${c}</city>\n<research>${found.notes.join("\n").slice(0, 24000)}</research>\n<sources>${[...found.seen].slice(0, 80).join("\n")}</sources>\n\nTurn the research into up to 40 items across all seven channel types. Include at least 5 items of kind wanted: current posts (from the last 30 days) by a person or production that is LOOKING FOR someone like the user right now, such as "looking for a cinematographer / DP", crew calls, collaborator-wanted posts, paid or unpaid gigs, on crew boards (Mandy, ProductionHUB, StaffMeUp, Backstage, Stage 32), Reddit (r/Filmmakers, r/forhire, city subreddits), local film or arts groups, university and film-school boards, Craigslist gigs, Discord or Slack communities, 48 Hour Film Project team matching, or the equivalents in their field. Put who posted it in org, the role in what, the post date in date, how to reply in action and the email if printed, and draft a reply that offers their work (with {reel} where a reel or portfolio link goes). Include at least 6 named people (kind person) with a public work email or contact page and a drafted email, and at least 6 niche finds. Every item must have a concrete outcome for the user; drop anything whose only result is asking a question or browsing. sourceUrl must be one of <sources>. url must be the exact page to act on, never a search results page. Leave out anything without a source, anything closed, and anything generic.` }],
+    messages: [{ role: "user", content: `Today is ${today}.\n<goal>${g}</goal>\n<city>${c}</city>\n<research>${all.notes.join("\n").slice(0, 28000)}</research>\n<sources>${[...all.seen].slice(0, 120).join("\n")}</sources>\n<profile>${JSON.stringify(p).slice(0, 6000)}</profile>\n\nTurn the research into up to 40 items across all seven channel types. Include at least 5 items of kind wanted: current posts (from the last 30 days) by a person or production that is LOOKING FOR someone like the user right now, such as "looking for a cinematographer / DP", crew calls, collaborator-wanted posts, paid or unpaid gigs, on crew boards (Mandy, ProductionHUB, StaffMeUp, Backstage, Stage 32), Reddit (r/Filmmakers, r/forhire, city subreddits), local film or arts groups, university and film-school boards, Craigslist gigs, Discord or Slack communities, 48 Hour Film Project team matching, or the equivalents in their field. Put who posted it in org, the role in what, the post date in date, how to reply in action and the email if printed, and draft a reply that offers their work (with {reel} where a reel or portfolio link goes). Include at least 6 named people (kind person) with a public work email or contact page and a drafted email, and at least 8 niche finds (niche: true): small collectives, crit groups, zines, newsletters, Discord or Slack rooms, lu.ma events, small subreddits and the people who run them, and the "looking for" posts from <research>. Niche finds matter most: they are why people use GYST instead of Google. For every item, fill because with one short sentence in a ${tone} tone that ties it to something the user actually said in <profile> (quote or name their words, e.g. "You said weekends work best, and this is a Saturday." or "You want to paint with other people, and this crit group meets monthly."); leave it empty rather than invent. Every item must have a concrete outcome for the user; drop anything whose only result is asking a question or browsing. sourceUrl must be one of <sources>. url must be the exact page to act on, never a search results page. Leave out anything without a source, anything closed, and anything generic.` }],
     schema: RESEARCH_SCHEMA,
     maxTokens: 8000,
     fast: true,
@@ -739,7 +748,7 @@ Then go down this checklist of channels and, for each one, find the specific ins
   const https = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : null);
   const email = (e) => (typeof e === "string" && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(e) ? e : null);
   const items = out.items
-    .filter((x) => (x.relevance ?? 10) >= 7 && found.seen.has(x.sourceUrl) && !(love && (x.kind === "person" || x.kind === "wanted" || x.email)) && x.name && !(x.deadline && x.deadline < today) && !(x.date && x.date < today && !x.deadline && x.kind !== "wanted") && !(x.kind === "wanted" && x.date && Date.parse(x.date) < Date.now() - 45 * 864e5))
+    .filter((x) => (x.relevance ?? 10) >= 7 && all.seen.has(x.sourceUrl) && !(love && (x.kind === "person" || x.kind === "wanted" || x.email)) && x.name && !(x.deadline && x.deadline < today) && !(x.date && x.date < today && !x.deadline && x.kind !== "wanted") && !(x.kind === "wanted" && x.date && Date.parse(x.date) < Date.now() - 45 * 864e5))
     .filter((x) => !/google\.[a-z.]+\/search|bing\.com\/search|\/search\?/i.test(x.url || ""))
     .slice(0, 40)
     .map((x) => ({ ...x, url: https(x.url) || x.sourceUrl, email: email(x.email), steps: (x.steps || []).slice(0, 4), draft: x.draft ? String(x.draft).slice(0, 1500) : null }));

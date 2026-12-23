@@ -580,6 +580,26 @@ export function autoBold(s = get()) {
   return Math.max(0, Math.min(3, 2 + (done - skipped) / 4));
 }
 
+// Quest ratings ("Great", "Not for me", "Wrong info") steer what comes next: kinds and sites you
+// rated well come up more, ones you didn't come up less. Rated-down quests never come back (see deal).
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+export function rateBoost(s, t) {
+  const log = s.ratingLog || [];
+  let b = 0;
+  for (const r of log.slice(-60)) {
+    const w = r.v === "great" ? 1 : r.v === "meh" ? -0.8 : r.v === "wrong" ? -0.5 : 0;
+    if (r.kind === t.kind) b += w * 0.5;
+    if (r.host && r.host === hostOf(t.url)) b += w;
+    if (r.niche && t.niche) b += w * 0.4;
+  }
+  return Math.max(-4, Math.min(4, b));
+}
+// Snoozed quests stay off every day until their new day.
+export function snoozedAway(s, t, day) {
+  const until = (s.snoozed || {})[t.url || t.id];
+  return !!until && until > day;
+}
+
 export function score(t, opts = {}) {
   const s = get();
   const p = s.profile;
@@ -591,7 +611,8 @@ export function score(t, opts = {}) {
     (id) => s.quests[id]?.kind === t.kind,
   );
   const fb = s.feedback[t.kind] || { done: 0, skipped: 0, wins: 0 };
-  const yieldScore = fb.wins * 3 + fb.done - fb.skipped * 0.7;
+  const yieldScore = fb.wins * 3 + fb.done - fb.skipped * 0.7 + rateBoost(s, t);
+  const nicheBoost = t.niche ? 1.2 : 0;
   const fit = t.domains ? (t.domains.includes(opts.domain || p.domain) ? 2 : 0) : 1;
   const timely = t.date
     ? Math.max(0, 3 - (Date.parse(t.date) - Date.now()) / (7 * 86400000))
@@ -626,6 +647,7 @@ export function score(t, opts = {}) {
     stuck +
     comfort +
     remote +
+    nicheBoost +
     rnd -
     (usedTemplate ? 3 : 0) -
     (sameKindYesterday ? 0.8 : 0)
@@ -667,6 +689,7 @@ export function build(t, extra = {}) {
     eventDate: t.eventDate || null,
     goId: t.goId || null,
     niche: !!t.niche,
+    because: t.because || null,
     wanted: !!t.wanted,
     person: t.person || null,
     personId: extra.personId || null,
@@ -813,8 +836,9 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   const seed = seedIn ?? Date.now() % 1000;
   // A planned day only takes dated listings that happen on that day, and skips what other days already use.
   const onDay = day || today();
+  const rated = s.ratings || {};
   const ok = (t) =>
-    (!avoid || !avoid.has(t.id)) && (!t.date || String(t.date).slice(0, 10) === onDay);
+    (!avoid || !avoid.has(t.id)) && (!t.date || String(t.date).slice(0, 10) === onDay) && !["meh", "wrong"].includes(rated[t.url] || rated[t.id]) && !snoozedAway(s, t, onDay);
   // No generic quests: every card is a researched opportunity, a live listing or a real person.
   const gd = goal?.domain || s.profile.domain;
   const pool = [
@@ -827,7 +851,7 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   // (or a "looking for someone like you" post) from your other goals. Love goals never borrow people.
   const isContact = (t) => !!(t.wanted || t.person?.email || t.personId || t.organizer?.email);
   if (gd !== "love" && !pool.some(isContact)) {
-    const others = (s.profile.goals || []).filter((g) => g.on !== false && g.text !== (goal?.text || s.profile.goal) && g.domain !== "love");
+    const others = (s.profile.goals || []).filter((g) => g.on !== false && !(g.pausedUntil && g.pausedUntil > onDay) && g.text !== (goal?.text || s.profile.goal) && g.domain !== "love");
     for (const g of others) pool.push(...fromResearch(researchFor(g.text)).filter((t) => isContact(t) && ok(t)).map((t) => ({ ...t, goalText: g.text })));
   }
   const picked = [];
@@ -930,7 +954,7 @@ export function fromResearch(items = []) {
           url: x.url, date: null, deadline: x.deadline || null, address: x.place && x.place !== "Online" ? x.place : null,
           organizer: x.email ? { name: x.org || x.name, email: x.email } : null,
           draft: x.draft ? (c) => x.draft.replaceAll("{name}", c.name || "").replaceAll("{reel}", reel) : undefined,
-          niche: !!x.niche, wanted: true, person: x.email ? { name: x.org || x.name, role: "", email: x.email, url: x.url } : null,
+          niche: !!x.niche, because: x.because || null, wanted: true, person: x.email ? { name: x.org || x.name, role: "", email: x.email, url: x.url } : null,
           source: `Checked on ${host(x.sourceUrl) || host(x.url)}`, verified: x.verified, researched: { name: x.name, org: x.org, kind: "wanted" }, channelId: null, domains: null,
         }];
       }
@@ -961,6 +985,7 @@ export function fromResearch(items = []) {
         organizer: x.email ? { name: x.org || x.name, email: x.email } : null,
         draft: x.draft ? (c) => x.draft.replaceAll("{name}", c.name || "") : undefined,
         niche: !!x.niche,
+        because: x.because || null,
         person: person ? { name: x.name, role: x.role || "", email: x.email || null, url: x.url } : null,
         source: `Checked on ${host(x.sourceUrl) || host(x.url)}`,
         verified: x.verified,
@@ -1176,7 +1201,8 @@ export const stageFrom = (doneCount, total) =>
 // one card is someone to contact (unless every goal that day is a love goal).
 export function dealAll(opps = [], { day = null, seed = null, avoid = null, dayIndex = 0 } = {}) {
   const s = get();
-  const goals = (s.profile.goals || []).filter((g) => g.on !== false);
+  const onDay = day || today();
+  const goals = (s.profile.goals || []).filter((g) => g.on !== false && !(g.pausedUntil && g.pausedUntil > onDay));
   if (goals.length < 2) {
     const one = deal(opps, { day, seed, avoid, goal: goals[0] || null });
     if (one.length || !goals.length) return one;
