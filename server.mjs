@@ -4,7 +4,6 @@ import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
 import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou, relevantItems } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
-import { setupMatch, matchRoute } from "./server/match.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
 // Single-instance beta server. Keep its private data directory outside dist.
@@ -22,7 +21,6 @@ const db = new DatabaseSync(storage + "/gyst.sqlite");
 db.exec(
   "CREATE TABLE IF NOT EXISTS directory(token TEXT PRIMARY KEY, id TEXT UNIQUE, offer TEXT, need TEXT, link TEXT, expires TEXT);CREATE TABLE IF NOT EXISTS responses(a TEXT REFERENCES directory(id) ON DELETE CASCADE,b TEXT REFERENCES directory(id) ON DELETE CASCADE,ans TEXT, PRIMARY KEY(a,b));",
 );
-setupMatch(db);
 const purge = () =>
   db
     .prepare("DELETE FROM directory WHERE expires<=?")
@@ -194,7 +192,6 @@ http
         res.writeHead(204);
         return res.end();
       }
-      if (await matchRoute(db, { pathname, req, res, json, readBody })) return;
       if (pathname === "/api/status") return json({ community: true, ai, brain: aiName(), googleClientId: process.env.GOOGLE_CLIENT_ID || null });
       if (pathname === "/api/events") return json(events());
       if (pathname === "/api/jobs")

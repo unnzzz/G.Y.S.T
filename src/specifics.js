@@ -1,4 +1,3 @@
-import { matchCard } from "./match.js";
 // The concrete part of a quest: who, where, when, tickets and links.
 // Event data comes from the live feeds. Named people and places come from Clover's
 // scout (web search, server side); every card keeps the page it came from.
@@ -202,7 +201,6 @@ function researchedCard(q) {
 export function renderSpecifics(q, person) {
   const sc = q.scout;
   return `<div class="specifics">
-    ${matchCard(q)}
     ${researchedCard(q)}
     ${q.researched ? "" : eventCard(q)}
     ${personCard(person, q)}

@@ -45,7 +45,6 @@ import { go, rerender, openWin, openQuest } from "./app.js";
 import { scheduleReminders, clearOpportunityCache } from "./data.js";
 import { networkRows, wireNetworks } from "./networks.js";
 import { aboutPane, wireAbout as wireAboutMe } from "./about.js";
-import { matchSettingsHTML, wireMatchSettings } from "./match.js";
 import { loadSample, clearSample } from "./sample.js";
 import { aboutBlock, wireAbout, howPhrase } from "./context.js";
 import { lookupBlock, wireLookup, emailBadge, channelsBlock, loadChannels } from "./finder.js";
@@ -428,7 +427,6 @@ export function openProfile(pane = "about") {
       <h3 class="setH">Every channel Clover searches</h3>
       <p class="setP">Where people, events and opportunities come from. Channels marked "Needs" switch on when that API key is added to the server.</p>
       ${channelsBlock()}
-      ${matchSettingsHTML()}
       <h3 class="setH">Google</h3>
       <p class="setP">Contacts, the people you email (headers only, never the messages) and people from past meetings in your calendar. Clover spots who works in your field and who you've lost touch with. Registered events go straight into your calendar. Your Google sign-in stays on this device.</p>
       ${googleRow()}
@@ -553,7 +551,6 @@ export function openProfile(pane = "about") {
     clearOpportunityCache()
   );
   wireGoogle(el, () => rerender());
-  wireMatchSettings(el, () => (close(), openProfile("conn")));
   wireAboutMe(el, () => (close(), openProfile("about")));
   loadChannels(el);
   $("#trySample", el) &&

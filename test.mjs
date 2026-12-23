@@ -101,12 +101,6 @@ await page.locator(".goalCard").nth(1).locator(".gLead").click();
 assert.match(await page.locator(".goalCard.lead .gText").inputValue(), /save/i);
 await page.locator(".goalCard").first().locator(".gLead").click();
 await next();
-await wait(700);
-// Matching is offered once, in the flow, with what you can help with guessed from your goal.
-assert.match(await page.locator(".obPage:last-child h2").textContent(), /find you/i);
-assert.match(await page.inputValue("#msRoles"), /Film Director/i);
-await shot("match-offer");
-await page.click(".obPage:last-child .skip"); // Maybe later
 await wait(3500);
 const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).profile);
 assert.equal(saved.budget, "free");
@@ -548,52 +542,7 @@ const ab = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2"))
 assert.equal(ab.links[0].url, "https://vimeo.com/adi/reel");
 assert.match(ab.notes, /FX3/);
 await shot("about-you");
-// Matching: a director on GYST needs a DP; this user (a cinematographer) gets it as a quest the same day.
-const api = (p, b) => page.evaluate(([p, b]) => fetch("/api/match/" + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), [p, b]);
-const priyaKey = "ab".repeat(32);
-await api("me", { key: priyaKey, name: "Priya", roles: ["Director"], city: "Ann Arbor, MI", adult: true, contact: { email: "priya@example.com" } });
-const pAsk = await api("ask", { key: priyaKey, role: "DP", project: "3-day horror short in Ypsilanti, need a DP with own camera", dates: "Feb 6 to 8", pay: "paid" });
-assert.ok(pAsk.ok && !pAsk.held, JSON.stringify(pAsk));
-await page.click(".setNav [data-pane=conn]");
-await wait(500);
-await page.fill("#msRoles", "Cinematographer");
-await page.fill("#msEmail", "adi@example.com");
-await page.click("#msSave");
-assert.match(await page.locator("#msMsg").textContent(), /18/, "18+ required");
-await page.check("#msAdult");
-await page.click("#msSave");
-await wait(1500);
-await shot("matching-on");
-await page.keyboard.press("Escape");
-await wait(400);
-await page.click('[data-tab="today"]');
-await wait(800);
-const replyQ = page.locator(".qcard", { hasText: "Reply to Priya" });
-assert.equal(await replyQ.count(), 1, "the ask arrives as a quest today");
-await replyQ.click();
-await page.waitForSelector("#mYes");
-await page.fill("#mNote", "Shot two shorts on an FX3. Free those dates.");
-await page.fill("#mLink", "https://vimeo.com/adi/reel");
-await shot("match-reply");
-await page.click("#mYes");
-await wait(900);
-const inc = await api("feed", { key: priyaKey });
-assert.equal(inc.incoming.length, 1);
-assert.equal(inc.matched.length, 0, "no contacts before both say yes");
-await api("decide", { key: priyaKey, ask: pAsk.id, user: inc.incoming[0].user, yes: true });
-await page.reload();
-await wait(2000);
-const reachQ = page.locator(".qcard", { hasText: "Reach out to Priya" });
-assert.equal(await reachQ.count(), 1, "after both say yes, a reach-out quest");
-await reachQ.click();
-await page.waitForSelector("[data-mmail]");
-assert.equal(await page.locator("[data-mmail]").getAttribute("data-mmail"), "priya@example.com");
-assert.equal(await page.locator("[data-mrep]").count(), 1, "report is on every match quest");
-await shot("match-reach");
-await page.keyboard.press("Escape");
-await wait(400);
-await page.click((await page.locator(".avatar").isVisible()) ? ".avatar" : ".tabMe");
-await wait(700);
+
 for (const pane of ["goal", "prefs", "conn", "data"]) {
   await page.click(`.setNav [data-pane=${pane}]`);
   await wait(300);

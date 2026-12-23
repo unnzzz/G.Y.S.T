@@ -49,7 +49,7 @@ export async function ensurePlan({ force = false } = {}) {
     // A feed quest that no longer passes the relevance check is taken off every day it's on,
     // as long as you haven't started it. Wrong quests are worse than fewer quests.
     const live = new Set(opps.map((o) => o.url).filter(Boolean));
-    const fromFeed = (q) => q?.source && !q.researched && !q.match && !q.personId && q.url;
+    const fromFeed = (q) => q?.source && !q.researched && !q.personId && q.url;
     // Only when the feed answered: an empty answer (offline) must not wipe anything.
     if (opps.length)
       for (let i = 0; i < 30; i++) {

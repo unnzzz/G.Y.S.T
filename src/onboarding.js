@@ -33,10 +33,9 @@ import {
 } from "./ui.js";
 import { loadOpportunities, scheduleReminders, startResearch, researchState } from "./data.js";
 import { readIntoAbout, aboutForAI } from "./about.js";
-import { matchFormHTML, wireMatchSettings } from "./match.js";
 import { networkRows, wireNetworks } from "./networks.js";
 
-const STEPS = ["hello", "name", "city", "goal", "ask", "goals", "match", "deal"];
+const STEPS = ["hello", "name", "city", "goal", "ask", "goals", "deal"];
 let i = 0;
 let d; // draft profile
 // The first sentence of what someone desires, short enough to quote back in a heading.
@@ -212,8 +211,6 @@ function render(dir = 1) {
 function go(dir) {
   buzz("light");
   i = Math.max(0, Math.min(STEPS.length - 1, i + dir));
-  // Matching is for work, creative and community goals, so a love goal skips the question.
-  if (STEPS[i] === "match" && (d.domain === "love" || get().match?.on)) i = Math.max(0, Math.min(STEPS.length - 1, i + dir));
   render(dir);
 }
 const enable = (w, on) => ($(".next", w).disabled = !on);
@@ -351,15 +348,6 @@ const VIEWS = {
       <label class="pill">${icon("plus")} <span id="obAbMsg">Add a file</span><input type="file" id="obAb" accept="application/pdf,image/*,.txt,.md" hidden></label>
       <label class="field"><input id="obReel" maxlength="300" placeholder="Link to your reel, site or portfolio (optional)" value="${esc(d.reel || "")}"></label></section></div>`,
       { cta: "Make my plan" },
-    ),
-
-  match: () =>
-    frame(
-      `
-    <h2>Want people near you to find you?</h2>
-    <p class="sub">When someone needs what you do, a film needs a DP, a startup needs a designer, their ask becomes one of your quests. When you're looking for a collaborator, GYST finds them for you. There's no chat: contacts are shared only when you both say yes. You can turn it off any time.</p>
-    ${matchFormHTML({ profile: d, intro: false })}`,
-      { cta: "Turn it on", skip: true },
     ),
 
   goals: () =>
@@ -629,14 +617,6 @@ const WIRE = {
       gain(10);
       go(1);
     };
-  },
-  match: (w) => {
-    say("This is how luck finds you, not just the other way round.");
-    $(".next", w).onclick = () => $("#msSave", w).click();
-    const sk = $(".skip", w);
-    sk.textContent = "Maybe later";
-    sk.onclick = () => go(1);
-    wireMatchSettings(w, () => (gain(10), go(1)), { name: d.name, city: d.city });
   },
   goals: (w) => {
     say(`${d.goalList.length} goals is great. I'll rotate them so none gets dropped.`, "wow");
