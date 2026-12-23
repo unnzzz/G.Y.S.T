@@ -395,12 +395,13 @@ function wireToday(v, cards) {
   // daily question
   const answer = (a) => {
     const qq = questionFor();
-    const nq = spawnFromAnswer(qq.spawn);
+    // The daily question only gathers context: the answer joins that goal's answers and the goal is
+    // researched again, so the next quests fit better. It doesn't create a quest of its own.
+    const nq = null;
     set((s) => {
       s.answers[today()] = { q: qq.q, a };
-      // What you say feeds back into research and the next questions.
-      if (qq.ai) (s.profile.answers ||= []).unshift({ q: qq.q, a });
-      if (s.profile.answers?.length > 20) s.profile.answers.length = 20;
+      (s.profile.answers ||= []).unshift({ goal: qq.goal || s.profile.goal, q: qq.q, a });
+      if (s.profile.answers.length > 40) s.profile.answers.length = 40;
       s.ledger.push({
         id: uid(),
         type: "answer",
@@ -415,7 +416,8 @@ function wireToday(v, cards) {
       addXP(s, XP.question);
     });
     buzz("success");
-    toast(nq ? `+${XP.question} XP · New quest: ${esc(nq.title)}` : `+${XP.question} XP`, "good");
+    toast(`+${XP.question} XP · Thanks. Clover is re-researching with that in mind.`, "good");
+    startResearch({ force: true, only: qq.goal || get().profile.goal }).catch(() => {});
     rerender();
   };
   $$(".question .chip", v).forEach(

@@ -112,9 +112,9 @@ export function researchState(goal = get().profile.goal) {
   if (r.error) return "error";
   return r.items.length ? "ready" : "empty";
 }
-export async function startResearch({ force = false, profile = null } = {}) {
+export async function startResearch({ force = false, profile = null, only = null } = {}) {
   const p = profile || get().profile;
-  const jobs = goalsOf(p).map(async (goal) => {
+  const jobs = goalsOf(p).filter((g) => !only || g === only).map(async (goal) => {
     const key = researchKey(goal, p.city || "");
     const have = get().research?.[key];
     if (running.has(key) || (!force && have && Date.now() - have.at < (have.error ? 600000 : 7 * 864e5))) return;
@@ -175,17 +175,20 @@ async function discoverCalendars({ force = false, profile } = {}) {
 export async function loadDailyQuestion() {
   const s = get();
   const day = today();
-  if (s.aiQ?.[day] || !s.profile.goal) return;
+  const goals = (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text);
+  if (s.aiQ?.[day] || !goals.length) return;
+  // A different goal each day, so every goal's quests get sharper over time.
+  const goal = goals[Math.floor(Date.now() / 864e5) % goals.length];
   try {
     const r = await fetch(apiBase() + "/api/question", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ goal: s.profile.goal, about: aboutForAI(), answers: (s.profile.answers || []).slice(0, 10), recent: Object.values(s.answers || {}).slice(-10) }),
-      signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ goal, about: aboutForAI(), answers: (s.profile.answers || []).filter((a) => a.goal === goal).slice(0, 20), recent: Object.values(s.answers || {}).slice(-10) }),
+      signal: AbortSignal.timeout(30000),
     });
     const j = await r.json();
     if (j.q) {
-      set((st) => void ((st.aiQ ||= {})[day] = { q: j.q, chips: j.chips || [] }));
+      set((st) => void ((st.aiQ ||= {})[day] = { q: j.q, chips: j.chips || [], goal }));
       window.dispatchEvent(new Event("gyst:question"));
     }
   } catch {}

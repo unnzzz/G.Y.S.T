@@ -263,7 +263,7 @@ export function questionFor(date = today()) {
   const s = get();
   // Clover's own question for today, written for this goal and what you've already said.
   const ai = s.aiQ?.[date];
-  if (ai?.q) return { q: ai.q, chips: ai.chips || [], spawn: null, ai: true };
+  if (ai?.q) return { q: ai.q, chips: ai.chips || [], spawn: null, ai: true, goal: ai.goal || null };
   const pool = [...(QUESTIONS[s.profile.domain] || []), ...QUESTIONS.general];
   const n = [...date].reduce((a, c) => a + c.charCodeAt(0), 0);
   return pool[n % pool.length];
