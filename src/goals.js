@@ -45,7 +45,7 @@ export function splitText(text = "") {
     seen.add(key);
     goals.push(p);
   }
-  return { goals: goals.slice(0, 5), ...ctx };
+  return { goals: goals.slice(0, 8), ...ctx };
 }
 
 // The smaller goals under one goal: define done, then the two fronts this area usually needs first.

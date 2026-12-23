@@ -823,6 +823,13 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
     ...peopleCandidates(),
     ...networkCandidates(),
   ].filter(ok);
+  // Contact quests matter most: if today's goal has no one to write to, borrow a researched person
+  // (or a "looking for someone like you" post) from your other goals. Love goals never borrow people.
+  const isContact = (t) => !!(t.wanted || t.person?.email || t.personId || t.organizer?.email);
+  if (gd !== "love" && !pool.some(isContact)) {
+    const others = (s.profile.goals || []).filter((g) => g.on !== false && g.text !== (goal?.text || s.profile.goal) && g.domain !== "love");
+    for (const g of others) pool.push(...fromResearch(researchFor(g.text)).filter((t) => isContact(t) && ok(t)).map((t) => ({ ...t, goalText: g.text })));
+  }
   const picked = [];
   const rank = (list) => list.map((t) => [score(t, { seed, domain: gd }), t]).sort((a, b) => b[0] - a[0]);
   // Every day: one niche find (easy), one real person to write to (stretch), one opportunity (wild).

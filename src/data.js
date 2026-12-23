@@ -96,7 +96,7 @@ export const clearOpportunityCache = () => (cache = null);
 const running = new Set();
 const goalsOf = (p) => {
   const gs = (p.goals || []).filter((g) => g.on !== false).map((g) => g.text);
-  return [...new Set([p.goal, ...gs].filter(Boolean))].slice(0, 4);
+  return [...new Set([p.goal, ...gs].filter(Boolean))].slice(0, 8);
 };
 export function researchState(goal = get().profile.goal) {
   const key = researchKey(goal || "");
@@ -121,7 +121,7 @@ export async function startResearch({ force = false, profile = null } = {}) {
       const r = await fetch(apiBase() + "/api/research", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: (p.answers || []).slice(0, 10), about: aboutForAI(), domain: (p.goals || []).find((x) => x.text === goal)?.domain || p.domain, desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 3) } }),
+        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: (p.answers || []).slice(0, 10), about: aboutForAI(), domain: (p.goals || []).find((x) => x.text === goal)?.domain || p.domain, desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 6) } }),
         signal: AbortSignal.timeout(240000),
       });
       const j = await r.json();

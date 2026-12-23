@@ -327,7 +327,7 @@ const VIEWS = {
       `
     <h2>What do you want most right now?</h2>
     <p class="sub">Be as detailed as you can: what you want, why it matters, what you've done so far and what's in the way. Type it or say it.</p>
-    <label class="field area goalBox"><textarea id="goal" rows="9" maxlength="3000" placeholder="I want to…">${esc(d.desire || d.goal)}</textarea></label>
+    <label class="field area goalBox"><textarea id="goal" rows="9" maxlength="6000" placeholder="I want to…">${esc(d.desire || d.goal)}</textarea></label>
     <button type="button" class="btn ghost wide micBtn" id="voice">${icon("mic")}<span class="vOff">Say it instead</span><span class="vOn">Listening… tap to stop</span></button>`,
       { disabled: (d.desire || d.goal).length < 4 },
     ),
