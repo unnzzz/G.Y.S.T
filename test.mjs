@@ -101,6 +101,12 @@ await page.locator(".goalCard").nth(1).locator(".gLead").click();
 assert.match(await page.locator(".goalCard.lead .gText").inputValue(), /save/i);
 await page.locator(".goalCard").first().locator(".gLead").click();
 await next();
+await wait(700);
+// Matching is offered once, in the flow, with what you can help with guessed from your goal.
+assert.match(await page.locator(".obPage:last-child h2").textContent(), /find you/i);
+assert.match(await page.inputValue("#msRoles"), /Film Director/i);
+await shot("match-offer");
+await page.click(".obPage:last-child .skip"); // Maybe later
 await wait(3500);
 const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).profile);
 assert.equal(saved.budget, "free");

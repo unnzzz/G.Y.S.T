@@ -112,7 +112,7 @@ export function matchCard(q) {
   if (!x) return "";
   const links = (l = []) => l.map((u) => `<button class="pill" data-href="${esc(u)}">${icon("link")} ${esc(u.replace(/^https?:\/\/(www\.)?/, "").slice(0, 32))}</button>`).join("");
   const report = (user) => user ? `<p class="tiny mReport"><button class="textBtn" data-mrep="${esc(user)}">Report</button> · <button class="textBtn" data-mblock="${esc(user)}">Block</button></p>` : "";
-  if (!M().on) return `<section class="spec matchSpec"><p class="setP">Turn on matching in Settings → Connections to use this quest.</p><button class="btn primary" data-mset>Turn on matching</button></section>`;
+  if (!M().on) return `<section class="spec matchSpec"><h4 class="mini">Turn on matching for this</h4>${matchFormHTML()}</section>`;
   if (x.type === "post")
     return `<section class="spec matchSpec"><h4 class="mini">Your ask</h4>
       <label class="field"><span>Who do you need?</span><input id="mRole" maxlength="50" placeholder="e.g. DP, editor, co-founder"></label>
@@ -172,7 +172,7 @@ export function wireMatch(el, id, refresh = () => {}) {
     btn.disabled = false;
   };
   const seen = (k) => set((s) => void ((s.match.seen ||= {})[k] = id));
-  $("[data-mset]", el) && ($("[data-mset]", el).onclick = () => import("./views.js").then((v) => v.openProfile("conn")));
+  if (!M().on) return wireMatchSettings(el, () => refresh());
   if (x.type === "post") {
     let pay = "";
     $$("[data-pay]", el).forEach((b) => (b.onclick = () => {
@@ -245,27 +245,37 @@ export function wireMatch(el, id, refresh = () => {}) {
   })));
 }
 
-// ---------- Settings: opt in, what you can help with, how people reach you ----------
-export function matchSettingsHTML() {
+// ---------- Opt in: one card, used at the end of setup, inside a quest, and in Settings ----------
+// A best guess at what you can help with, from your goal ("become a cinematographer") and niche.
+export function guessRoles(p = get().profile) {
+  const out = [];
+  for (const t of [p.goal, ...(p.goals || []).map((g) => g.text)].filter(Boolean)) {
+    const m = String(t).match(/\b(?:become|be|work as|working as|get hired as|as)\s+(?:an?\s+)?([a-z][a-z \-]{2,30}?)(?:\s+(?:in|at|for|and|by|who|with)\b|[.,!]|$)/i);
+    if (m) out.push(m[1].trim().replace(/\b\w/g, (c) => c.toUpperCase()));
+  }
+  if (p.lane) out.push(p.lane);
+  return [...new Set(out)].slice(0, 3);
+}
+export function matchFormHTML({ profile = get().profile, intro = true } = {}) {
   const m = M();
-  const s = get();
-  const a = s.profile.about || {};
-  const guessRoles = m.roles?.length ? m.roles : [s.profile.lane].filter(Boolean);
+  const roles = m.roles?.length ? m.roles : guessRoles(profile);
   const c = m.contact || {};
-  return `<h3 class="setH">People looking for you</h3>
-  <p class="setP">When someone near you needs what you do, their ask shows up as a quest. When you need help, a quest helps you ask. There's no chat: once you both say yes, you each see the contact the other chose to share. 18 and over only.</p>
-  <div class="mSet">
-    <label class="field"><span>What can you help with?</span><input id="msRoles" maxlength="160" placeholder="e.g. Cinematographer, Editor" value="${esc(guessRoles.join(", "))}"></label>
-    <p class="tiny">Separate with commas.</p>
-    <label class="field"><span>Email to share (optional)</span><input id="msEmail" type="email" maxlength="120" value="${esc(c.email || "")}" placeholder="work email is best"></label>
-    <label class="field"><span>Instagram (optional)</span><input id="msIg" maxlength="40" value="${esc(c.instagram || "")}" placeholder="@handle"></label>
-    <label class="field"><span>WhatsApp (optional)</span><input id="msWa" maxlength="20" value="${esc(c.whatsapp || "")}" placeholder="+1 …"></label>
+  return `<div class="mSet">
+    ${intro ? `<p class="setP">When someone near you needs what you do, their ask shows up as a quest. When you need help, a quest helps you ask. No chat: once you both say yes, you each see the contact the other chose to share.</p>` : ""}
+    <label class="field"><span>What can you help with?</span><input id="msRoles" maxlength="160" placeholder="e.g. Cinematographer, Editor" value="${esc(roles.join(", "))}"></label>
+    <label class="field"><span>How people can reach you, once you say yes</span><input id="msEmail" type="email" maxlength="120" value="${esc(c.email || "")}" placeholder="Email (a work email is best)"></label>
+    <label class="field"><input id="msIg" maxlength="40" value="${esc(c.instagram || "")}" placeholder="Instagram @handle (optional)" aria-label="Instagram"></label>
+    <label class="field"><input id="msWa" maxlength="20" value="${esc(c.whatsapp || "")}" placeholder="WhatsApp number (optional)" aria-label="WhatsApp"></label>
     <label class="checkRow"><input type="checkbox" id="msAdult" ${m.adult ? "checked" : ""}> I'm 18 or older</label>
-    <div class="row"><button class="btn primary" id="msSave">${m.on ? "Save" : "Turn on matching"}</button>${m.on ? `<button class="btn ghost" id="msLeave">Turn off and delete</button>` : ""}</div>
+    <div class="row"><button class="btn primary" id="msSave">${m.on ? "Save" : "Turn on"}</button>${m.on ? `<button class="btn ghost" id="msLeave">Turn off and delete</button>` : ""}</div>
     <p class="tiny" id="msMsg" aria-live="polite">${m.on ? `On. ${(m.feed?.asks || []).length} asks fit you right now.` : ""}</p>
   </div>`;
 }
-export function wireMatchSettings(el, redraw) {
+export function matchSettingsHTML() {
+  return `<h3 class="setH">People looking for you</h3>${matchFormHTML()}`;
+}
+// `who` lets setup pass a name and city before the profile is saved.
+export function wireMatchSettings(el, done, who = {}) {
   if (!$("#msSave", el)) return;
   $("#msSave", el).onclick = async () => {
     const msg = $("#msMsg", el);
@@ -276,17 +286,20 @@ export function wireMatchSettings(el, redraw) {
     if (!roles.length) return (msg.textContent = "Add at least one thing you can help with.");
     if (!contact.email && !contact.instagram && !contact.whatsapp) return (msg.textContent = "Add one way for people to reach you.");
     set((s) => void (s.match = { ...(s.match || {}), key: s.match?.key || newKey(), roles, contact, adult }));
+    const btn = $("#msSave", el);
+    btn.disabled = true;
     try {
-      const p = get().profile;
+      const p = { ...get().profile, ...who };
       await call("me", { name: p.name, roles, city: p.city, contact, adult, links: [reelLink()].filter(Boolean) });
       set((s) => void (s.match.on = true));
       await refreshMatch();
       toast("Matching is on", "good");
       buzz("success");
-      redraw();
+      done(true);
     } catch (e) {
-      msg.textContent = String(e.message || e);
+      msg.textContent = /fetch|network|Failed/i.test(e.message) ? "Couldn't reach GYST's server. Try again in a moment." : String(e.message || e);
     }
+    btn.disabled = false;
   };
   $("#msLeave", el) && ($("#msLeave", el).onclick = async () => {
     if (!confirm("Turn off matching and delete your asks and matches?")) return;
@@ -295,6 +308,6 @@ export function wireMatchSettings(el, redraw) {
     } catch {}
     set((s) => void (s.match = { on: false }));
     toast("Matching is off and your data is deleted");
-    redraw();
+    done(false);
   });
 }
