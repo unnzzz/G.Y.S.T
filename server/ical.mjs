@@ -146,12 +146,18 @@ export async function icalFeed(url, name) {
     const r = await fetch(u, {
       redirect: "error",
       signal: AbortSignal.timeout(9000),
-      headers: { Accept: "text/calendar, text/plain" },
+      headers: { Accept: "text/calendar, application/json, application/rss+xml, text/plain", "User-Agent": "GYST/1.0" },
     });
     if (!r.ok) throw Error(String(r.status));
     const text = (await r.text()).slice(0, 3_000_000);
-    if (!text.includes("BEGIN:VCALENDAR")) throw Error("not ical");
-    const items = parseICS(text, name || u.hostname);
+    const src = name || u.hostname;
+    const items = text.includes("BEGIN:VCALENDAR")
+      ? parseICS(text, src)
+      : /^\s*\{/.test(text) && text.includes('"events"')
+        ? parseLocalist(JSON.parse(text), src)
+        : /<rss|<feed/i.test(text.slice(0, 2000))
+          ? parseRSS(text, src)
+          : (() => { throw Error("not a calendar"); })();
     cache.set(url, { at: Date.now(), items });
     return items;
   } catch (e) {
@@ -169,4 +175,46 @@ export function configuredFeeds() {
       const [name, url] = s.includes("|") ? s.split("|") : [null, s];
       return { name, url };
     });
+}
+
+// Localist (most university and many city calendars): https://host/api/2/events?days=60
+export function parseLocalist(data, sourceName) {
+  const now = Date.now(), out = [];
+  for (const { event: e } of data.events || []) {
+    if (!e || e.status !== "live" || e.private || !e.title || !/^https:\/\//.test(e.localist_url || "")) continue;
+    const virtual = ["virtual", "hybrid"].includes(e.experience);
+    const geo = e.geo || {};
+    const place = virtual ? "Online" : [e.location_name, e.room_number, geo.street, geo.city].filter(Boolean).join(", ");
+    for (const { event_instance: t } of e.event_instances || []) {
+      if (!t || t.all_day || !(Date.parse(t.start) > now) || Date.parse(t.start) > now + 90 * 864e5) continue;
+      const tags = [...(e.tags || []), ...(e.keywords || []), ...(e.filters?.event_types || []).map((f) => f.name)].join(" ");
+      out.push({
+        type: "event", title: e.title.trim(), url: e.localist_url, organizer: null,
+        address: virtual ? null : place || null,
+        mapUrl: !virtual && place ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place) : null,
+        date: t.start, end: t.end || null, place,
+        price: e.free ? "Free" : priceOf(`${e.title} ${e.ticket_cost || ""}`),
+        priceText: e.free ? "Free" : e.ticket_cost || null,
+        ticketUrl: /^https:/.test(e.ticket_url || "") ? e.ticket_url : null,
+        tags, text: String(e.description_text || "").slice(0, 600), sourceName,
+      });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// RSS or Atom event feeds (LibCal, Communico, WordPress event plugins). Only items with a future event date.
+export function parseRSS(xml, sourceName) {
+  const now = Date.now(), out = [];
+  const tag = (b, t) => (b.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i")) || [])[1]?.replace(/<!\[CDATA\[|\]\]>/g, "").trim() || "";
+  for (const [, b] of xml.matchAll(/<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi)) {
+    const title = unescape(tag(b, "title").replace(/<[^>]+>/g, ""));
+    const link = tag(b, "link") || (b.match(/<link[^>]+href="([^"]+)"/i) || [])[1] || "";
+    const start = tag(b, "ev:startdate") || tag(b, "libcal:date") || tag(b, "event:startdate") || tag(b, "startdate");
+    const iso = start && !isNaN(Date.parse(start)) ? new Date(start).toISOString() : null;
+    if (!title || !/^https:\/\//.test(link) || !iso || Date.parse(iso) < now || Date.parse(iso) > now + 90 * 864e5) continue;
+    const place = unescape(tag(b, "ev:location") || tag(b, "libcal:location") || "");
+    out.push({ type: "event", title, url: link, organizer: null, address: place || null, mapUrl: place ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place) : null, date: iso, end: null, place, price: priceOf(title), tags: tag(b, "category"), text: unescape(tag(b, "description").replace(/<[^>]+>/g, " ")).slice(0, 600), sourceName });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }

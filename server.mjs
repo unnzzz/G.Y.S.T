@@ -2,7 +2,7 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
@@ -170,6 +170,7 @@ setInterval(() => {
 }, 3600000).unref();
 const counts = new Map();
 const researchCache = new Map();
+const calCache = new Map();
 setInterval(() => counts.clear(), 60000).unref();
 http
   .createServer(async (req, res) => {
@@ -199,7 +200,7 @@ http
         const q = { goal: url.searchParams.get("goal") || "", domain: url.searchParams.get("domain") || "general", city: url.searchParams.get("city") || "" };
         let userFeeds = [];
         try {
-          userFeeds = JSON.parse(url.searchParams.get("feeds") || "[]").filter((f) => typeof f?.url === "string").slice(0, 6);
+          userFeeds = JSON.parse(url.searchParams.get("feeds") || "[]").filter((f) => typeof f?.url === "string").slice(0, 16);
         } catch {}
         const feeds = [...configuredFeeds(), ...userFeeds];
         const [tm, gr, more, online, ...cals] = await Promise.all([ticketmaster(q), grants(q), search("events", q).then((r) => r.items), search("online", q).then((r) => r.items), ...feeds.map((f) => icalFeed(f.url, f.name))]);
@@ -284,6 +285,19 @@ http
         const items = (await research({ goal: body.goal, city: body.city, profile: body.profile || {} })) || [];
         if (items.length) researchCache.set(key, { at: Date.now(), items });
         return json({ items, at: Date.now() });
+      }
+      // Find the user's local university, library, museum and city calendars (cached a week per city).
+      if (pathname === "/api/calendars" && req.method === "POST") {
+        const body = JSON.parse((await readBody(req)) || "{}");
+        const key = String(body.city || "").toLowerCase().trim();
+        const hit = calCache.get(key);
+        if (hit && Date.now() - hit.at < 7 * 864e5) return json({ calendars: hit.list });
+        if (!ai || !key) return json({ calendars: [], error: ai ? "no-city" : "no-ai" });
+        if (remaining < 2) return json({ calendars: [], error: "busy" });
+        remaining -= 2;
+        const list = await discoverCalendars({ city: body.city, check: icalFeed });
+        if (list.length) calCache.set(key, { at: Date.now(), list });
+        return json({ calendars: list });
       }
       if (pathname === "/api/ecosystem" && req.method === "POST") {
         if (!ai || remaining <= 0) return json({ rows: [] });

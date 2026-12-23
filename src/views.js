@@ -428,6 +428,7 @@ export function openProfile(pane = "goal") {
       ${networkRows()}
       <h3 class="setH">Events near you</h3>
       <p class="setP">Clover already looks at events around ${esc(p.city || "your city")} (libraries, museums, universities, venues, ticket sites) and plans the good ones into your days. You don't need to add anything. If you have a calendar of your own, such as a venue, a school or a group, add it here and Clover will include it.</p>
+      ${(p.calFeeds || []).length ? `<p class="setP">Found for ${esc(p.city || "your city")} and read directly: ${p.calFeeds.map((f) => esc(f.name)).join(", ")}.</p>` : p.city ? `<p class="setP">Clover looks up the university, library, museum and city calendars for ${esc(p.city)} in the background.</p>` : ""}
       <div class="feeds">
         ${(p.feeds || []).length ? `<ul id="feedList">${p.feeds.map((f, k) => `<li><span>${icon("calendar")}</span><b>${esc(f.name)}</b><button class="iconBtn sm" data-rm="${k}" aria-label="Remove ${esc(f.name)}">${icon("close")}</button></li>`).join("")}</ul>` : `<ul id="feedList"></ul>`}
         <div class="feedAdd"><input id="fn" class="setIn" placeholder="Name, e.g. Downtown Library"><input id="fu" class="setIn" type="url" placeholder="https://…/events.ics"><button class="btn coral" id="fa">${icon("plus")} Add</button></div>

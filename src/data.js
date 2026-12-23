@@ -10,7 +10,8 @@ let cache = null;
 export async function loadOpportunities(
   { goal, domain, city } = get().profile,
 ) {
-  const feeds = (get().profile.feeds || []).map(({ name, url }) => ({
+  const p = get().profile;
+  const feeds = [...(p.feeds || []), ...(p.calFeeds || [])].map(({ name, url }) => ({
     name,
     url,
   }));
@@ -23,7 +24,7 @@ export async function loadOpportunities(
     feeds: JSON.stringify(feeds),
   });
   const r = await fetch(apiBase() + "/api/opportunities?" + q, {
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) return [];
   const items = (await r.json()).items || [];
@@ -114,5 +115,27 @@ export async function startResearch({ force = false, profile = null } = {}) {
     running.delete(key);
     window.dispatchEvent(new CustomEvent("gyst:research", { detail: { done: true } }));
   });
-  await Promise.all(jobs);
+  await Promise.all([...jobs, discoverCalendars({ force, profile: p })]);
+}
+
+// Local university, library, museum and city calendars, found once per city and then read directly.
+async function discoverCalendars({ force = false, profile } = {}) {
+  const city = (profile.city || "").trim();
+  if (!city) return;
+  const have = get().profile.calFound;
+  if (!force && have?.city === city.toLowerCase() && Date.now() - have.at < (have.n ? 7 * 864e5 : 864e5)) return;
+  try {
+    const r = await fetch(apiBase() + "/api/calendars", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ city }),
+      signal: AbortSignal.timeout(180000),
+    });
+    const { calendars = [] } = await r.json();
+    set((s) => {
+      s.profile.calFeeds = calendars.map(({ name, url, kind }) => ({ name, url, kind }));
+      s.profile.calFound = { city: city.toLowerCase(), at: Date.now(), n: calendars.length };
+    });
+    if (calendars.length) window.dispatchEvent(new CustomEvent("gyst:research", { detail: { done: true } }));
+  } catch {}
 }
