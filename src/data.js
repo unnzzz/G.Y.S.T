@@ -220,5 +220,5 @@ function answersFor(p, goal) {
   const words = new Set(String(goal).toLowerCase().match(/[a-z]{4,}/g) || []);
   const fit = (a) => (String(a.goal || "").toLowerCase().match(/[a-z]{4,}/g) || []).some((w) => words.has(w));
   const all = p.answers || [];
-  return [...all.filter(fit), ...all.filter((a) => !fit(a))].slice(0, 14);
+  return [...all.filter((a) => a.goal === goal), ...all.filter((a) => a.goal !== goal && fit(a)), ...all.filter((a) => a.goal !== goal && !fit(a))].slice(0, 30);
 }

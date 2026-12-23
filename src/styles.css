@@ -5907,3 +5907,6 @@ body.night .chCard, body.night .fCard, body.night .chan { background: #2a1e45; }
 .mfGoal:nth-child(3n) .mfLine { background: var(--lilac, #e9e0f7); }
 .mfWords { margin: 16px 0 4px; font-size: 18px; font-weight: 600; }
 .manifest .row { margin-top: 12px; }
+/* Goal cards: plain text buttons, not badges */
+.gLead { background: transparent; padding: 4px 0; color: var(--ink2); font-size: 14px; }
+.goalCard.lead .gLead { background: transparent; color: var(--coral); }

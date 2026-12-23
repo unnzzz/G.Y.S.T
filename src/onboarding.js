@@ -321,8 +321,7 @@ const VIEWS = {
   <div class="ob hello">
     <div class="helloArt"><div class="helloGlow"></div><div class="helloClover">${cloverSVG("happy", 190)}</div></div>
     <h1>Make your own luck</h1>
-    <p class="lede">I'm Clover. Each morning I deal you 3 small quests that put you in more rooms, in front of more people, with the prep already done.</p>
-    <div class="helloMeta"><span>${icon("clock")} 60 seconds</span><span>${icon("tap")} 7 taps</span><span>${icon("lock")} Stays on your device</span></div>
+    <p class="lede">I'm Clover. Tell me what you want, and every morning I'll hand you a few small, real things to do about it: places to go, people to write to, things to apply for.</p>
     <footer class="obFoot"><button class="btn primary next big">Let's make some luck ${icon("arrow")}</button></footer>
   </div>`,
 
@@ -361,7 +360,7 @@ const VIEWS = {
     <p class="sub">${d.vague ? "That's a big one, so let's make it clearer together." : "Answer what you like and skip what you don't. The more I know, the better I can find things that fit you."}</p>
     <div class="askList">${(d.questions || [])
       .map(
-        (q, k, all) => `${q.goal && (k === 0 || all[k - 1].goal !== q.goal) && new Set(all.map((x) => x.goal)).size > 1 ? `<h2 class="askGoal">${esc(q.goal)}</h2>` : ""}<section class="askQ" data-k="${k}"><h3>${esc(q.q)}</h3>
+        (q, k, all) => `${q.goal && (k === 0 || all[k - 1].goal !== q.goal) && new Set(all.map((x) => x.goal)).size > 1 ? `<h2 class="askGoal">${esc(q.goal.charAt(0).toUpperCase() + q.goal.slice(1))}</h2>` : ""}<section class="askQ" data-k="${k}"><h3>${esc(q.q)}</h3>
         ${q.options?.length ? `<div class="chips" data-kind="${q.kind}">${q.options.map((o) => `<button type="button" class="chip ${((d.answerMap || {})[k] || []).includes(o) ? "on" : ""}" data-o="${esc(o)}" aria-pressed="${((d.answerMap || {})[k] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
         <label class="field"><input data-free="${k}" maxlength="300" placeholder="${q.options?.length ? "Anything else? (optional)" : "Your answer"}" value="${esc((d.freeMap || {})[k] || "")}"></label></section>`,
       )
@@ -380,7 +379,7 @@ const VIEWS = {
     <div class="goalList">${d.goalList
       .map(
         (g) => `<article class="goalCard ${g.on ? "on" : ""} ${g.lead ? "lead" : ""}" data-g="${g.id}">
-      <header><button type="button" class="gLead" aria-pressed="${!!g.lead}">${icon(g.lead ? "star" : "target")}<span>${g.lead ? "Start here" : "Start here instead"}</span></button>
+      <header><button type="button" class="gLead" aria-pressed="${!!g.lead}">${icon(g.lead ? "star" : "target")}<span>${g.lead ? "Starting here" : "Start with this one"}</span></button>
       <button type="button" class="gOn" aria-pressed="${g.on}" aria-label="Include this goal"><span class="box">${icon("check")}</span></button></header>
       <input class="gText" value="${esc(g.text)}" maxlength="90" aria-label="Goal">
       <p class="mini">Smaller goals</p>
@@ -562,7 +561,8 @@ const WIRE = {
     $(".next", w).onclick = async () => {
       const btn = $(".next", w);
       btn.disabled = true;
-      say("Reading what you wrote…", "think");
+      say("Reading what you wrote. This takes about 20 seconds…", "think");
+      btn.innerHTML = "Thinking…";
       d.questions = null;
       if (await aiStatus()) {
         try {
@@ -617,19 +617,37 @@ const WIRE = {
       if (d.answers.some((x) => /\bfree only\b/i.test(x.a))) d.budget = "free";
       const btn = $(".next", w);
       btn.disabled = true;
-      say("Making your plan…", "think");
+      say("Making a plan for each goal from your answers. About 15 seconds…", "think");
+      btn.innerHTML = "Making your plan…";
       const local = goalsFromText(d.desire || d.goal);
       let list = local.goals;
       d.why = local.why;
       d.obstacle = local.obstacle;
-      if (await aiStatus()) {
+      // One small call per goal, in parallel, each with every answer about that goal: faster, and
+      // nothing they said gets lost in one big request. Falls back per goal if a call fails.
+      const named = [...new Set((d.questions || []).map((q) => q.goal).filter(Boolean))];
+      if (named.length && (await aiStatus())) {
+        const one = async (goal) => {
+          try {
+            const r = await fetch(apiBase() + "/api/goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ single: true, desire: goal, city: d.city, answers: d.answers.filter((a) => a.goal === goal) }), signal: AbortSignal.timeout(60000) });
+            const j = await r.json();
+            const g = j.goals?.[0];
+            return g?.text ? goalFrom(g.text, { domain: g.domain, steps: g.steps?.length ? g.steps : undefined, asked: goal }) : goalFrom(goal, { asked: goal });
+          } catch {
+            return goalFrom(goal, { asked: goal });
+          }
+        };
+        list = await Promise.all(named.map(one));
+      } else if (await aiStatus()) {
         try {
-          const r = await fetch(apiBase() + "/api/goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, answers: d.answers }), signal: AbortSignal.timeout(75000) });
+          const r = await fetch(apiBase() + "/api/goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, answers: d.answers }), signal: AbortSignal.timeout(90000) });
           const j = await r.json();
           if (j.goals?.length) list = j.goals.filter((g) => g.text).map((g) => goalFrom(g.text, { domain: g.domain, steps: g.steps?.length ? g.steps : undefined }));
         } catch {}
       }
       if (!list.length) list = [goalFrom(d.goal || d.desire)];
+      // Answers follow their goal's new, sharper wording, so research gets all of them.
+      for (const g of list) if (g.asked) for (const a of d.answers) if (a.goal === g.asked) a.goal = g.text;
       list.forEach((g, k) => (g.lead = k === 0));
       const dom = detect(d.desire || d.goal);
       if (list[0].domain === "general") list[0].domain = dom.domain;
@@ -641,7 +659,7 @@ const WIRE = {
     };
   },
   goals: (w) => {
-    say(`${d.goalList.length} goals is great. I'll rotate them so none gets dropped.`, "wow");
+    say(d.goalList.length > 1 ? `${d.goalList.length} goals. Every one gets a quest each day.` : "Here's your plan.", "wow");
     const list = () => d.goalList;
     const sync = () => enable(w, list().some((g) => g.on));
     $$(".goalCard", w).forEach((card) => {
