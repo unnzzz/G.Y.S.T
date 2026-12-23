@@ -180,12 +180,8 @@ function quiet(url, why) {
 export function eventFeed(db) {
   const read = db.prepare("SELECT * FROM feed WHERE id=?"),
     write = db.prepare("INSERT OR REPLACE INTO feed VALUES (?,?,?)");
+  // The University of Michigan calendar refuses servers, so the app reads it from the browser (src/umich.js).
   const sources = [
-    ...Object.entries(channels).map(([id, key]) => [
-      300 + Number(id),
-      "https://events.umich.edu/list/json?filter=alltypes:" + id,
-      (r) => listings(r, key),
-    ]),
     ...Object.keys(campuses).map((host, i) => [
       400 + i,
       "https://" + host + "/api/2/events?days=60&pp=100",

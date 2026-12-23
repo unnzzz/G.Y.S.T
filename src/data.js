@@ -1,3 +1,4 @@
+import { relevantUmich } from "./umich.js";
 import { aboutForAI } from "./about.js";
 import { followNotifications } from "./followups.js";
 // Live opportunities and reminders.
@@ -26,11 +27,14 @@ export async function loadOpportunities(
     city: city || "",
     feeds: JSON.stringify(feeds),
   });
-  const r = await fetch(apiBase() + "/api/opportunities?" + q, {
-    signal: AbortSignal.timeout(40000),
-  });
-  if (!r.ok) return [];
-  const items = (await r.json()).items || [];
+  const [server, umich] = await Promise.all([
+    fetch(apiBase() + "/api/opportunities?" + q, { signal: AbortSignal.timeout(60000) })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((j) => j.items || [])
+      .catch(() => []),
+    relevantUmich(city || "", allGoals),
+  ]);
+  const items = [...server, ...umich];
   cache = { key, at: Date.now(), items };
   return items;
 }

@@ -214,6 +214,18 @@ const srv = http
       if (pathname === "/api/jobs")
         return json(Date.now() - received < 86400000 ? jobs : []);
       const url = new URL(req.url, "http://localhost");
+      // Items the app fetched itself (e.g. the University of Michigan calendar), scored against the goals.
+      if (pathname === "/api/relevant" && req.method === "POST") {
+        const body = JSON.parse((await readBody(req, 400000)) || "{}");
+        const items = [].concat(body.items || []).slice(0, 80).filter((x) => x && typeof x.title === "string" && /^https:\/\//.test(x.url || ""));
+        const goal = String(body.goal || "").slice(0, 600);
+        let kept = ai && goal ? await relevantItems(items, goal).catch(() => null) : null;
+        if (!kept) {
+          const words = goalWords(goal);
+          kept = items.filter((x) => words.some((w) => new RegExp(`\\b${w}`, "i").test(x.title)));
+        }
+        return json({ items: kept });
+      }
       if (pathname === "/api/opportunities") {
         const q = { goal: url.searchParams.get("goal") || "", domain: url.searchParams.get("domain") || "general", city: url.searchParams.get("city") || "" };
         let userFeeds = [];
