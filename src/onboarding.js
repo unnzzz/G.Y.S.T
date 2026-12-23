@@ -357,7 +357,7 @@ const VIEWS = {
     frame(
       `
     <h2>Want people near you to find you?</h2>
-    <p class="sub">When someone needs what you do, a film needs a DP, a startup needs a designer, their ask becomes one of your quests. When you need help, GYST helps you ask. There's no chat: contacts are shared only when you both say yes. You can turn it off any time.</p>
+    <p class="sub">When someone needs what you do, a film needs a DP, a startup needs a designer, their ask becomes one of your quests. When you're looking for a collaborator, GYST finds them for you. There's no chat: contacts are shared only when you both say yes. You can turn it off any time.</p>
     ${matchFormHTML({ profile: d, intro: false })}`,
       { cta: "Turn it on", skip: true },
     ),

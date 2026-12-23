@@ -18,7 +18,7 @@ async function call(path, body = {}) {
 // Keep acronyms like DP or PA as they are; lowercase ordinary roles.
 const rl = (r = "") => (/^[A-Z0-9&]{2,4}$/.test(r.trim()) ? r.trim() : r.trim().toLowerCase());
 const firstName = (n = "") => n.split(" ")[0] || "them";
-const PAY = { paid: "Paid", unpaid: "Unpaid", deferred: "Deferred pay" };
+const PAY = { paid: "Paid", unpaid: "Passion project", deferred: "Deferred pay" };
 const SAFETY = "Never pay to get work, meet somewhere public first, and look at their links before a shoot somewhere private.";
 
 // ---------- Fetch what's waiting, and turn answers-needed into today's quests ----------
@@ -91,15 +91,15 @@ export function matchCandidates() {
   if (!m.on) return [];
   const answered = new Set(Object.keys(m.seen || {}));
   const asks = (m.feed?.asks || []).filter((a) => !answered.has("ask:" + a.id)).map(askQuest);
-  // Once a week: ask for help yourself. Asking out loud is one of the luckiest things you can do.
+  // Once a week: a calm nudge to look for a collaborator. Saying what you're looking for is a lucky habit.
   const recent = (m.feed?.mine || []).some((x) => Date.now() - x.created < 7 * 864e5);
   const domain = get().profile.domain;
   const askQ = recent || domain === "love" ? [] : [{
     id: "m:askweek:" + Math.floor(Date.now() / (7 * 864e5)),
     kind: "ask", diff: "wild", min: 10,
-    title: "Ask people near you for the help you need",
-    why: "Say what you need (a DP, an editor, a co-founder, a mentor) and GYST shows it to people whose skills fit. Asking out loud is how most lucky breaks start.",
-    steps: ["Pick the one role that would unblock you most", "Say what the project is and when", "Say honestly whether it's paid"],
+    title: "Find your next collaborator",
+    why: "Think of one person who'd make your next step easier: a DP, an editor, a co-founder, a mentor. GYST quietly shows it to people nearby whose skills fit, and they get in touch only if they're interested.",
+    steps: ["Think of the role that would make your next step easier", "Describe the project in a line", "Say if it's paid or a passion project"],
     match: { type: "post" },
     source: "From GYST matching",
   }];
@@ -114,12 +114,12 @@ export function matchCard(q) {
   const report = (user) => user ? `<p class="tiny mReport"><button class="textBtn" data-mrep="${esc(user)}">Report</button> · <button class="textBtn" data-mblock="${esc(user)}">Block</button></p>` : "";
   if (!M().on) return `<section class="spec matchSpec"><h4 class="mini">Turn on matching for this</h4>${matchFormHTML()}</section>`;
   if (x.type === "post")
-    return `<section class="spec matchSpec"><h4 class="mini">Your ask</h4>
-      <label class="field"><span>Who do you need?</span><input id="mRole" maxlength="50" placeholder="e.g. DP, editor, co-founder"></label>
+    return `<section class="spec matchSpec"><h4 class="mini">Who you're looking for</h4>
+      <label class="field"><span>Who would make this easier?</span><input id="mRole" maxlength="50" placeholder="e.g. DP, editor, co-founder"></label>
       <label class="field"><span>The project, in a line or two</span><textarea id="mProj" rows="3" maxlength="300" placeholder="3-day horror short in Ypsilanti, need a DP with their own camera"></textarea></label>
       <label class="field"><span>When</span><input id="mDates" maxlength="60" placeholder="Feb 6 to 8"></label>
-      <div class="seg2" role="radiogroup" aria-label="Pay"><button data-pay="paid">Paid</button><button data-pay="unpaid">Unpaid</button></div>
-      <button class="btn coral wide" id="mPost">Share with people who fit</button>
+      <div class="seg2" role="radiogroup" aria-label="Pay"><button data-pay="paid">Paid</button><button data-pay="unpaid">Passion project</button></div>
+      <button class="btn coral wide" id="mPost">Find them</button>
       <p class="tiny">Shown to people 18+ whose skills fit, near ${esc(get().profile.city || "you")}. They can say they're interested; you decide. Contacts are shared only when you both say yes.</p></section>`;
   if (x.type === "ask")
     return `<section class="spec matchSpec"><h4 class="mini">The ask</h4>
@@ -181,7 +181,7 @@ export function wireMatch(el, id, refresh = () => {}) {
     }));
     $("#mPost", el).onclick = (e) => busy(e.target, async () => {
       const r = await call("ask", { role: $("#mRole", el).value, project: $("#mProj", el).value, dates: $("#mDates", el).value, pay, city: get().profile.city });
-      toast(r.held ? "Thanks. It's being checked before anyone sees it." : "Shared. You'll get a quest when someone's interested.", "good");
+      toast(r.held ? "Got it. A quick check first, then it goes out." : "Out it goes. You'll get a quest when someone's interested.", "good");
       set((s) => void (s.quests[id].status = "done", (s.quests[id].doneAt = Date.now())));
       buzz("success");
       refreshMatch();
@@ -261,7 +261,7 @@ export function matchFormHTML({ profile = get().profile, intro = true } = {}) {
   const roles = m.roles?.length ? m.roles : guessRoles(profile);
   const c = m.contact || {};
   return `<div class="mSet">
-    ${intro ? `<p class="setP">When someone near you needs what you do, their ask shows up as a quest. When you need help, a quest helps you ask. No chat: once you both say yes, you each see the contact the other chose to share.</p>` : ""}
+    ${intro ? `<p class="setP">When someone near you needs what you do, their ask shows up as a quest. When you're looking for a collaborator, GYST finds them for you. No chat: once you both say yes, you each see the contact the other chose to share.</p>` : ""}
     <label class="field"><span>What can you help with?</span><input id="msRoles" maxlength="160" placeholder="e.g. Cinematographer, Editor" value="${esc(roles.join(", "))}"></label>
     <label class="field"><span>How people can reach you, once you say yes</span><input id="msEmail" type="email" maxlength="120" value="${esc(c.email || "")}" placeholder="Email (a work email is best)"></label>
     <label class="field"><input id="msIg" maxlength="40" value="${esc(c.instagram || "")}" placeholder="Instagram @handle (optional)" aria-label="Instagram"></label>
