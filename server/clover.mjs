@@ -631,7 +631,7 @@ const RESEARCH_SCHEMA = {
         additionalProperties: false,
         required: ["kind", "name", "org", "what", "deadline", "date", "time", "price", "place", "url", "email", "action", "steps", "sourceUrl", "role", "draft", "niche", "relevance", "outcome"],
         properties: {
-          kind: { type: "string", enum: ["grant", "open_call", "festival", "program", "job", "event", "community", "place", "person"] },
+          kind: { type: "string", enum: ["grant", "open_call", "festival", "program", "job", "event", "community", "place", "person", "wanted"] },
           name: { type: "string", description: "exact name of the program, event, group, place or person" },
           org: { type: "string" },
           what: { type: "string", description: "one or two plain sentences: what it gives and who it is for" },
@@ -688,7 +688,7 @@ Then go down this checklist of channels and, for each one, find the specific ins
   if (!found) return null;
   const out = await structured({
     system: RESEARCH_SYSTEM,
-    messages: [{ role: "user", content: `Today is ${today}.\n<goal>${g}</goal>\n<city>${c}</city>\n<research>${found.notes.join("\n").slice(0, 24000)}</research>\n<sources>${[...found.seen].slice(0, 80).join("\n")}</sources>\n\nTurn the research into up to 40 items across all seven channel types. Include at least 6 named people (kind person) with a public work email or contact page and a drafted email, and at least 6 niche finds. Every item must have a concrete outcome for the user; drop anything whose only result is asking a question or browsing. sourceUrl must be one of <sources>. url must be the exact page to act on, never a search results page. Leave out anything without a source, anything closed, and anything generic.` }],
+    messages: [{ role: "user", content: `Today is ${today}.\n<goal>${g}</goal>\n<city>${c}</city>\n<research>${found.notes.join("\n").slice(0, 24000)}</research>\n<sources>${[...found.seen].slice(0, 80).join("\n")}</sources>\n\nTurn the research into up to 40 items across all seven channel types. Include at least 5 items of kind wanted: current posts (from the last 30 days) by a person or production that is LOOKING FOR someone like the user right now, such as "looking for a cinematographer / DP", crew calls, collaborator-wanted posts, paid or unpaid gigs, on crew boards (Mandy, ProductionHUB, StaffMeUp, Backstage, Stage 32), Reddit (r/Filmmakers, r/forhire, city subreddits), local film or arts groups, university and film-school boards, Craigslist gigs, Discord or Slack communities, 48 Hour Film Project team matching, or the equivalents in their field. Put who posted it in org, the role in what, the post date in date, how to reply in action and the email if printed, and draft a reply that offers their work (with {reel} where a reel or portfolio link goes). Include at least 6 named people (kind person) with a public work email or contact page and a drafted email, and at least 6 niche finds. Every item must have a concrete outcome for the user; drop anything whose only result is asking a question or browsing. sourceUrl must be one of <sources>. url must be the exact page to act on, never a search results page. Leave out anything without a source, anything closed, and anything generic.` }],
     schema: RESEARCH_SCHEMA,
     maxTokens: 8000,
   });
@@ -696,7 +696,7 @@ Then go down this checklist of channels and, for each one, find the specific ins
   const https = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : null);
   const email = (e) => (typeof e === "string" && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(e) ? e : null);
   const items = out.items
-    .filter((x) => (x.relevance ?? 10) >= 6 && found.seen.has(x.sourceUrl) && !(love && (x.kind === "person" || x.email)) && x.name && !(x.deadline && x.deadline < today) && !(x.date && x.date < today && !x.deadline))
+    .filter((x) => (x.relevance ?? 10) >= 6 && found.seen.has(x.sourceUrl) && !(love && (x.kind === "person" || x.kind === "wanted" || x.email)) && x.name && !(x.deadline && x.deadline < today) && !(x.date && x.date < today && !x.deadline && x.kind !== "wanted") && !(x.kind === "wanted" && x.date && Date.parse(x.date) < Date.now() - 45 * 864e5))
     .filter((x) => !/google\.[a-z.]+\/search|bing\.com\/search|\/search\?/i.test(x.url || ""))
     .slice(0, 40)
     .map((x) => ({ ...x, url: https(x.url) || x.sourceUrl, email: email(x.email), steps: (x.steps || []).slice(0, 4), draft: x.draft ? String(x.draft).slice(0, 1500) : null }));

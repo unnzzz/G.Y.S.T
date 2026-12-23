@@ -666,6 +666,7 @@ export function build(t, extra = {}) {
     eventDate: t.eventDate || null,
     goId: t.goId || null,
     niche: !!t.niche,
+    wanted: !!t.wanted,
     person: t.person || null,
     personId: extra.personId || null,
     status: "open",
@@ -829,13 +830,13 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   if (love) for (let i = pool.length - 1; i >= 0; i--) if (pool[i].person || pool[i].personId || pool[i].kind === "ask") pool.splice(i, 1);
   const want = {
     easy: (t) => t.niche || t.kind === "show_up" || t.kind === "explore",
-    stretch: love ? (t) => t.kind === "show_up" || t.researched?.kind === "community" : (t) => !!(t.person?.email || t.personId || t.organizer?.email),
+    stretch: love ? (t) => t.kind === "show_up" || t.researched?.kind === "community" : (t) => !!(t.wanted || t.person?.email || t.personId || t.organizer?.email),
     wild: (t) => t.kind === "apply" || !!t.date,
   };
   for (const diff of ["easy", "stretch", "wild"]) {
     if (reroll && reroll !== diff) continue;
     const fresh = pool.filter((t) => !picked.some((p) => p.id === t.id) && !picked.some((p) => p.kind === t.kind && !t.date));
-    const best = rank(fresh.filter(want[diff]))[0] || rank(fresh.filter((t) => t.diff === diff))[0] || rank(fresh)[0];
+    const best = (diff === "stretch" && rank(fresh.filter((t) => t.wanted))[0]) || rank(fresh.filter(want[diff]))[0] || rank(fresh.filter((t) => t.diff === diff))[0] || rank(fresh)[0];
     if (best) picked.push({ ...best[1], diff });
   }
   const extra = goal
@@ -859,8 +860,8 @@ export function researchFor(goal = "") {
   const r = get().research?.[researchKey(goal)];
   return r?.items || [];
 }
-const R_KIND = { grant: "apply", open_call: "apply", festival: "apply", program: "apply", job: "apply", event: "show_up", community: "show_up", place: "explore", person: "ask" };
-const R_DIFF = { community: "easy", place: "easy", event: "easy", person: "stretch", job: "stretch", open_call: "stretch", festival: "wild", grant: "wild", program: "wild" };
+const R_KIND = { grant: "apply", open_call: "apply", festival: "apply", program: "apply", job: "apply", event: "show_up", community: "show_up", place: "explore", person: "ask", wanted: "apply" };
+const R_DIFF = { community: "easy", place: "easy", event: "easy", person: "stretch", job: "stretch", open_call: "stretch", festival: "wild", grant: "wild", program: "wild", wanted: "stretch" };
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const fmt = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const daysTo = (iso) => Math.round((new Date(iso + "T12:00:00") - new Date(today() + "T12:00:00")) / 86400000);
@@ -900,12 +901,27 @@ function eventPair(base, { name, date, time, priceText, organizer, address }) {
 export function fromResearch(items = []) {
   const now = today();
   return items
-    .filter((x) => x.url && !(x.deadline && x.deadline < now) && !(x.date && x.date < now) && (x.relevance ?? 10) >= 6)
+    .filter((x) => x.url && !(x.deadline && x.deadline < now) && !(x.date && x.date < now && x.kind !== "wanted") && (x.relevance ?? 10) >= 6)
     .flatMap((x) => {
       const kind = R_KIND[x.kind] || "explore";
       const due = x.deadline ? `Deadline ${fmt(x.deadline)}.` : "";
       const when = x.date ? `${fmt(x.date)}${x.time ? " " + t12(x.time) : ""}${x.place ? `, ${x.place}` : ""}.` : x.place && x.place !== "Online" ? `${x.place}.` : "";
       const person = x.kind === "person";
+      // Someone is looking for exactly what you do: reply with your work.
+      if (x.kind === "wanted") {
+        const reel = (get().profile.links || [])[0] || "[link to your reel]";
+        return [{
+          id: "r:" + x.url + ":" + x.name, kind: "apply", diff: "stretch", min: 20,
+          title: `Reply to ${x.org || "the post"}: ${x.name}`.slice(0, 110),
+          why: [x.what, x.date ? `Posted ${fmt(x.date)}.` : "", x.outcome ? "What you get: " + x.outcome + "." : "", "Replies in the first few days get read first."].filter(Boolean).join(" "),
+          steps: [`Open the post${x.place ? " (" + x.place + ")" : ""} and check what they need`, x.email ? `Send the reply below to ${x.email}, with your reel or two best stills` : (x.action || "Reply where the post asks") + ", with your reel or two best stills", "Log it; Clover reminds you to follow up in 4 days"],
+          url: x.url, date: null, deadline: x.deadline || null, address: x.place && x.place !== "Online" ? x.place : null,
+          organizer: x.email ? { name: x.org || x.name, email: x.email } : null,
+          draft: x.draft ? (c) => x.draft.replaceAll("{name}", c.name || "").replaceAll("{reel}", reel) : undefined,
+          niche: !!x.niche, wanted: true, person: x.email ? { name: x.org || x.name, role: "", email: x.email, url: x.url } : null,
+          source: `Checked on ${host(x.sourceUrl) || host(x.url)}`, verified: x.verified, researched: { name: x.name, org: x.org, kind: "wanted" }, channelId: null, domains: null,
+        }];
+      }
       const base = {
         id: "r:" + x.url + ":" + x.name,
         kind,
