@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "ios": "vite build && cap sync ios",
-    "start": "node server.mjs"
+    "start": "node --env-file-if-exists=.env server.mjs"
   },
   "repository": {
     "type": "git",
