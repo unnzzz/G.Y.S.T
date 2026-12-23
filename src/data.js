@@ -1,6 +1,6 @@
 import { followNotifications } from "./followups.js";
 // Live opportunities and reminders.
-import { get, set } from "./store.js";
+import { get, set, today } from "./store.js";
 import { researchKey } from "./engine.js";
 import { seedItems } from "./exact.js";
 import { apiBase } from "./clover.js";
@@ -57,13 +57,33 @@ export async function scheduleReminders() {
         },
         {
           id: 2,
-          title: "10-second check-in",
-          body: "Done? How did it feel? Meet anyone?",
+          title: "Log today",
+          body: "How did today's quests go? Add who you met, your pictures and anything to save.",
           schedule: { on: { hour: 20, minute: 30 }, repeats: true },
+          extra: { open: "log" },
         },
       ],
     });
   } catch {}
+}
+
+// On the web: one evening reminder to log the day, shown if the app is open (or in the background tab).
+let nudgeT = null;
+export async function eveningNudge() {
+  if (native) return scheduleReminders();
+  if (!("Notification" in window)) return;
+  if (Notification.permission === "default") await Notification.requestPermission().catch(() => {});
+  if (Notification.permission !== "granted" || nudgeT) return;
+  const at = new Date();
+  at.setHours(20, 30, 0, 0);
+  const ms = at - Date.now();
+  if (ms < 0) return;
+  nudgeT = setTimeout(() => {
+    nudgeT = null;
+    if (get().journal?.[today()]?.logged) return;
+    const n = new Notification("Log today", { body: "How did today's quests go? Add who you met, your pictures and anything to save.", tag: "gyst-log" });
+    n.onclick = () => (window.focus(), (location.hash = "#today"), window.dispatchEvent(new Event("gyst:log")));
+  }, ms);
 }
 
 export const clearOpportunityCache = () => (cache = null);
@@ -98,7 +118,7 @@ export async function startResearch({ force = false, profile = null } = {}) {
       const r = await fetch(apiBase() + "/api/research", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel } }),
+        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: (p.answers || []).slice(0, 10), desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 3) } }),
         signal: AbortSignal.timeout(240000),
       });
       const j = await r.json();

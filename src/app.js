@@ -4,7 +4,8 @@ import { researchState, startResearch } from "./data.js";
 import { ensurePlan, isRest, setRest } from "./plan.js";
 import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
-import { openLogDay } from "./journal.js";
+import { openLogDay, unlogged, useMarkDone } from "./daylog.js";
+import { openSaved } from "./saved.js";
 import { postHTML, wirePost, notesHTML, wireNotes, notesCount, openDebrief } from "./questnotes.js";
 import { openWrapped, wrappedCard } from "./wrapped.js";
 import {
@@ -44,8 +45,9 @@ import {
   sendMail,
   shareText,
   reduced,
+  native,
 } from "./ui.js";
-import { loadOpportunities, scheduleReminders } from "./data.js";
+import { loadOpportunities, scheduleReminders, eveningNudge } from "./data.js";
 import { renderSpecifics, wireSpecifics, scoutQuest } from "./specifics.js";
 import { listenForShares } from "./inbox.js";
 import {
@@ -88,6 +90,12 @@ export function startApp(el) {
   document.addEventListener("visibilitychange", () => !document.hidden && recheck());
   setInterval(recheck, 5 * 60e3);
   scheduleReminders();
+  window.addEventListener("gyst:log", () => openLogDay(today(), () => rerender()));
+  if (location.hash === "#log") setTimeout(() => window.dispatchEvent(new Event("gyst:log")), 400);
+  if (native)
+    import("@capacitor/local-notifications").then(({ LocalNotifications }) =>
+      LocalNotifications.addListener("localNotificationActionPerformed", (e) => e.notification?.extra?.open === "log" && window.dispatchEvent(new Event("gyst:log"))),
+    ).catch(() => {});
   // Find real people, places and tickets for today's cards in the background.
   aiStatus().then(
     (ok) =>
@@ -208,7 +216,7 @@ function renderToday(v) {
   ${rest ? restCard() : ""}
   ${
     rest
-      ? followCard() + wrappedCard() + `<div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button></div>`
+      ? followCard() + wrappedCard() + logCard(evening) + todayTools()
       : `
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
@@ -217,10 +225,11 @@ function renderToday(v) {
     <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
   </section>
   ${wrappedCard()}
-  <div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button></div>
   <section class="hand" aria-label="Today's quest cards">
     ${cards.length ? cards.map((c, k) => questCard(c, k)).join("") : emptyDeal()}
-  </section>`
+  </section>
+  ${logCard(evening)}
+  ${todayTools()}`
   }
 
   <section class="card question ${answered ? "answered" : ""}">
@@ -235,10 +244,7 @@ function renderToday(v) {
     }
   </section>
 
-  <section class="card checkin ${checked ? "answered" : ""}">
-    <div class="qHead"><span class="qi">${icon("moon")}</span><p class="eyebrow">Evening check-in · 10 sec</p></div>
-    ${checked ? `<h3>Checked in${feelName(checked.feel) ? ", feeling " + feelName(checked.feel).toLowerCase() : ""}</h3><p class="sub">${checked.met ? "And you met someone. Add them in People so I can keep them warm." : "Logged. Rest well."}</p>` : `<h3>${evening ? "How did today go?" : "Come back tonight for a 3-tap check-in."}</h3><button class="btn ghost" id="checkin">${evening ? "Check in" : "Check in early"} ${icon("arrow")}</button>`}
-  </section>
+
 
   <button class="luckyBtn" id="lucky"><span class="lk">${icon("bloom")}</span><span><b>Something lucky happened?</b><small>Log it and I'll trace it to the seed that caused it.</small></span>${icon("chevron")}</button>
 
@@ -247,6 +253,19 @@ function renderToday(v) {
 
   wireToday(v, cards);
 }
+
+// The end-of-day log, front and centre once anything is done or it's evening.
+function logCard(evening) {
+  const s = get();
+  const done = (s.deals[today()] || []).map((id) => s.quests[id]).filter((q) => q?.status === "done");
+  const left = unlogged().length;
+  const logged = s.journal?.[today()]?.logged;
+  const hot = !logged && (left || evening);
+  return `<button class="logCard ${hot ? "hot" : ""} ${logged ? "logged" : ""}" id="logTodayBtn">
+    <span class="lcIc">${icon(logged ? "check" : "camera")}</span>
+    <span class="lcT"><b>${logged ? "Today is logged" : "Log today"}</b><small>${logged ? "Tap to add more pictures, people or notes." : left ? `${left} quest${left > 1 ? "s" : ""} done. Add what happened, who you met and your pictures.` : done.length ? "Add notes, people and pictures from today." : "Tonight, add what you did, who you met and your pictures."}</small></span>${icon("chevron")}</button>`;
+}
+const todayTools = () => `<div class="todayTools"><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button><button class="pill" id="savedBtn">${icon("link")} Saved</button></div>`;
 
 // No cards yet: say exactly why, and what fixes it.
 function emptyDeal() {
@@ -335,6 +354,7 @@ function wireToday(v, cards) {
   }
   $("#wrapOpen", v) && ($("#wrapOpen", v).onclick = () => openWrapped(today()));
   $("#logTodayBtn", v) && ($("#logTodayBtn", v).onclick = () => openLogDay(today(), () => rerender()));
+  $("#savedBtn", v) && ($("#savedBtn", v).onclick = () => openSaved(() => rerender()));
   $("#snapBtn", v) && ($("#snapBtn", v).onclick = () => openSnap());
   $("#reResearch", v) && ($("#reResearch", v).onclick = () => startResearch({ force: true }));
   $("[data-go=calendar]", v) &&
@@ -569,6 +589,7 @@ export function openQuest(id) {
 
 // Mark a quest done: seed in the ledger, XP, badges, warmer tie. Used by the quest
 // screen and by follow-ups ("I went").
+useMarkDone((id) => markDone(id));
 export function markDone(id) {
   const q = get().quests[id];
   let leveled = false,
@@ -634,12 +655,11 @@ function complete(id, el, close) {
     () => {
       close();
       rerender();
-      // Ask how it went first (feeling, notes, people, pictures); level-ups and badges follow it.
-      openDebrief(id, () => {
-        rerender();
-        if (leveled) openLevelUp();
-        else if (badges.length) openBadge(badges[0]);
-      });
+      // Details (how it went, people, pictures) are asked for tonight in the day log, not now.
+      eveningNudge();
+      if (leveled) openLevelUp();
+      else if (badges.length) openBadge(badges[0]);
+      else toast("Done. Tonight I'll ask how it went, who you met and for pictures.", "good");
     },
     reduced() ? 300 : 1100,
   );

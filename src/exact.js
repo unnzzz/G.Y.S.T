@@ -26,11 +26,6 @@ const E = {
     { name: "Freep Film Festival", what: "Documentaries, curated by the Detroit Free Press. Has a Michigan director award and a short doc award.", url: "https://filmfreeway.com/FreepFilmFestival", near: MI },
     { name: "Cleveland International Film Festival (CIFF51)", what: "One of the largest Midwest festivals, spring 2027. Films finished after June 1, 2024 are eligible.", url: "https://filmfreeway.com/ClevelandInternationalFilmFestival" },
   ],
-  "film:programmer": [
-    { name: "Ann Arbor Film Festival programming team", what: "Submission questions go to submissions@aafilmfest.org. Ask about runtime or fit, one question only.", url: "https://www.aafilmfest.org/call-for-entries", near: MI },
-    { name: "Freep Film Festival", what: "Curated by Detroit Free Press staff. Their FilmFreeway page says how to tell them about a doc that fits.", url: "https://filmfreeway.com/FreepFilmFestival", near: MI },
-    { name: "Cleveland International Film Festival", what: "Their FilmFreeway page links the Call for Entries FAQ and the programming contact.", url: "https://filmfreeway.com/ClevelandInternationalFilmFestival" },
-  ],
   "film:crewcall": [
     { name: "Filmmakers Helping Filmmakers (Detroit)", what: "Local Meetup group for crew, shoots and screenings.", url: "https://www.meetup.com/filmmakers-helping-filmmakers/", near: MI },
     { name: "Fylm TV Discord", what: "Online community run by Detroit's Fylm TV Film Festival. Crew calls get posted here.", url: "https://www.fylmtv.com/discord", near: MI },
@@ -82,7 +77,7 @@ export function statusOf(x, now = new Date()) {
 
 // Hand-checked items become research items for matching goals, so a film goal in Michigan
 // has exact cards even before (or without) live research.
-const KIND = { "film:grant": "grant", "film:festivals3": "festival", "film:programmer": "person", "film:crewcall": "community", "film:screening": "event", "film:society": "community", "film:teaser": "place", "film:editor": "place", "film:producer": "place", "film:letterboxd": "place" };
+const KIND = { "film:grant": "grant", "film:festivals3": "festival", "film:crewcall": "community", "film:screening": "event", "film:society": "community", "film:teaser": "place", "film:editor": "place", "film:producer": "place", "film:letterboxd": "place" };
 const ACTION = {
   grant: (x) => `Start your application to ${x.name}`,
   festival: (x) => `Submit your short to ${x.name}`,

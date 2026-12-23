@@ -5784,3 +5784,50 @@ em { font: inherit; color: inherit; }
 body.night .chCard, body.night .fCard, body.night .chan { background: #2a1e45; }
 .netMap .og, .netMap .nd { pointer-events: bounding-box; }
 .sampleNote b { background: none; padding: 0; color: var(--ink); }
+
+/* Onboarding: follow-up questions and city suggestions */
+.askList { display: grid; gap: 26px; padding-bottom: 110px; }
+.askQ h3 { font-size: 17px; font-weight: 600; margin: 0 0 10px; line-height: 1.3; }
+.askQ .chips { margin-bottom: 8px; }
+.askQ .field input { font-size: 15px; padding: 12px 14px; }
+.askQ .chips + .field input { background: transparent; }
+.goalBox textarea { min-height: 220px; font-size: 18px; line-height: 1.45; }
+.cityList { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.cityList button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; border: 0; background: #fff; border-radius: 12px; font: inherit; font-size: 16px; color: var(--ink); cursor: pointer; }
+.cityList button:hover, .cityList button:focus-visible { background: var(--soft, #f3f0f6); }
+.cityList svg { width: 18px; height: 18px; flex: none; }
+
+/* Log today card */
+.logCard { display: flex; align-items: center; gap: 14px; width: 100%; margin: 18px 0 8px; padding: 18px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); text-align: left; font: inherit; cursor: pointer; box-shadow: var(--shadow); }
+.logCard .lcIc { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--butter); flex: none; }
+.logCard .lcIc svg { width: 22px; height: 22px; }
+.logCard .lcT { flex: 1; display: grid; gap: 3px; }
+.logCard b { font-size: 18px; }
+.logCard small { color: var(--ink2); font-size: 14px; line-height: 1.35; }
+.logCard.hot { background: var(--coral); color: #fff; }
+.logCard.hot small { color: #fff; }
+.logCard.hot .lcIc { background: #fff; color: var(--coral); }
+.logCard.logged .lcIc { background: var(--mint); }
+
+/* Guided day log */
+.lgHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.lgDots { display: flex; gap: 5px; }
+.lgDots i { width: 18px; height: 5px; border-radius: 3px; background: var(--line); }
+.lgDots i.on { background: var(--ink); }
+.lgDots i.past { background: var(--mint); }
+.lgTitle { font-size: 22px; margin: 4px 0 14px; line-height: 1.25; }
+.seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.seg2 button { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font: inherit; font-weight: 600; color: var(--ink); display: flex; gap: 6px; align-items: center; justify-content: center; cursor: pointer; }
+.seg2 button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.lgFoot { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 10px; padding: 14px 0 4px; background: var(--paper); }
+.lgFoot .btn { flex: 1; }
+.pAv.img { object-fit: cover; padding: 0; }
+
+/* Saved */
+.savedList { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 4px; }
+.savedList li { display: flex; align-items: center; gap: 8px; }
+.svOpen { flex: 1; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--card); font: inherit; color: var(--ink); cursor: pointer; }
+.svOpen span:last-child { display: grid; gap: 2px; }
+.svOpen small { color: var(--ink2); font-size: 13px; }
+.svIc svg { width: 20px; height: 20px; }
+.lgPage .metAdd .setIn { width: 100%; }

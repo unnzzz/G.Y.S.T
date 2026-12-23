@@ -660,6 +660,10 @@ export function build(t, extra = {}) {
     verified: t.verified ?? null,
     researched: t.researched || null,
     channelId: t.channelId || null,
+    eventDate: t.eventDate || null,
+    goId: t.goId || null,
+    niche: !!t.niche,
+    person: t.person || null,
     personId: extra.personId || null,
     status: "open",
     createdAt: Date.now(),
@@ -701,16 +705,7 @@ export function fromOpportunities(items = []) {
             : `Live listing from ${o.sourceName || "a public feed"}${o.close ? ", closes " + fmtDate(o.close) : ""}.`),
       steps:
         o.type === "event"
-          ? [
-              `${o.ticketUrl || o.url ? (o.price === "Free" ? "RSVP" : "Get a ticket") : "Check the listing"}${o.priceText ? " (" + o.priceText + ")" : o.price ? " (" + o.price + ")" : ""} for ${fmtDate(o.date)}${o.time ? " at " + o.time.slice(0, 5) : ""}`,
-              o.address
-                ? `Plan the trip to ${o.address}`
-                : "Check where it is and how to get there",
-              o.organizer?.name
-                ? `Say hi to ${o.organizer.name}, who's organising it`
-                : "Ask the front desk who organised it, and say thanks",
-              "Swap details with one person and log them in People",
-            ]
+          ? goSteps({ name: o.title, date: o.date, time: o.time, address: o.address, organizer: o.organizer?.name, priceText: o.priceText || o.price })
           : o.type === "online"
             ? [
                 "Read the rules and the judging criteria",
@@ -723,7 +718,8 @@ export function fromOpportunities(items = []) {
                 "Submit or save a draft",
               ],
       url: o.url,
-      date: o.date || o.close,
+      date: o.type === "event" ? o.date : null,
+      deadline: o.type === "event" ? null : o.close || null,
       end: o.end,
       place: o.place,
       address: o.address || o.place || null,
@@ -735,7 +731,8 @@ export function fromOpportunities(items = []) {
       domains: o.domains?.[0] === "explore" ? null : o.domains,
       price: o.price || null,
       source: o.sourceName || "Live feed",
-    }));
+    }))
+    .flatMap((t) => (t.kind === "show_up" && t.date ? eventPair(t, { name: t.title.replace(/^Go to /, ""), date: String(t.date).slice(0, 10), time: t.time, priceText: t.priceText || t.price, organizer: t.organizer?.name, address: t.address }) : [t]));
 }
 export const fmtDate = (d) =>
   d
@@ -807,22 +804,29 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   const s = get();
   const seed = seedIn ?? Date.now() % 1000;
   // A planned day only takes dated listings that happen on that day, and skips what other days already use.
+  const onDay = day || today();
   const ok = (t) =>
-    (!avoid || !avoid.has(t.id)) && (!day || !t.date || today(new Date(t.date)) === day);
+    (!avoid || !avoid.has(t.id)) && (!t.date || String(t.date).slice(0, 10) === onDay);
   // No generic quests: every card is a researched opportunity, a live listing or a real person.
   const gd = goal?.domain || s.profile.domain;
   const pool = [
     ...fromResearch(researchFor(goal?.text || s.profile.goal)),
-    ...fromOpportunities(opps.filter((o) => o.type !== "research")),
+    ...fromOpportunities(opps.filter((o) => o.type !== "research" && !(o.type === "event" && (o.domains?.[0] === "explore" || (o.domains?.length && !o.domains.includes(gd)))))),
     ...peopleCandidates(),
     ...networkCandidates(),
   ].filter(ok);
   const picked = [];
   const rank = (list) => list.map((t) => [score(t, { seed, domain: gd }), t]).sort((a, b) => b[0] - a[0]);
+  // Every day: one niche find (easy), one real person to write to (stretch), one opportunity (wild).
+  const want = {
+    easy: (t) => t.niche || t.kind === "show_up" || t.kind === "explore",
+    stretch: (t) => !!(t.person?.email || t.personId || t.organizer?.email),
+    wild: (t) => t.kind === "apply" || !!t.date,
+  };
   for (const diff of ["easy", "stretch", "wild"]) {
     if (reroll && reroll !== diff) continue;
-    const fresh = pool.filter((t) => !picked.includes(t) && !picked.some((p) => p.kind === t.kind));
-    const best = rank(fresh.filter((t) => t.diff === diff))[0] || rank(fresh)[0];
+    const fresh = pool.filter((t) => !picked.some((p) => p.id === t.id) && !picked.some((p) => p.kind === t.kind && !t.date));
+    const best = rank(fresh.filter(want[diff]))[0] || rank(fresh.filter((t) => t.diff === diff))[0] || rank(fresh)[0];
     if (best) picked.push({ ...best[1], diff });
   }
   const extra = goal
@@ -850,28 +854,67 @@ const R_KIND = { grant: "apply", open_call: "apply", festival: "apply", program:
 const R_DIFF = { community: "easy", place: "easy", event: "easy", person: "stretch", job: "stretch", open_call: "stretch", festival: "wild", grant: "wild", program: "wild" };
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const fmt = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const daysTo = (iso) => Math.round((new Date(iso + "T12:00:00") - new Date(today() + "T12:00:00")) / 86400000);
+const t12 = (t) => (t ? String(t).replace(/:00(?=\s*[ap]m)/i, "") : "");
+// Steps for going to an event: get in, get there, meet two people and save them.
+export function goSteps({ name, date, time, address, organizer, ticket = true, priceText }) {
+  return [
+    ticket ? `${/^free$/i.test(priceText || "") ? "RSVP" : "Get your ticket"}${priceText && !/^free$/i.test(priceText) ? " (" + priceText + ")" : ""} if you haven't yet` : null,
+    `Be there ${time ? "by " + t12(time) : "on time"}${address ? "" : " (address on the event page)"}`,
+    organizer ? `Say hi to ${organizer}, who's running it` : "Introduce yourself to whoever is running it",
+    "Meet two people and save them in People: snap their name badge, card or profile",
+  ].filter(Boolean);
+}
+// An event more than two days out is two quests: register today, go on the day.
+function eventPair(base, { name, date, time, priceText, organizer, address }) {
+  const n = daysTo(date);
+  const go = { ...base, title: `Go to ${name}`, steps: goSteps({ name, date, time, address, organizer, priceText, ticket: n <= 2 }), date, diff: base.diff };
+  if (n <= 2) return [go];
+  const reg = {
+    ...base,
+    id: base.id + ":register",
+    kind: "apply",
+    diff: "easy",
+    min: 5,
+    title: `${/^free$/i.test(priceText || "") || !priceText ? "RSVP to" : "Get tickets for"} ${name}, ${fmt(date)}`,
+    steps: [
+      `${/^free$/i.test(priceText || "") || !priceText ? "RSVP" : "Buy a ticket" + (priceText ? " (" + priceText + ")" : "")} on the event page`,
+      `Add ${fmt(date)}${time ? " " + t12(time) : ""} to your calendar (button below)`,
+      "Ask one friend or classmate to come with you",
+    ],
+    date: null,
+    eventDate: date,
+    goId: go.id,
+  };
+  return [reg, go];
+}
 export function fromResearch(items = []) {
   const now = today();
   return items
-    .filter((x) => x.url && !(x.deadline && x.deadline < now) && !(x.date && x.date < now))
-    .map((x) => {
+    .filter((x) => x.url && !(x.deadline && x.deadline < now) && !(x.date && x.date < now) && (x.relevance ?? 10) >= 6)
+    .flatMap((x) => {
       const kind = R_KIND[x.kind] || "explore";
       const due = x.deadline ? `Deadline ${fmt(x.deadline)}.` : "";
-      const when = x.date ? `${fmt(x.date)}${x.place ? `, ${x.place}` : ""}.` : x.place && x.place !== "Online" ? `${x.place}.` : "";
-      return {
+      const when = x.date ? `${fmt(x.date)}${x.time ? " " + t12(x.time) : ""}${x.place ? `, ${x.place}` : ""}.` : x.place && x.place !== "Online" ? `${x.place}.` : "";
+      const person = x.kind === "person";
+      const base = {
         id: "r:" + x.url + ":" + x.name,
         kind,
         diff: R_DIFF[x.kind] || "stretch",
         min: kind === "apply" ? 45 : kind === "show_up" ? 60 : 15,
-        title: x.action || x.name,
-        why: [x.what, due, when].filter(Boolean).join(" "),
-        steps: x.steps?.length ? [...x.steps, x.deadline ? `Put the ${fmt(x.deadline)} deadline in your calendar` : null].filter(Boolean) : [
-          x.action || `Open ${x.name}`,
-          x.deadline ? `Put the ${fmt(x.deadline)} deadline in your calendar` : x.date ? `Add ${fmt(x.date)} to your calendar` : `Save ${x.name} so you can find it again`,
-          x.kind === "person" ? "Send a three-sentence note, then log it" : x.kind === "event" || x.kind === "community" ? "Say hello to two people and log who you met" : "Log it here when it's done",
-        ],
+        title: person && x.email ? `Email ${x.name}${x.role ? ", " + x.role : ""}` : x.action || x.name,
+        why: [x.what, x.outcome ? "What you get: " + x.outcome + "." : "", due, when].filter(Boolean).join(" "),
+        steps: person
+          ? [
+              `Read ${x.name.split(" ")[0]}'s page and pick one thing they made or ran`,
+              x.email ? `Send the note below to ${x.email} (edit the first line so it's yours)` : "Send the note below through the contact page",
+              "Log it; Clover reminds you to follow up in 5 days",
+            ]
+          : x.steps?.length
+            ? [...x.steps, x.deadline ? `Put the ${fmt(x.deadline)} deadline in your calendar` : null].filter(Boolean)
+            : [x.action || `Open ${x.name}`, x.deadline ? `Put the ${fmt(x.deadline)} deadline in your calendar` : `Save ${x.name} to Saved`, "Log it here when it's done"],
         url: x.url,
-        date: x.date || null,
+        date: null,
         time: x.time || null,
         priceText: x.price || null,
         ticketUrl: x.date ? x.url : null,
@@ -879,12 +922,18 @@ export function fromResearch(items = []) {
         deadline: x.deadline || null,
         address: x.place && x.place !== "Online" ? x.place : null,
         organizer: x.email ? { name: x.org || x.name, email: x.email } : null,
+        draft: x.draft ? (c) => x.draft.replaceAll("{name}", c.name || "") : undefined,
+        niche: !!x.niche,
+        person: person ? { name: x.name, role: x.role || "", email: x.email || null, url: x.url } : null,
         source: `Checked on ${host(x.sourceUrl) || host(x.url)}`,
         verified: x.verified,
         researched: { name: x.name, org: x.org, kind: x.kind },
         channelId: ["community", "event", "place"].includes(x.kind) ? "r:" + x.url : null,
         domains: null,
       };
+      if (x.date && x.kind === "event") return eventPair(base, { name: x.name, date: x.date, time: x.time, priceText: x.price, organizer: x.org, address: base.address });
+      if (x.date) base.date = x.date;
+      return [base];
     });
 }
 

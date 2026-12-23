@@ -34,22 +34,7 @@ import {
 import { loadOpportunities, scheduleReminders, startResearch, researchState } from "./data.js";
 import { networkRows, wireNetworks } from "./networks.js";
 
-const STEPS = [
-  "hello",
-  "name",
-  "sectors",
-  "goal",
-  "goals",
-  "stage",
-  "network",
-  "map",
-  "intake1",
-  "intake2",
-  "time",
-  "city",
-  "intake3",
-  "deal",
-];
+const STEPS = ["hello", "name", "city", "goal", "ask", "goals", "deal"];
 let i = 0;
 let d; // draft profile
 // The first sentence of what someone desires, short enough to quote back in a heading.
@@ -187,6 +172,19 @@ function applyGoals(gs, lead) {
   oppsPromise = loadOpportunities({ goal: d.goal, domain: d.domain, city: d.city }).catch(() => []);
 }
 
+// Without AI: questions that still help, worded around the goal.
+function fallbackQuestions(goal = "") {
+  const g = shortGoal(goal).replace(/^i (want|need|would like) to /i, "").toLowerCase();
+  return [
+    { q: `What have you already done toward "${g.slice(0, 50)}"?`, kind: "text", options: [] },
+    { q: "When do you want this by?", kind: "single", options: ["This month", "3 months", "6 months", "A year or more"] },
+    { q: "How much time can you give it each week?", kind: "single", options: ["Under 2 hours", "2 to 5 hours", "5 to 10 hours", "10 or more"] },
+    { q: "Budget for tickets, fees and gear?", kind: "single", options: ["Free only", "Up to $20", "Up to $100", "Flexible"] },
+    { q: "Who do you most want to meet?", kind: "text", options: [] },
+    { q: "What usually stops you?", kind: "multi", options: ["Ideas", "Making the thing", "Reaching out", "Following up", "Time", "Money"] },
+  ];
+}
+
 function render(dir = 1) {
   const step = STEPS[i];
   const html = VIEWS[step]();
@@ -212,7 +210,6 @@ function render(dir = 1) {
 function go(dir) {
   buzz("light");
   i = Math.max(0, Math.min(STEPS.length - 1, i + dir));
-  if (STEPS[i] === "goals" && (d.goalList || []).length < 2) i += dir;
   render(dir);
 }
 const enable = (w, on) => ($(".next", w).disabled = !on);
@@ -324,29 +321,36 @@ const VIEWS = {
       { disabled: !d.sectors.length },
     ),
 
-  goal: () => {
-    const lead = d.sectors[0] || "career";
-    const ideas = [
-      ...new Set(d.sectors.flatMap((s) => GOAL_IDEAS[s] || [])),
-    ].slice(0, 6);
-    return frame(
+  goal: () =>
+    frame(
       `
-    <h2>What do you <em>desire</em> the most?</h2>
-    <p class="sub">The more you tell me, the better your quests fit. Say it how you'd tell a friend: what you want in ${esc(sector(lead).label.toLowerCase())}, why it matters, what's in the way.</p>
-    <label class="field area"><textarea id="goal" rows="5" maxlength="1200" placeholder="I want to…">${esc(d.desire || d.goal)}</textarea></label>
-    <div class="voiceRow"><button type="button" class="pill micBtn" id="voice">${icon("mic")}<span class="vOff">Talk instead</span><span class="vOn">Listening… tap to stop</span></button>
-    <div class="addMore"><button type="button" class="chip" data-add="Why it matters: ">${icon("plus")} Why it matters</button><button type="button" class="chip" data-add="What's in the way: ">${icon("plus")} What's in the way</button><button type="button" class="chip" data-add="What I've tried: ">${icon("plus")} What I've tried</button></div></div>
-    <div class="detect" aria-live="polite"></div>
-    <div class="chips">${ideas.map((g) => `<button class="chip" data-g="${esc(g)}">${icon("plus")} ${esc(g)}</button>`).join("")}</div>`,
+    <h2>What do you want most right now?</h2>
+    <p class="sub">Be as detailed as you can: what you want, why it matters, what you've done so far and what's in the way. Type it or say it.</p>
+    <label class="field area goalBox"><textarea id="goal" rows="9" maxlength="3000" placeholder="I want to…">${esc(d.desire || d.goal)}</textarea></label>
+    <button type="button" class="btn ghost wide micBtn" id="voice">${icon("mic")}<span class="vOff">Say it instead</span><span class="vOn">Listening… tap to stop</span></button>`,
       { disabled: (d.desire || d.goal).length < 4 },
-    );
-  },
+    ),
+
+  ask: () =>
+    frame(
+      `
+    <h2>A few questions about this</h2>
+    <p class="sub">${d.vague ? "That's a big one. These help me narrow it down." : "Your answers decide which events, people and calls I go looking for."}</p>
+    <div class="askList">${(d.questions || [])
+      .map(
+        (q, k) => `<section class="askQ" data-k="${k}"><h3>${esc(q.q)}</h3>
+        ${q.options?.length ? `<div class="chips" data-kind="${q.kind}">${q.options.map((o) => `<button type="button" class="chip ${((d.answerMap || {})[k] || []).includes(o) ? "on" : ""}" data-o="${esc(o)}" aria-pressed="${((d.answerMap || {})[k] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
+        <label class="field"><input data-free="${k}" maxlength="300" placeholder="${q.options?.length ? "Anything else? (optional)" : "Your answer"}" value="${esc((d.freeMap || {})[k] || "")}"></label></section>`,
+      )
+      .join("")}</div>`,
+      { cta: "Make my plan" },
+    ),
 
   goals: () =>
     frame(
       `
-    <h2>I heard <em>${d.goalList.length} goals</em></h2>
-    <p class="sub">That's a lot to carry at once, so I split it up. Pick the one to start with. The others take turns, and each one has smaller goals underneath.</p>
+    <h2>${d.goalList.length > 1 ? `Your plan: ${d.goalList.length} goals` : "Your plan"}</h2>
+    <p class="sub">${d.goalList.length > 1 ? "Pick the one to start with. The others take turns. Each has smaller goals, and every day's quests move one of them forward." : "Your goal, broken into smaller goals. Every day's quests move one of them forward."}</p>
     <div class="goalList">${d.goalList
       .map(
         (g) => `<article class="goalCard ${g.on ? "on" : ""} ${g.lead ? "lead" : ""}" data-g="${g.id}">
@@ -405,9 +409,10 @@ const VIEWS = {
   city: () =>
     frame(
       `
-    <h2>Where should I <em>look?</em></h2>
-    <p class="sub">For events, meetups and open calls near you.</p>
-    <label class="field big withIcon">${icon("pin")}<input id="city" autocomplete="address-level2" placeholder="City" value="${esc(d.city)}" enterkeyhint="next"></label>
+    <h2>Where are you based?</h2>
+    <p class="sub">For events, people and calls near you.</p>
+    <label class="field big withIcon">${icon("pin")}<input id="city" autocomplete="off" placeholder="Start typing your city" value="${esc(d.city)}" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="cityList"></label>
+    <ul class="cityList" id="cityList" role="listbox"></ul>
 `,
       { disabled: !d.city, skip: true },
     ),
@@ -517,97 +522,77 @@ const WIRE = {
     };
   },
   goal: (w) => {
-    say("Big or small, it all works. I'll break it down.");
-    const ta = $("#goal", w),
-      det = $(".detect", w);
-    const LABEL_IC = { film: "film", music: "music", writing: "write", design: "palette", founder: "rocket", tech: "laptop", job: "briefcase", money: "coin", friends: "users", love: "heart", city: "city", health: "leaf" };
-    const labels = {
-      film: "Film · festivals, crews, mentors",
-      music: "Music · gigs, collaborators, curators",
-      writing: "Writing · editors, residencies, readers",
-      design: "Design · studios, showcases, critique",
-      founder: "Founder · customers, co-founders, angels",
-      tech: "Tech · warm intros, meetups, projects",
-      job: "Career · intros, hiring rooms, sponsors",
-      money: "Money · grants, raises, side income",
-      friends: "Friends · clubs, hosting, old ties",
-      love: "Love · rooms, classes, scenes (exposure only)",
-      city: "City · waitlists, neighbours, third places",
-      health: "Health · crews, rhythm, coaches",
-    };
+    say("The more detail, the better I can find real people and places for you.");
+    const ta = $("#goal", w);
     const update = () => {
       d.desire = ta.value.trim();
       d.goal = shortGoal(d.desire);
-      const g = detect(d.desire);
-      det.innerHTML =
-        d.goal.length > 3
-          ? `<span class="tag pop">${icon(LABEL_IC[g.domain] || "spark")} ${labels[g.domain] || "Got it. I'll find rooms, people and long shots"}</span>`
-          : "";
-      enable(w, d.goal.length > 3);
+      enable(w, d.desire.length > 3);
     };
-    ta.oninput = () => {
-      clearTimeout(ta.t);
-      ta.t = setTimeout(update, 220);
-      enable(w, ta.value.trim().length > 3);
-    };
-    dictate($("#voice", w), ta, () => {
-      clearTimeout(ta.t);
-      ta.t = setTimeout(update, 220);
-      ta.scrollTop = ta.scrollHeight;
-    });
-    $$("[data-add]", w).forEach(
-      (b) =>
-        (b.onclick = () => {
-          ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + b.dataset.add;
-          ta.focus();
-          update();
-        }),
-    );
-    $$(".chip[data-g]", w).forEach(
-      (c) =>
-        (c.onclick = () => {
-          ta.value = c.dataset.g;
-          buzz("light");
-          update();
-          say(
-            "Ooh, good one. I know exactly where luck hides for that.",
-            "happy",
-          );
-        }),
-    );
+    ta.oninput = update;
+    dictate($("#voice", w), ta, () => (update(), (ta.scrollTop = ta.scrollHeight)));
+    setTimeout(() => ta.focus(), 350);
     update();
     $(".next", w).onclick = async () => {
       const btn = $(".next", w);
+      btn.disabled = true;
+      say("Reading what you wrote…", "think");
+      d.questions = null;
+      if (await aiStatus()) {
+        try {
+          const r = await fetch(apiBase() + "/api/followups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city }), signal: AbortSignal.timeout(25000) });
+          const j = await r.json();
+          if (j.questions?.length) ((d.questions = j.questions), (d.vague = j.vague));
+        } catch {}
+      }
+      if (!d.questions) d.questions = fallbackQuestions(d.desire);
+      d.answerMap = {};
+      d.freeMap = {};
+      btn.disabled = false;
+      gain(10);
+      go(1);
+    };
+  },
+  ask: (w) => {
+    say(d.vague ? "Let's narrow it down so I can find the exact things." : "Quick ones. Tap what's true.");
+    $$(".askQ", w).forEach((sec) => {
+      const k = +sec.dataset.k;
+      const q = d.questions[k];
+      $$(".chip", sec).forEach((c) => (c.onclick = () => {
+        const cur = (d.answerMap[k] ||= []);
+        const o = c.dataset.o;
+        if (q.kind === "single") cur.splice(0, cur.length, ...(cur.includes(o) ? [] : [o]));
+        else cur.includes(o) ? cur.splice(cur.indexOf(o), 1) : cur.push(o);
+        $$(".chip", sec).forEach((x) => { const on = cur.includes(x.dataset.o); x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
+        buzz("light");
+      }));
+      const f = $("[data-free]", sec);
+      f.oninput = () => (d.freeMap[k] = f.value.trim());
+    });
+    $(".next", w).onclick = async () => {
+      d.answers = d.questions.map((q, k) => ({ q: q.q, a: [...(d.answerMap[k] || []), d.freeMap[k]].filter(Boolean).join("; ") })).filter((x) => x.a);
+      if (d.answers.some((x) => /\bfree only\b/i.test(x.a))) d.budget = "free";
+      const btn = $(".next", w);
+      btn.disabled = true;
+      say("Making your plan…", "think");
       const local = goalsFromText(d.desire || d.goal);
       let list = local.goals;
       d.why = local.why;
       d.obstacle = local.obstacle;
-      if (list.length > 0 && (d.desire || "").length > 60 && (await aiStatus())) {
-        btn.disabled = true;
-        say("Reading your answer…", "think");
+      if (await aiStatus()) {
         try {
-          const r = await fetch(apiBase() + "/api/goals", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ desire: d.desire, city: d.city }),
-            signal: AbortSignal.timeout(12000),
-          });
+          const r = await fetch(apiBase() + "/api/goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, answers: d.answers }), signal: AbortSignal.timeout(25000) });
           const j = await r.json();
-          if (j.goals?.length) {
-            list = j.goals.filter((g) => g.text).map((g, k) => ({ ...goalFrom(g.text, { domain: g.domain, steps: g.steps?.length ? g.steps : undefined }), lead: k === 0 }));
-          }
+          if (j.goals?.length) list = j.goals.filter((g) => g.text).map((g) => goalFrom(g.text, { domain: g.domain, steps: g.steps?.length ? g.steps : undefined }));
         } catch {}
-        btn.disabled = false;
       }
-      if (list[0]) list[0].lead = true;
+      if (!list.length) list = [goalFrom(d.goal || d.desire)];
+      list.forEach((g, k) => (g.lead = k === 0));
+      const dom = detect(d.desire || d.goal);
+      if (list[0].domain === "general") list[0].domain = dom.domain;
       d.goalList = list;
-      if (list.length < 2) {
-        const dom = detect(d.desire || d.goal);
-        const g0 = list[0] || goalFrom(d.goal || d.desire);
-        g0.domain = g0.domain === "general" ? dom.domain : g0.domain;
-        if (dom.sector) g0.sector = g0.sector || dom.sector;
-        applyGoals([g0], g0);
-      } else applyGoals(list, list[0]);
+      applyGoals(list, list[0]);
+      btn.disabled = false;
       gain(10);
       go(1);
     };
@@ -646,6 +631,8 @@ const WIRE = {
       const lead = gs.find((x) => x.lead) || gs[0];
       gs.forEach((x) => (x.lead = x === lead));
       applyGoals(gs, lead);
+      // Research starts now and runs while the first deal is dealt.
+      researchPromise = startResearch({ profile: { ...get().profile, ...d }, force: true }).catch(() => {});
       gain(10);
       go(1);
     };
@@ -806,31 +793,38 @@ const WIRE = {
     $(".next", w).onclick = () => (gain(5), go(1));
   },
   city: (w) => {
-    say(
-      d.city
-        ? `Looks like you're near ${d.city}. Right?`
-        : "Which city are you in?",
-    );
-    const c = $("#city", w);
+    say(d.city ? `Looks like you're near ${d.city}. Right?` : "Which city are you in?");
+    const c = $("#city", w), list = $("#cityList", w);
+    let t;
+    const pick = (v) => {
+      c.value = d.city = v;
+      list.innerHTML = "";
+      c.setAttribute("aria-expanded", "false");
+      enable(w, true);
+    };
     c.oninput = () => {
       d.city = c.value.trim();
       enable(w, !!d.city);
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        const q = c.value.trim();
+        if (q.length < 2) return (list.innerHTML = "");
+        try {
+          const { cities = [] } = await (await fetch(apiBase() + "/api/cities?q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(6000) })).json();
+          if (c.value.trim() !== q) return;
+          list.innerHTML = cities.map((x) => `<li role="option"><button type="button" data-c="${esc(x)}">${icon("pin")} ${esc(x)}</button></li>`).join("");
+          c.setAttribute("aria-expanded", cities.length ? "true" : "false");
+          $$("[data-c]", list).forEach((b) => (b.onclick = () => (pick(b.dataset.c), buzz("light"))));
+        } catch {}
+      }, 200);
     };
-    c.onkeydown = (e) => {
-      e.key === "Enter" && d.city && $(".next", w).click();
-    };
+    c.onkeydown = (e) => e.key === "Enter" && d.city && $(".next", w).click();
     $(".next", w).onclick = () => {
-      oppsPromise = loadOpportunities({
-        goal: d.goal,
-        domain: d.domain,
-        city: d.city,
-      }).catch(() => []);
-      // Start researching now, while the last questions are answered.
-      researchPromise = startResearch({ profile: { ...get().profile, ...d }, force: true }).catch(() => {});
       gain(5);
       go(1);
     };
   },
+
   intake1: wireIntake("intake1"),
   intake2: wireIntake("intake2"),
   intake3: wireIntake("intake3"),
@@ -838,7 +832,7 @@ const WIRE = {
     if (d.budget === "free") d.freeOnly = true;
     // Commit the profile now so the engine can score against it.
     set((s) => {
-      const { targets, goalList, ...profile } = d;
+      const { targets, goalList, questions, answerMap, freeMap, ...profile } = d;
       s.profile = { ...s.profile, ...profile };
       s.targets = targets;
     });

@@ -74,7 +74,8 @@ const src = (u, x = {}) => {
 };
 
 function eventCard(q) {
-  if (!q.date || !q.source) return "";
+  if (!(q.date || q.eventDate) || !q.source) return "";
+  q = { ...q, date: q.date || q.eventDate };
   const where = q.address || q.place;
   const price = q.priceText || q.price;
   const o = q.organizer;
@@ -175,11 +176,12 @@ function researchedCard(q) {
   const r = q.researched;
   if (!r) return "";
   const due = q.deadline ? new Date(q.deadline + "T12:00:00") : null;
+  const day = q.date || q.eventDate;
   return `<section class="spec">
     <h4 class="mini">The exact thing</h4>
     <dl class="facts">
-      <div><dt>${icon("target")} What</dt><dd>${esc(r.name)}${r.org && r.org !== r.name ? ` · ${esc(r.org)}` : ""}</dd></div>
-      ${q.date ? `<div><dt>${icon("calendar")} When</dt><dd>${esc(when(q.date, q.time))}</dd></div>` : ""}
+      <div><dt>${icon("target")} What</dt><dd>${esc(r.name)}${q.person?.role ? ` · ${esc(q.person.role)}` : r.org && r.org !== r.name ? ` · ${esc(r.org)}` : ""}</dd></div>
+      ${day ? `<div><dt>${icon("calendar")} When</dt><dd>${esc(when(day, q.time))}</dd></div>` : ""}
       ${q.address ? `<div><dt>${icon("pin")} Where</dt><dd>${esc(q.address)}</dd></div>` : ""}
       ${q.priceText ? `<div><dt>${icon("ticket")} Price</dt><dd>${esc(q.priceText)}</dd></div>` : ""}
       ${due ? `<div><dt>${icon("calendar")} Deadline</dt><dd>${esc(due.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</dd></div>` : ""}
@@ -187,11 +189,10 @@ function researchedCard(q) {
     </dl>
     <div class="acts">
       ${link(q.url, "link", r.kind === "event" ? (/free/i.test(q.priceText || "") ? "RSVP" : q.priceText ? "Get tickets" : "Event page") : r.kind === "community" ? "Join" : r.kind === "person" ? "Their page" : "Open the application")}
-      ${q.date ? cal(r.name, q.date, q.address || "") : ""}
+      ${day ? cal(r.name, day, q.address || "") : ""}
       ${q.address ? link(mapUrl(q.address), "pin", "Directions") : ""}
       ${due ? cal(`Deadline: ${r.name}`, q.deadline, "") : ""}
       ${q.organizer?.email ? mail(q.organizer.email, r.name, q.draft || "", "Email them") : ""}
-      ${q.channelId ? `<button class="pill" data-test3>${icon("target")} Try it for 3 weeks</button>` : ""}
     </div>
     ${src(q.url, { verified: q.verified, checked: [] })}
   </section>`;

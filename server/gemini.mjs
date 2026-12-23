@@ -38,17 +38,18 @@ function parse(text) {
   return JSON.parse(raw.slice(raw.search(/[[{]/)));
 }
 
-export async function geminiStructured({ system, messages, schema, maxTokens = 2000 }) {
+export async function geminiStructured({ system, messages, schema, maxTokens = 2000, fast = false }) {
   const base = {
     systemInstruction: { parts: [{ text: system }] },
     contents: contents(messages),
-    generationConfig: { maxOutputTokens: Math.max(maxTokens, 4000), responseMimeType: "application/json" },
+    generationConfig: { maxOutputTokens: Math.max(maxTokens, 4000), responseMimeType: "application/json", ...(fast ? { thinkingConfig: { thinkingLevel: "low" } } : {}) },
   };
   let j;
   try {
     j = await call({ ...base, generationConfig: { ...base.generationConfig, responseJsonSchema: schema } });
   } catch (e) {
     // Older models reject some JSON Schema keywords: fall back to the schema in the instructions.
+    if (fast && /thinking/i.test(e.message)) return geminiStructured({ system, messages, schema, maxTokens });
     if (!/schema|Invalid JSON payload|Unknown name/i.test(e.message)) throw e;
     j = await call({
       ...base,

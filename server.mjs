@@ -2,7 +2,7 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
@@ -158,7 +158,7 @@ async function readBody(req) {
   req.setEncoding("utf8");
   for await (const c of req) {
     raw += c;
-    if (raw.length > 8000) throw Error("too big");
+    if (raw.length > 20000) throw Error("too big");
   }
   return raw;
 }
@@ -171,6 +171,7 @@ setInterval(() => {
 const counts = new Map();
 const researchCache = new Map();
 const calCache = new Map();
+const cityCache = new Map();
 setInterval(() => counts.clear(), 60000).unref();
 http
   .createServer(async (req, res) => {
@@ -191,7 +192,7 @@ http
         res.writeHead(204);
         return res.end();
       }
-      if (pathname === "/api/status") return json({ community: true, ai, brain: aiName() });
+      if (pathname === "/api/status") return json({ community: true, ai, brain: aiName(), googleClientId: process.env.GOOGLE_CLIENT_ID || null });
       if (pathname === "/api/events") return json(events());
       if (pathname === "/api/jobs")
         return json(Date.now() - received < 86400000 ? jobs : []);
@@ -298,6 +299,32 @@ http
         const list = await discoverCalendars({ city: body.city, check: icalFeed });
         if (list.length) calCache.set(key, { at: Date.now(), list });
         return json({ calendars: list });
+      }
+      // City suggestions while typing (Photon, OpenStreetMap data, no key).
+      if (pathname === "/api/cities") {
+        const q = (new URL(req.url, "http://x").searchParams.get("q") || "").trim().slice(0, 60);
+        if (q.length < 2) return json({ cities: [] });
+        const hit = cityCache.get(q.toLowerCase());
+        if (hit) return json({ cities: hit });
+        try {
+          const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&layer=city&lang=en`, { signal: AbortSignal.timeout(5000), headers: { "User-Agent": "GYST/1.0" } });
+          const j = await r.json();
+          const seen = new Set();
+          const cities = (j.features || []).map((f) => f.properties).filter((p) => p.name).map((p) => [p.name, p.state, p.country].filter(Boolean).join(", ")).filter((c) => !seen.has(c) && seen.add(c)).slice(0, 6);
+          cityCache.set(q.toLowerCase(), cities);
+          return json({ cities });
+        } catch {
+          return json({ cities: [] });
+        }
+      }
+      // Follow-up questions, the daily question and the guided meditation (small, fast AI calls).
+      if ((pathname === "/api/followups" || pathname === "/api/question" || pathname === "/api/meditation") && req.method === "POST") {
+        if (!ai || remaining <= 0) return json({ error: ai ? "busy" : "no-ai" });
+        remaining--;
+        const body = JSON.parse((await readBody(req)) || "{}");
+        if (pathname === "/api/followups") return json((await followUps(body)) || { questions: [] });
+        if (pathname === "/api/question") return json((await dailyQuestion(body)) || {});
+        return json((await meditation(body)) || {});
       }
       if (pathname === "/api/ecosystem" && req.method === "POST") {
         if (!ai || remaining <= 0) return json({ rows: [] });

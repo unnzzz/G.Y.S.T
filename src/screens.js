@@ -14,7 +14,8 @@ import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
 import { loadSample } from "./sample.js";
 import { isRest, setRest, moveQuest, addQuestOn, dayKey, ensurePlan } from "./plan.js";
 import { deal } from "./engine.js";
-import { photosByDay, weekHTML, dayHTML, wireCalViews, openLogDay } from "./journal.js";
+import { photosByDay, weekHTML, dayHTML, wireCalViews } from "./journal.js";
+import { openLogDay } from "./daylog.js";
 import { loadOpportunities } from "./data.js";
 
 const DAY = 86400000;
@@ -388,10 +389,15 @@ export function renderProgress(v) {
     b.onclick = () => {
       const g = get().profile.goals.find((x) => x.id === b.dataset.gq);
       const k = g.steps.findIndex((_, i) => !(g.done || []).includes(i));
-      const q = questFromText(g.steps[Math.max(0, k)], "show");
+      const used = new Set((get().deals[today()] || []).map((id) => get().quests[id]?.template));
+      // A researched, specific quest for this goal first; the smaller goal itself only if research has nothing yet.
+      let q = deal([], { goal: g, avoid: used })[0];
+      if (!q) {
+        q = questFromText(g.steps[Math.max(0, k)], "show");
+        q.why = `A smaller goal under “${g.text}”. Clover is still researching specific events, people and calls for it.`;
+      }
       q.goalId = g.id;
       q.goalText = g.text;
-      q.why = `A smaller goal under “${g.text}”.`;
       set((st) => {
         st.quests[q.id] = q;
         (st.deals[today()] ||= []).push(q.id);

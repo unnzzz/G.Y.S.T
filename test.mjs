@@ -55,22 +55,33 @@ await wait(700);
 await shot("name");
 await next();
 await wait(500);
-for (const s of ["creative", "career"])
-  await page.click(`.obPage:last-child .sticker[data-id="${s}"]`);
-await wait(500);
-await shot("sectors");
+// City comes first, with suggestions while typing.
+assert.match(await page.locator(".obPage:last-child h2").textContent(), /based/i);
+await page.locator("#city").fill("");
+await wait(200);
+await page.locator("#city").fill("Ann Arbor");
+await page.locator("#city").dispatchEvent("input");
+await wait(300);
+await shot("city");
 await next();
 await wait(500);
-assert.match(await page.locator(".obPage:last-child h2").textContent(), /desire/i);
+// The goal has its own screen: one box and a mic.
+assert.match(await page.locator(".obPage:last-child h2").textContent(), /want most/i);
 assert.equal(await page.locator("#voice").count(), 1);
+assert.equal(await page.locator(".obPage:last-child .chip").count(), 0);
 await typeIn("#goal", "I want to become a film director and I want to save $5,000 this year. Also I need to get fit. I'd like to meet more friends in Ann Arbor.");
-await page.click('[data-add="Why it matters: "]');
-await wait(600);
+await wait(400);
 await shot("goal");
-assert.match(await page.inputValue("#goal"), /Why it matters: $/);
-assert.match(await page.locator(".detect").textContent(), /Film/);
 await next();
-await wait(600);
+await wait(1200);
+// Follow-up questions about the goal (fallback set without AI).
+assert.ok((await page.locator(".askQ").count()) >= 4);
+assert.match(await page.locator(".askQ").first().textContent(), /film director/i);
+await page.locator(".askQ").nth(3).locator('.chip[data-o="Free only"]').click();
+await page.locator(".askQ").first().locator("input").fill("Made two shorts");
+await shot("ask");
+await next();
+await wait(1200);
 // One big answer is split into separate goals, each with smaller goals; film leads.
 assert.ok((await page.locator(".goalCard").count()) >= 3);
 assert.equal(await page.locator(".goalCard.lead").count(), 1);
@@ -80,91 +91,11 @@ await page.locator(".goalCard").nth(1).locator(".gLead").click();
 assert.match(await page.locator(".goalCard.lead .gText").inputValue(), /save/i);
 await page.locator(".goalCard").first().locator(".gLead").click();
 await next();
-await wait(500);
-await shot("stage");
-// Already made a short (m0) and has peers: the map must skip both.
-await page.click('.obPage:last-child [data-m="m0"]');
-await page.click('.obPage:last-child [data-c="peers"]');
-await typeIn("#lnk", "https://vimeo.com/adi");
-await next();
-await wait(600);
-// Networks: upload a LinkedIn Connections.csv (with LinkedIn's note lines on top).
-await shot("network");
-await page
-  .locator('.obPage:last-child [data-net="LinkedIn"] input[type=file]')
-  .setInputFiles({
-    name: "Connections.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      'Notes:\n"When exporting your connection data, you may notice..."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nJordan,Lee,https://www.linkedin.com/in/jordanlee,,Ann Arbor Film Festival,Film Programmer,01 Mar 2025\nSam,"Reyes, Jr.",https://www.linkedin.com/in/samreyes,sam@example.org,Halfmoon Films,Producer,02 Apr 2025\nPat,Moore,https://www.linkedin.com/in/patmoore,,Acme Bank,Analyst,03 May 2025\n',
-    ),
-  });
-await wait(600);
-assert.match(
-  await page
-    .locator('.obPage:last-child [data-net="LinkedIn"] .st')
-    .textContent(),
-  /3 people added · 2 in your field/,
-);
-await next();
-await wait(2200);
-await shot("map");
-const mapText = await page.locator(".obPage:last-child .targets").textContent();
-assert.ok((await page.locator(".obPage:last-child .target").count()) >= 4);
-assert.ok(
-  !/Finish a short/.test(mapText),
-  "done step should not be on the map",
-);
-assert.ok(
-  !/peers on the same path/.test(mapText),
-  "known circle should not be a gap",
-);
-assert.match(
-  await page.locator(".obPage:last-child .doneRow").textContent(),
-  /Made a short film/,
-);
-await next();
-await wait(500);
-// Luckmaxxing intake: story, what you have, time, then how you meet people
-await page.click('.obPage:last-child [data-k="timeline"] [data-v="3m"]');
-await page.click('.obPage:last-child [data-k="tried"] [data-v="posted"]');
-await page.click('.obPage:last-child [data-k="stuck"] [data-v="outreach"]');
-await shot("intake-story");
-await next();
-await wait(500);
-await page.click('.obPage:last-child [data-k="hoursWeek"] [data-v="5"]');
-await page.click('.obPage:last-child [data-k="budget"] [data-v="free"]');
-await page.click('.obPage:last-child [data-k="gear"] [data-v="camera"]');
-await typeIn('.obPage:last-child [data-k="proof"]', "Two shorts, one at a local screening");
-await shot("intake-have");
-await next();
-await wait(500);
-await page.click('.obPage:last-child .seg button[data-m="15"]');
-await wait(400);
-await shot("time");
-await next();
-await wait(500);
-await typeIn("#city", "Ann Arbor");
-await wait(300);
-await shot("city");
-await next();
-await wait(500);
-await page.click('.obPage:last-child [data-k="travel"] [data-v="car"]');
-await page.click('.obPage:last-child [data-k="radius"] [data-v="30"]');
-await page.click('.obPage:last-child [data-k="comfort"] [data-v="rooms"]');
-await typeIn('.obPage:last-child [data-k="lane"]', "horror shorts");
-await shot("intake-meet");
-await next();
 await wait(3500);
 const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).profile);
-assert.equal(saved.timeline, "3m");
-assert.equal(saved.stuck, "outreach");
-assert.equal(saved.radius, "30");
-assert.equal(saved.travel, "car");
 assert.equal(saved.budget, "free");
-assert.deepEqual(saved.gear, ["camera"]);
-assert.equal(saved.lane, "horror shorts");
-assert.equal(saved.freeOnly, true);
+assert.ok(saved.answers.some((x) => /two shorts/i.test(x.a)));
+assert.ok(!saved.questions && !saved.answerMap);
 await shot("deal-backs");
 for (const c of await page.locator(".flip").all()) await c.click();
 await wait(1000);
@@ -245,30 +176,9 @@ assert.ok(qn.person, "person met is saved to People with a follow-up date");
 await page.click('[data-qt="d"]');
 await page.locator(".steps button").first().click();
 await page.click("#doit");
-// After "Do it", Clover asks how it went: feeling, what happened, who you met, pictures, info.
-await page.waitForSelector(".debrief", { timeout: 6000 });
-await page.locator('#dbFeels [data-f="4"]').click();
-await page.fill("#dbHow", "Great Q&A. Two filmmakers stayed to talk.");
-await page.fill("#dbName", "Priya Nair");
-await page.fill("#dbRole", "Editor");
-await page.click("#dbAddP");
-await page.locator("#dbPick").setInputFiles({ name: "q.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC", "base64") });
-await page.waitForSelector("#dbPics .thumb");
-await page.fill("#dbInfo", "Next screening is the 14th. Ask for Sam.");
-await shot("debrief");
-await page.click("#dbSave");
-await wait(900);
-const db = await page.evaluate(() => {
-  const st = JSON.parse(localStorage.getItem("gyst.v2"));
-  const q = Object.values(st.quests).find((x) => x.debrief);
-  return { feel: q?.debrief?.feel, how: q?.debrief?.how, met: q?.met?.[q.met.length - 1]?.name, photos: q?.photos?.length, info: q?.info, person: st.people.some((p) => p.name === "Priya Nair" && p.lastContact) };
-});
-assert.equal(db.feel, 4);
-assert.match(db.how, /Q&A/);
-assert.equal(db.met, "Priya Nair");
-assert.equal(db.photos, 1);
-assert.match(db.info, /Ask for Sam/);
-assert.ok(db.person, "people from the debrief go to People");
+// "Do it" only marks it done; the details are asked for tonight in the day log.
+await wait(2000);
+assert.equal(await page.locator(".debrief").count(), 0, "no debrief right after Do it");
 await shot("after-done");
 await page.keyboard.press("Escape");
 await wait(500);
@@ -305,17 +215,12 @@ await wait(400);
 // Daily question
 await page.locator(".question .chip").first().click();
 await wait(600);
-// Check-in
-await page.click("#checkin");
+// No separate check-in: the Log today card replaces it.
+assert.equal(await page.locator("#checkin").count(), 0);
+await page.click('[data-tab="people"]');
 await wait(600);
-await shot("checkin-1");
-await page.click("#ciNext");
-await wait(400);
-await page.locator(".feels button").nth(3).click();
+await page.click("#addP");
 await wait(700);
-await shot("checkin-3");
-await page.locator('[data-m="1"]').click();
-await wait(900);
 await typeIn("#pn", "Maya Chen");
 await typeIn("#pr", "Editor");
 await typeIn("#pw", "AAFF screening");
@@ -502,19 +407,47 @@ await page.waitForFunction(() => !document.querySelector("#dsOut .scouting") && 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC", "base64");
 await page.click('[data-tab="today"]');
 await wait(500);
+assert.match(await page.locator("#logTodayBtn").getAttribute("class"), /hot/, "log card is highlighted once a quest is done");
 await page.click("#logTodayBtn");
 await page.waitForSelector(".logSheet");
-await page.fill("#lgNew", "Walked the festival lobby and said hi");
-await page.click("#lgAddQ");
+// One page per done quest: feeling, what happened, a person with a badge photo, pictures, something to save.
+assert.match(await page.locator(".lgPage .mini").first().textContent(), /Quest 1 of/);
+await page.locator('.lgPage .feels [data-f="4"]').click();
+await page.fill(".lgPage [data-how]", "Great Q&A. Two filmmakers stayed to talk.");
+await page.fill(".lgPage [data-pn]", "Priya Nair");
+await page.fill(".lgPage [data-pr]", "Editor");
+await page.locator(".lgPage [data-pp]").setInputFiles({ name: "badge.png", mimeType: "image/png", buffer: png });
+await wait(300);
+await page.click(".lgPage [data-padd]");
 await wait(400);
-assert.ok((await page.locator(".logQ li.done").count()) >= 1, "something I did shows as done");
-await page.locator("[data-qp]").first().setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
-await page.waitForSelector(".logQ .thumb");
-await page.locator("#lgPick").setInputFiles({ name: "b.png", mimeType: "image/png", buffer: png });
-await page.waitForSelector(".lgDay .thumb");
-await page.fill("#lgNote", "Good day at the screening");
+await page.locator(".lgPage [data-ph]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
+await page.waitForSelector(".lgPage .lgDay .thumb");
+await page.fill(".lgPage [data-su]", "aafilmfest.org/call-for-entries");
+await page.fill(".lgPage [data-st]", "AAFF call for entries");
+await page.click(".lgPage [data-sadd]");
+await shot("log-quest");
+for (let i = 0; i < 20 && !(await page.locator(".lgPage [data-note]").count()); i++) {
+  await page.click("[data-next]");
+  await wait(300);
+}
+await page.fill(".lgPage [data-new]", "Walked the festival lobby and said hi");
+await page.click(".lgPage [data-addq]");
+await wait(300);
+await page.locator(".lgPage [data-dp]").setInputFiles({ name: "b.png", mimeType: "image/png", buffer: png });
+await page.waitForSelector(".lgPage .lgDay .thumb");
+await page.fill(".lgPage [data-note]", "Good day at the screening");
 await shot("log-day");
-await page.click("#lgDone");
+await page.click("[data-next]");
+const lg = await page.evaluate(() => {
+  const st = JSON.parse(localStorage.getItem("gyst.v2"));
+  const q = Object.values(st.quests).find((x) => x.met?.some((m) => m.name === "Priya Nair"));
+  return { feel: q?.debrief?.feel, how: q?.debrief?.how, badge: !!st.people.find((p) => p.name === "Priya Nair")?.photo, photos: q?.photos?.length, saved: st.saved?.[0]?.url };
+});
+assert.equal(lg.feel, 4);
+assert.match(lg.how, /Q&A/);
+assert.ok(lg.badge, "badge photo saved on the person");
+assert.equal(lg.photos, 1);
+assert.equal(lg.saved, "https://aafilmfest.org/call-for-entries");
 await page.waitForSelector(".wrapStory");
 await wait(900);
 await shot("wrapped-intro");
@@ -569,7 +502,7 @@ const plan = await page.evaluate(() => {
   const days = Object.entries(st.deals).filter(([, ids]) => ids.length);
   return { days: days.length, auto: Object.values(st.quests).filter((q) => q.auto).length };
 });
-assert.ok(plan.days >= 20 && plan.days <= 29, "30-day plan has quests on 20-29 days: " + JSON.stringify(plan));
+assert.ok(plan.days >= 10 && plan.days <= 29, "30-day plan has quests on 10-29 days (no research offline): " + JSON.stringify(plan));
 assert.ok((await page.locator(".calDay.rest").count()) >= 1, "rest days show on the calendar");
 await shot("calendar");
 // Add your own quest to a later day, then move it
@@ -653,6 +586,7 @@ await page.click('[data-tab="today"]');
 await wait(600);
 await shot("today-night");
 
+if (errors.length) console.log("ERRORS", errors);
 assert.deepEqual(errors, []);
 assert.deepEqual(emojiHits, [], "emoji found on screen");
 await browser.close();
