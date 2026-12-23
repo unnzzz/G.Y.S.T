@@ -1,3 +1,4 @@
+import { saveResource, isSaved } from "./saved.js";
 // The concrete part of a quest: who, where, when, tickets and links.
 // Event data comes from the live feeds. Named people and places come from Clover's
 // scout (web search, server side); every card keeps the page it came from.
@@ -200,7 +201,10 @@ function researchedCard(q) {
 
 export function renderSpecifics(q, person) {
   const sc = q.scout;
+  // Every quest with a page can be saved for later, straight from the quest.
+  const saveBtn = q.url ? `<button class="pill" data-qsave>${icon(isSaved(q.url) ? "check" : "plus")} ${isSaved(q.url) ? "Saved" : "Save for later"}</button>` : "";
   return `<div class="specifics">
+    ${saveBtn ? `<div class="specBtns qSaveRow">${saveBtn}</div>` : ""}
     ${researchedCard(q)}
     ${q.researched ? "" : eventCard(q)}
     ${personCard(person, q)}
@@ -217,6 +221,14 @@ export function renderSpecifics(q, person) {
 
 export function wireSpecifics(el, id) {
   const q = get().quests[id];
+  const sv = el.querySelector("[data-qsave]");
+  if (sv)
+    sv.onclick = () => {
+      if (isSaved(q.url)) return toast("Already in Saved");
+      saveResource({ url: q.url, title: q.researched?.name || q.title, from: id });
+      sv.innerHTML = `${icon("check")} Saved`;
+      buzz("success");
+    };
   el.addEventListener("click", (e) => {
     const t = e.target.closest("[data-href],[data-mail],[data-cal]");
     if (!t || !el.contains(t)) return;

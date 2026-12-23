@@ -37,26 +37,9 @@ const E = {
     { name: "Michigan Theater and State Theatre", what: "Ann Arbor's main arthouse screens. Check their calendar for nights with a filmmaker present.", url: "https://www.michtheater.org/", near: /ann arbor|ypsilanti/i },
     { name: "Detroit Film Theatre at the DIA", what: "Detroit's arthouse cinema inside the Detroit Institute of Arts.", url: "https://www.dia.org/", near: METRO_DETROIT },
   ],
-  "film:society": [
-    { name: "Filmmakers Helping Filmmakers (Detroit)", what: "Monthly meetups for local filmmakers.", url: "https://www.meetup.com/filmmakers-helping-filmmakers/", near: MI },
-    { name: "Fylm TV Discord", what: "Online filmmaker community tied to a Detroit festival.", url: "https://www.fylmtv.com/discord", near: MI },
-  ],
-  "film:teaser": [
-    { name: "Vimeo Staff Picks", what: "Study 3 recent picks for how long their teasers are and what the first shot is.", url: "https://vimeo.com/channels/staffpicks" },
-  ],
-  "film:editor": [
-    { name: "Short of the Week", what: "Each featured short lists its full crew. Pick an editor whose cut you admire.", url: "https://www.shortoftheweek.com/" },
-    { name: "Vimeo Staff Picks", what: "Editors are credited in the description of most picks.", url: "https://vimeo.com/channels/staffpicks" },
-  ],
-  "film:producer": [
-    { name: "Short of the Week", what: "Producers of featured shorts often have a feature in development. Credits are on each page.", url: "https://www.shortoftheweek.com/" },
-  ],
-  "film:letterboxd": [
-    { name: "Letterboxd", what: "Write your review and tag the film's director if they have an account.", url: "https://letterboxd.com/" },
-  ],
 };
 // Generic quests point at the same lists when the goal is film.
-const ALIAS = { "film:apply_long": "film:grant", "film:workshop": "film:society", "film:meetup": "film:society", "film:volunteer": "film:festivals3", "film:credit": "film:editor" };
+const ALIAS = { "film:apply_long": "film:grant", "film:volunteer": "film:festivals3" };
 
 export function exactFor(q, profile = {}) {
   if (!q) return [];
@@ -77,13 +60,15 @@ export function statusOf(x, now = new Date()) {
 
 // Hand-checked items become research items for matching goals, so a film goal in Michigan
 // has exact cards even before (or without) live research.
-const KIND = { "film:grant": "grant", "film:festivals3": "festival", "film:crewcall": "community", "film:screening": "event", "film:society": "community", "film:teaser": "place", "film:editor": "place", "film:producer": "place", "film:letterboxd": "place" };
+// Only items with a concrete result become quests: an application, a submission, a crew call, a screening with the filmmaker there.
+const KIND = { "film:grant": "grant", "film:festivals3": "festival", "film:crewcall": "community", "film:screening": "event" };
+const OUTCOME = { grant: "Money and mentorship for your next film", festival: "A screening and a laurel for your short", community: "A crew credit and people to make films with", event: "Meeting a working filmmaker in person" };
 const ACTION = {
   grant: (x) => `Start your application to ${x.name}`,
   festival: (x) => `Submit your short to ${x.name}`,
   person: (x) => `Write to ${x.name} with one question`,
-  community: (x) => `Join ${x.name} and reply to one post`,
-  event: (x) => `Pick a screening at ${x.name} and go`,
+  community: (x) => `Answer one crew call on ${x.name} this week`,
+  event: (x) => `Go to a screening with a filmmaker Q&A at ${x.name}`,
   place: (x) => `Open ${x.name} and pick one person to write to`,
 };
 export function seedItems(goal = "", city = "") {
@@ -91,6 +76,7 @@ export function seedItems(goal = "", city = "") {
   const out = [];
   for (const [key, list] of Object.entries(E)) {
     const kind = KIND[key];
+    if (!kind) continue;
     for (const x of list) {
       if (x.near && !x.near.test(city)) continue;
       const st = statusOf(x);
@@ -99,7 +85,7 @@ export function seedItems(goal = "", city = "") {
         kind, name: x.name, org: "", what: [x.what, st.text].filter(Boolean).join(" "),
         deadline: x.closes && st.open ? x.closes : null, date: null, place: "",
         url: x.url, email: null, action: x.action || (st.open === false || (/opens|reopens|next/i.test(x.note || "") && !x.closes) ? `Save ${x.name} and put its next round in your calendar` : ACTION[kind](x)),
-        sourceUrl: x.url, verified: `checked ${CHECKED}`,
+        sourceUrl: x.url, verified: `checked ${CHECKED}`, outcome: OUTCOME[kind], relevance: 9,
       });
     }
   }

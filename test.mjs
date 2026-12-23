@@ -131,6 +131,7 @@ assert.match(
 );
 if (errors.length) console.log(errors);
 const nCards = await page.locator(".qcard").count();
+assert.equal(await page.locator(".qcard", { hasText: /pick one person to write to|Letterboxd/i }).count(), 0, "no quests that lead nowhere");
 assert.ok(nCards >= 4 && nCards <= 5, "4 or 5 quests a day: " + nCards);
 await shot("today");
 if (SHOTS)
@@ -175,6 +176,12 @@ await wait(400);
 assert.equal(await page.locator("#metList li").count(), 1);
 await page.fill("#qnInfo", "Doors at 6:30. Ask for Sam at the desk.");
 await page.locator("#qnInfo").blur();
+// Save a link from inside the quest; it shows in the quest and in Saved.
+await page.fill("#qsUrl", "michtheater.org/calendar");
+await page.fill("#qsTitle", "Michigan Theater calendar");
+await page.click("#qsGo");
+await wait(600);
+assert.equal(await page.locator(".qnSaved li", { hasText: "Michigan Theater calendar" }).count(), 1, "link saved from the quest");
 await shot("quest-notes");
 const qn = await page.evaluate(() => {
   const st = JSON.parse(localStorage.getItem("gyst.v2"));

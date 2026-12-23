@@ -3,6 +3,7 @@
 import { get, set, uid, addXP } from "./store.js";
 import { esc, icon, $, $$, buzz, toast, openLink, sheet } from "./ui.js";
 import { shrink } from "./journal.js";
+import { saveResource } from "./saved.js";
 
 const FEEL_WORDS = ["Rough", "Meh", "Okay", "Good", "Amazing"];
 
@@ -250,6 +251,10 @@ export function notesHTML(q) {
     <ul class="metList" id="metList">${met.map((m, i) => `<li><span class="pAv">${esc((m.name || "?")[0])}</span><span class="mT"><b>${esc(m.name)}</b><small>${esc([m.role, m.email].filter(Boolean).join(" · "))}</small></span><button class="iconBtn sm" data-md="${i}" aria-label="Remove ${esc(m.name)} from this quest">${icon("close")}</button></li>`).join("")}</ul>
     <div class="metAdd"><input id="mtName" class="setIn" maxlength="60" placeholder="Name" aria-label="Name"><input id="mtRole" class="setIn" maxlength="80" placeholder="What they do (optional)" aria-label="What they do"><input id="mtEmail" class="setIn" type="email" maxlength="80" placeholder="Email (optional)" aria-label="Email"><button class="btn ghost" id="mtGo">${icon("plus")} Add person</button></div>
     <p class="tiny">People you add here also go to your People tab, and Clover reminds you to follow up.</p>
+    <h4 class="mini">Saved from this quest</h4>
+    <ul class="savedList qnSaved">${(get().saved || []).filter((x) => x.from === q.id).map((x) => `<li><button class="svOpen" data-so="${x.id}"><span><b>${esc(x.title)}</b><small>${esc(x.url ? x.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 50) : x.mime || "File")}</small></span></button></li>`).join("")}</ul>
+    <div class="metAdd"><input id="qsUrl" class="setIn" maxlength="500" placeholder="Paste a link: the form, a reel, a contact page" aria-label="Link"><input id="qsTitle" class="setIn" maxlength="100" placeholder="What it is (optional)" aria-label="What it is"><label class="pill sm">${icon("plus")} PDF or file<input type="file" id="qsFile" hidden></label><button class="btn ghost" id="qsGo">${icon("plus")} Save</button></div>
+    <p class="tiny">Everything you save is also in Saved on Today.</p>
     <label class="field"><span>What I found out</span><textarea id="qnInfo" rows="4" maxlength="1500" placeholder="Times, prices, who's running it, a name to ask for, links, anything useful for next time.">${esc(q.info || "")}</textarea></label>
   </div>`;
 }
@@ -270,6 +275,29 @@ export function wireNotes(el, id, refresh = () => {}) {
     refresh(true);
   };
   $("#mtGo", pane).onclick = add;
+  // Save links and files from this quest; they show here and in Saved.
+  $("#qsGo", pane).onclick = () => {
+    const url = $("#qsUrl", pane).value.trim();
+    if (!url) return $("#qsUrl", pane).focus();
+    saveResource({ url, title: $("#qsTitle", pane).value.trim(), from: id });
+    buzz("success");
+    toast("Saved", "good");
+    refresh(true);
+  };
+  $("#qsFile", pane).onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (f.size > 3e6) return toast("Files up to 3 MB. Save a link instead.");
+    const data = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    saveResource({ title: f.name, file: data, mime: f.type, from: id });
+    toast("Saved", "good");
+    refresh(true);
+  };
+  $$("[data-so]", pane).forEach((b) => (b.onclick = () => {
+    const x = get().saved.find((y) => y.id === b.dataset.so);
+    if (x?.url) return openLink(x.url);
+    if (x?.file) { const a = document.createElement("a"); a.href = x.file; a.download = x.title; a.click(); }
+  }));
   $("#mtName", pane).onkeydown = (e) => e.key === "Enter" && add();
   $$("[data-md]", pane).forEach(
     (b) =>
