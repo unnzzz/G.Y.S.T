@@ -130,7 +130,8 @@ assert.match(
   /festival|FilmFreeway|crew|screening|Letterboxd|teaser|editor|producer|film|Jordan|Sam/i,
 );
 if (errors.length) console.log(errors);
-assert.equal(await page.locator(".qcard").count(), 3);
+const nCards = await page.locator(".qcard").count();
+assert.ok(nCards >= 4 && nCards <= 5, "4 or 5 quests a day: " + nCards);
 await shot("today");
 if (SHOTS)
   await page.screenshot({
@@ -527,8 +528,21 @@ await page.click(
   (await page.locator(".avatar").isVisible()) ? ".avatar" : ".tabMe",
 );
 await wait(700);
-await shot("settings");
-for (const pane of ["prefs", "conn", "data"]) {
+// All about you opens first: links, notes and files that shape quests and replies.
+assert.ok(await page.locator(".setPane[data-p=about]").isVisible());
+assert.ok(await page.locator("#abFile").count());
+await page.fill("#abLl", "Reel");
+await page.fill("#abLu", "vimeo.com/adi/reel");
+await page.click("#abLa");
+await wait(900);
+await page.fill("#abNotes", "DP on two shorts. Own a Sony FX3.");
+await page.click("#abRead");
+await wait(1200);
+const ab = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).profile.about);
+assert.equal(ab.links[0].url, "https://vimeo.com/adi/reel");
+assert.match(ab.notes, /FX3/);
+await shot("about-you");
+for (const pane of ["goal", "prefs", "conn", "data"]) {
   await page.click(`.setNav [data-pane=${pane}]`);
   await wait(300);
   assert.ok(await page.locator(`.setPane[data-p=${pane}]`).isVisible());

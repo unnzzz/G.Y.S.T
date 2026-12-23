@@ -2,6 +2,7 @@
 // or from Claude when the server has a key. It never invents opportunities: live ones
 // come from feeds, the rest are actions on things the user already has.
 import { get, today, daysAgo, uid } from "./store.js";
+import { reelLink } from "./about.js";
 
 export const SECTORS = [
   { id: "career", label: "Career", emoji: "briefcase", color: "butter" },
@@ -833,9 +834,13 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
     stretch: love ? (t) => t.kind === "show_up" || t.researched?.kind === "community" : (t) => !!(t.wanted || t.person?.email || t.personId || t.organizer?.email),
     wild: (t) => t.kind === "apply" || !!t.date,
   };
-  for (const diff of ["easy", "stretch", "wild"]) {
+  // Five a day: the three above, then a second person or post to reply to, and a second niche find.
+  // Days with a thin pool still get four.
+  const SLOTS = ["easy", "stretch", "wild", "stretch", "easy"];
+  for (const [k, diff] of SLOTS.entries()) {
     if (reroll && reroll !== diff) continue;
-    const fresh = pool.filter((t) => !picked.some((p) => p.id === t.id) && !picked.some((p) => p.kind === t.kind && !t.date));
+    if (reroll && picked.length) break;
+    const fresh = pool.filter((t) => !picked.some((p) => p.id === t.id || (p.title === t.title)) && (k > 2 || !picked.some((p) => p.kind === t.kind && !t.date)));
     const best = (diff === "stretch" && rank(fresh.filter((t) => t.wanted))[0]) || rank(fresh.filter(want[diff]))[0] || rank(fresh.filter((t) => t.diff === diff))[0] || rank(fresh)[0];
     if (best) picked.push({ ...best[1], diff });
   }
@@ -909,7 +914,7 @@ export function fromResearch(items = []) {
       const person = x.kind === "person";
       // Someone is looking for exactly what you do: reply with your work.
       if (x.kind === "wanted") {
-        const reel = (get().profile.links || [])[0] || "[link to your reel]";
+        const reel = reelLink() || "[link to your reel]";
         return [{
           id: "r:" + x.url + ":" + x.name, kind: "apply", diff: "stretch", min: 20,
           title: `Reply to ${x.org || "the post"}: ${x.name}`.slice(0, 110),

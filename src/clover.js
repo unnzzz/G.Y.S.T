@@ -387,7 +387,7 @@ export async function ask(text) {
 // Short reactions used across the app.
 export const LINES = {
   dealt: [
-    "Your 3 cards are in. The wild card is spicy.",
+    "Today's quests are in. The wild one is spicy.",
     "Fresh deal. One of these has your name on it.",
     "Cards are in. Small moves, big odds.",
   ],

@@ -32,6 +32,7 @@ import {
   openLink,
 } from "./ui.js";
 import { loadOpportunities, scheduleReminders, startResearch, researchState } from "./data.js";
+import { readIntoAbout, aboutForAI } from "./about.js";
 import { networkRows, wireNetworks } from "./networks.js";
 
 const STEPS = ["hello", "name", "city", "goal", "ask", "goals", "deal"];
@@ -342,7 +343,10 @@ const VIEWS = {
         ${q.options?.length ? `<div class="chips" data-kind="${q.kind}">${q.options.map((o) => `<button type="button" class="chip ${((d.answerMap || {})[k] || []).includes(o) ? "on" : ""}" data-o="${esc(o)}" aria-pressed="${((d.answerMap || {})[k] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
         <label class="field"><input data-free="${k}" maxlength="300" placeholder="${q.options?.length ? "Anything else? (optional)" : "Your answer"}" value="${esc((d.freeMap || {})[k] || "")}"></label></section>`,
       )
-      .join("")}</div>`,
+      .join("")}
+    <section class="askQ"><h3>Have a resume, portfolio or reel?</h3><p class="sub">Optional. Clover reads it so it doesn't ask what you've already done and can match you to people looking for someone like you.</p>
+      <label class="pill">${icon("plus")} <span id="obAbMsg">Add a file</span><input type="file" id="obAb" accept="application/pdf,image/*,.txt,.md" hidden></label>
+      <label class="field"><input id="obReel" maxlength="300" placeholder="Link to your reel, site or portfolio (optional)" value="${esc(d.reel || "")}"></label></section></div>`,
       { cta: "Make my plan" },
     ),
 
@@ -540,7 +544,7 @@ const WIRE = {
       d.questions = null;
       if (await aiStatus()) {
         try {
-          const r = await fetch(apiBase() + "/api/followups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city }), signal: AbortSignal.timeout(25000) });
+          const r = await fetch(apiBase() + "/api/followups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, about: aboutForAI() }), signal: AbortSignal.timeout(25000) });
           const j = await r.json();
           if (j.questions?.length) ((d.questions = j.questions), (d.vague = j.vague));
         } catch {}
@@ -555,7 +559,7 @@ const WIRE = {
   },
   ask: (w) => {
     say(d.vague ? "Let's narrow it down so I can find the exact things." : "Quick ones. Tap what's true.");
-    $$(".askQ", w).forEach((sec) => {
+    $$(".askQ[data-k]", w).forEach((sec) => {
       const k = +sec.dataset.k;
       const q = d.questions[k];
       $$(".chip", sec).forEach((c) => (c.onclick = () => {
@@ -569,7 +573,24 @@ const WIRE = {
       const f = $("[data-free]", sec);
       f.oninput = () => (d.freeMap[k] = f.value.trim());
     });
+    const ob = $("#obAb", w);
+    ob.onchange = async () => {
+      const f = ob.files[0];
+      if (!f) return;
+      $("#obAbMsg", w).textContent = "Reading " + f.name + "…";
+      try {
+        const n = await readIntoAbout({ file: f });
+        $("#obAbMsg", w).textContent = `Read ${f.name}: ${n} things noted`;
+      } catch (e) {
+        $("#obAbMsg", w).textContent = String(e.message || e).slice(0, 80);
+      }
+    };
+    $("#obReel", w).oninput = (e) => (d.reel = e.target.value.trim());
     $(".next", w).onclick = async () => {
+      if (d.reel) {
+        const u = /^https?:/.test(d.reel) ? d.reel : "https://" + d.reel;
+        set((s) => void ((s.profile.about ||= { notes: "", summary: "", facts: [], links: [], files: [] }).links.some((l) => l.url === u) || s.profile.about.links.push({ label: "Reel", url: u })));
+      }
       d.answers = d.questions.map((q, k) => ({ q: q.q, a: [...(d.answerMap[k] || []), d.freeMap[k]].filter(Boolean).join("; ") })).filter((x) => x.a);
       if (d.answers.some((x) => /\bfree only\b/i.test(x.a))) d.budget = "free";
       const btn = $(".next", w);
@@ -832,7 +853,7 @@ const WIRE = {
     if (d.budget === "free") d.freeOnly = true;
     // Commit the profile now so the engine can score against it.
     set((s) => {
-      const { targets, goalList, questions, answerMap, freeMap, ...profile } = d;
+      const { targets, goalList, questions, answerMap, freeMap, reel, ...profile } = d;
       s.profile = { ...s.profile, ...profile };
       s.targets = targets;
     });

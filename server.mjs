@@ -2,7 +2,7 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
@@ -153,12 +153,12 @@ const types = {
   ".json": "application/json",
 };
 const ai = aiEnabled();
-async function readBody(req) {
+async function readBody(req, limit = 20000) {
   let raw = "";
   req.setEncoding("utf8");
   for await (const c of req) {
     raw += c;
-    if (raw.length > 20000) throw Error("too big");
+    if (raw.length > limit) throw Error("too big");
   }
   return raw;
 }
@@ -316,6 +316,18 @@ http
         } catch {
           return json({ cities: [] });
         }
+      }
+      // All about you: read a resume, portfolio, statement or notes into facts Clover can use.
+      if (pathname === "/api/about" && req.method === "POST") {
+        if (!ai || remaining <= 0) return json({ error: ai ? "busy" : "no-ai" });
+        remaining--;
+        let body;
+        try {
+          body = JSON.parse((await readBody(req, 9_000_000)) || "{}");
+        } catch {
+          return json({ error: "That file is too big. Try one under 6 MB." });
+        }
+        return json((await aboutYou(body)) || { error: "Couldn't read that" });
       }
       // Follow-up questions, the daily question and the guided meditation (small, fast AI calls).
       if ((pathname === "/api/followups" || pathname === "/api/question" || pathname === "/api/meditation") && req.method === "POST") {

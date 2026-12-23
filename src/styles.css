@@ -5865,3 +5865,13 @@ body.night .chCard, body.night .fCard, body.night .chan { background: #2a1e45; }
 .cdBar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .cdBar i { display: block; height: 100%; background: var(--mint); }
 .cdN { font-size: 13px; color: var(--ink2); }
+
+/* All about you */
+.abDrop { display: grid; gap: 8px; margin: 10px 0 18px; justify-items: start; }
+.abRow { display: flex; gap: 10px; margin: 8px 0 18px; }
+.abRow .btn { flex: 1; }
+.abLinks, .abFacts { list-style: none; padding: 0; margin: 6px 0 14px; display: grid; gap: 4px; }
+.abLinks li { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card); }
+.abLinks small { color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abFacts li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--card); font-size: 15px; }
+.abSum { font-size: 16px; color: var(--ink); }

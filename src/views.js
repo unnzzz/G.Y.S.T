@@ -44,6 +44,7 @@ import {
 import { go, rerender, openWin, openQuest } from "./app.js";
 import { scheduleReminders, clearOpportunityCache } from "./data.js";
 import { networkRows, wireNetworks } from "./networks.js";
+import { aboutPane, wireAbout as wireAboutMe } from "./about.js";
 import { loadSample, clearSample } from "./sample.js";
 import { aboutBlock, wireAbout, howPhrase } from "./context.js";
 import { lookupBlock, wireLookup, emailBadge, channelsBlock, loadChannels } from "./finder.js";
@@ -349,7 +350,7 @@ function knows(s) {
     .join("");
 }
 
-export function openProfile(pane = "goal") {
+export function openProfile(pane = "about") {
   const s = get();
   const p = s.profile;
   const lv = level();
@@ -363,7 +364,8 @@ export function openProfile(pane = "goal") {
   const row = (title, help, control, cls = "") =>
     `<div class="setRow ${cls}"><div class="setLbl"><b>${title}</b>${help ? `<small>${help}</small>` : ""}</div><div class="setCtl">${control}</div></div>`;
   const PANES = [
-    ["goal", "user", "Goal & you"],
+    ["about", "user", "About you"],
+    ["goal", "target", "Goal"],
     ["prefs", "sliders", "Preferences"],
     ["conn", "link", "Connections"],
     ["data", "shield", "Your data"],
@@ -380,6 +382,8 @@ export function openProfile(pane = "goal") {
       `<button role="tab" data-pane="${id}" aria-selected="${id === pane}" class="${id === pane ? "on" : ""}">${icon(ic)}<span>${label}</span></button>`,
   ).join("")}</nav>
   <div class="setBody">
+    <section class="setPane" data-p="about" ${pane === "about" ? "" : "hidden"}>${aboutPane()}</section>
+
     <section class="setPane" data-p="goal" ${pane === "goal" ? "" : "hidden"}>
       <div class="goalCard"><small>Main quest</small><b>${esc(p.goal || "No goal yet")}</b><div class="tgts">${s.targets
         .filter((t) => t.on || t.done)
@@ -547,6 +551,7 @@ export function openProfile(pane = "goal") {
     clearOpportunityCache()
   );
   wireGoogle(el, () => rerender());
+  wireAboutMe(el, () => (close(), openProfile("about")));
   loadChannels(el);
   $("#trySample", el) &&
     ($("#trySample", el).onclick = () => {

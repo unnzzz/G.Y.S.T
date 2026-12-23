@@ -26,7 +26,7 @@ function contents(messages) {
       typeof m.content === "string"
         ? [{ text: m.content }]
         : m.content.map((b) =>
-            b.type === "image"
+            b.type === "image" || b.type === "document"
               ? { inline_data: { mime_type: b.source.media_type, data: b.source.data } }
               : { text: b.text || "" },
           ),

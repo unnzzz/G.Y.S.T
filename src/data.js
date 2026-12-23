@@ -1,3 +1,4 @@
+import { aboutForAI } from "./about.js";
 import { followNotifications } from "./followups.js";
 // Live opportunities and reminders.
 import { get, set, today } from "./store.js";
@@ -51,7 +52,7 @@ export async function scheduleReminders() {
       notifications: [
         {
           id: 1,
-          title: "Your 3 cards are in",
+          title: "Today's quests are in",
           body: "Easy, stretch and a spicy wild card. Prep's done.",
           schedule: { on: { hour: h, minute: m }, repeats: true },
         },
@@ -118,7 +119,7 @@ export async function startResearch({ force = false, profile = null } = {}) {
       const r = await fetch(apiBase() + "/api/research", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: (p.answers || []).slice(0, 10), desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 3) } }),
+        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: (p.answers || []).slice(0, 10), about: aboutForAI(), domain: (p.goals || []).find((x) => x.text === goal)?.domain || p.domain, desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 3) } }),
         signal: AbortSignal.timeout(240000),
       });
       const j = await r.json();
@@ -169,7 +170,7 @@ export async function loadDailyQuestion() {
     const r = await fetch(apiBase() + "/api/question", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ goal: s.profile.goal, answers: (s.profile.answers || []).slice(0, 10), recent: Object.values(s.answers || {}).slice(-10) }),
+      body: JSON.stringify({ goal: s.profile.goal, about: aboutForAI(), answers: (s.profile.answers || []).slice(0, 10), recent: Object.values(s.answers || {}).slice(-10) }),
       signal: AbortSignal.timeout(20000),
     });
     const j = await r.json();
@@ -189,7 +190,7 @@ export async function loadMeditation() {
     const r = await fetch(apiBase() + "/api/meditation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: s.profile.name, city: s.profile.city, goals: (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text), answers: (s.profile.answers || []).slice(0, 10) }),
+      body: JSON.stringify({ name: s.profile.name, city: s.profile.city, goals: (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text), about: aboutForAI(), answers: (s.profile.answers || []).slice(0, 10) }),
       signal: AbortSignal.timeout(40000),
     });
     const j = await r.json();
