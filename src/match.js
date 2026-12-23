@@ -15,6 +15,8 @@ async function call(path, body = {}) {
   if (j.error) throw new Error(j.error);
   return j;
 }
+// Keep acronyms like DP or PA as they are; lowercase ordinary roles.
+const rl = (r = "") => (/^[A-Z0-9&]{2,4}$/.test(r.trim()) ? r.trim() : r.trim().toLowerCase());
 const firstName = (n = "") => n.split(" ")[0] || "them";
 const PAY = { paid: "Paid", unpaid: "Unpaid", deferred: "Deferred pay" };
 const SAFETY = "Never pay to get work, meet somewhere public first, and look at their links before a shoot somewhere private.";
@@ -53,7 +55,7 @@ export async function loadMatch() {
     // Someone wants to help with your ask: answer today.
     for (const i of feed.incoming || [])
       add("in:" + i.ask + ":" + i.user, base({
-        title: `${i.name} wants to be your ${i.role.toLowerCase()}`,
+        title: `${i.name} wants to be your ${rl(i.role)}`,
         kind: "ask", diff: "stretch",
         why: `For your ask: “${i.project}”. Look at their work, then say yes or no. Contacts are shared only if you say yes.`,
         steps: ["Open their reel or links", "Say yes if they fit, or no thanks", "If yes, reach out the same day"],
@@ -62,7 +64,7 @@ export async function loadMatch() {
     // You both said yes: reach out on your own email, Instagram or WhatsApp.
     for (const x of feed.matched || [])
       add("ok:" + x.ask + ":" + x.user, base({
-        title: x.mine ? `Reach out to ${x.name} about your ${x.role.toLowerCase()} ask` : `Reach out to ${x.name}: you're their ${x.role.toLowerCase()}`,
+        title: x.mine ? `Reach out to ${x.name} about your ${rl(x.role)} ask` : `Reach out to ${x.name}: you're their ${rl(x.role)}`,
         kind: "follow", diff: "stretch",
         why: `You both said yes. ${x.project}`,
         steps: ["Send the note below on the app they prefer", "Set a call or a coffee this week", SAFETY],
@@ -75,8 +77,8 @@ export const refreshMatch = () => ((loadMatch.force = true), loadMatch());
 const askQuest = (a) => ({
   id: "m:" + a.id,
   kind: "apply", diff: "stretch", min: 15, wanted: true, niche: true,
-  title: `Reply to ${a.name}: needs a ${a.role.toLowerCase()}`,
-  why: `${a.project}${a.dates ? ` ${a.dates}.` : ""} ${PAY[a.pay] || ""}${a.city ? `, ${a.city}` : ""}. Posted on GYST, so they're looking right now.`,
+  title: `Reply to ${a.name}: needs a ${rl(a.role)}`,
+  why: `${a.name} posted this on GYST${a.city ? " for " + a.city : ""}, so they're looking right now. Reply today.`,
   steps: ["Read the ask and look at their links", "Tap I'm interested and add your reel", "If they say yes, you'll both get each other's contact"],
   match: { type: "ask", ...a },
   source: "From GYST matching",
@@ -137,8 +139,8 @@ export function matchCard(q) {
   if (x.type === "matched") {
     const me = get().profile.name || "";
     const note = x.mine
-      ? `Hi ${firstName(x.name)}, it's ${me} from GYST. Thanks for offering to be the ${x.role.toLowerCase()} on my project. Could we talk this week? A quick call or coffee works.`
-      : `Hi ${firstName(x.name)}, it's ${me} from GYST. I'd love to be the ${x.role.toLowerCase()} on your project. Here's my work: ${reelLink() || "[your reel]"}. When's good to talk?`;
+      ? `Hi ${firstName(x.name)}, it's ${me} from GYST. Thanks for offering to be the ${rl(x.role)} on my project. Could we talk this week? A quick call or coffee works.`
+      : `Hi ${firstName(x.name)}, it's ${me} from GYST. I'd love to be the ${rl(x.role)} on your project. Here's my work: ${reelLink() || "[your reel]"}. When's good to talk?`;
     const c = x.contact || {};
     return `<section class="spec matchSpec"><h4 class="mini">Reach ${esc(firstName(x.name))}</h4>
       <label class="field"><textarea id="mMsg" rows="4">${esc(note)}</textarea></label>
