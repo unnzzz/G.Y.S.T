@@ -127,8 +127,10 @@ export function grants({ domain }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         keyword: kw,
-        rows: 15,
+        rows: 25,
         oppStatuses: "forecasted|posted",
+        // 21 = individuals. Most federal grants are for organisations, which a person can't apply to.
+        eligibilities: "21",
       }),
       signal: AbortSignal.timeout(10000),
     });
@@ -148,9 +150,21 @@ export function grants({ domain }) {
         sourceName: "Grants.gov",
         domains: [domain],
       }))
+      // The keyword must be in the title itself, not buried in a long description, and generic
+      // agency notices (Annual Program Statements, cooperative agreements) never count.
+      .filter((o) => TITLE_FIT[domain].test(o.title) && !/annual program statement|\bAPS\b|cooperative agreement|notice of funding|NOFO|forecast/i.test(o.title))
       .filter((o) => !o.close || Date.parse(o.close) > Date.now());
   });
 }
+const TITLE_FIT = {
+  film: /\b(film|cinema|media arts|documentar|screen|moving image)/i,
+  music: /\b(music|composer|song|orchestra|jazz)/i,
+  writing: /\b(literature|literary|writ(er|ing)|poet|translation|creative writing)/i,
+  design: /\b(arts?|artist|design|visual|craft|creative)\b/i,
+  founder: /\b(small business|entrepreneur|startup|SBIR|STTR)/i,
+  money: /\b(small business|entrepreneur|financial)/i,
+  tech: /\b(SBIR|STTR|technology|innovation|research fellowship)/i,
+};
 
 // Remotive (already fetched by the main server) filtered by the goal's keywords.
 export function jobsFor(jobs, { goal, domain }) {

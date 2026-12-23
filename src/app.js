@@ -6,6 +6,7 @@ import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
 import { openLogDay, unlogged, useMarkDone } from "./daylog.js";
 import { openSaved } from "./saved.js";
+import { wireMatch, loadMatch } from "./match.js";
 import { postHTML, wirePost, notesHTML, wireNotes, notesCount, openDebrief } from "./questnotes.js";
 import { openWrapped, wrappedCard } from "./wrapped.js";
 import {
@@ -159,6 +160,7 @@ window.addEventListener("gyst:research", async (e) => {
 
 async function ensureDeal() {
   startResearch();
+  loadMatch().then((changed) => changed && tab === "today" && !document.querySelector(".sheet") && rerender());
   if (await ensurePlan()) if (tab === "today" || tab === "calendar") rerender();
 }
 
@@ -512,6 +514,7 @@ export function openQuest(id) {
   );
 
   wireSpecifics(el, id);
+  wireMatch(el, id, () => (close(), rerender()));
   wirePost(el, id);
   const paneN = () => $('[data-qpane="n"]', el);
   const refreshNotes = (redraw) => {

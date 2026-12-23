@@ -3,6 +3,7 @@
 // come from feeds, the rest are actions on things the user already has.
 import { get, today, daysAgo, uid } from "./store.js";
 import { reelLink } from "./about.js";
+import { matchCandidates } from "./match.js";
 
 export const SECTORS = [
   { id: "career", label: "Career", emoji: "briefcase", color: "butter" },
@@ -668,6 +669,7 @@ export function build(t, extra = {}) {
     goId: t.goId || null,
     niche: !!t.niche,
     wanted: !!t.wanted,
+    match: t.match || null,
     person: t.person || null,
     personId: extra.personId || null,
     status: "open",
@@ -818,6 +820,7 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   // No generic quests: every card is a researched opportunity, a live listing or a real person.
   const gd = goal?.domain || s.profile.domain;
   const pool = [
+    ...matchCandidates(),
     ...fromResearch(researchFor(goal?.text || s.profile.goal)),
     ...fromOpportunities(opps.filter((o) => o.type !== "research" && !(o.type === "event" && (o.domains?.[0] === "explore" || (o.domains?.length && !o.domains.includes(gd)))))),
     ...peopleCandidates(),
@@ -832,7 +835,7 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   const want = {
     easy: (t) => t.niche || t.kind === "show_up" || t.kind === "explore",
     stretch: love ? (t) => t.kind === "show_up" || t.researched?.kind === "community" : (t) => !!(t.wanted || t.person?.email || t.personId || t.organizer?.email),
-    wild: (t) => t.kind === "apply" || !!t.date,
+    wild: (t) => t.kind === "apply" || !!t.date || t.match?.type === "post",
   };
   // Five a day: the three above, then a second person or post to reply to, and a second niche find.
   // Days with a thin pool still get four.

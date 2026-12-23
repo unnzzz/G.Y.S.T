@@ -115,7 +115,7 @@ const clean = (o) =>
     Object.entries(o).filter(([, v]) => v !== null && v !== ""),
   );
 
-async function structured({
+export async function structured({
   system,
   messages,
   schema,
