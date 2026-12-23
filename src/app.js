@@ -1,5 +1,6 @@
 // App shell, Today, quest detail, check-in, win logging, Clover chat.
-import { bumpTest, openSnap, openLibrary } from "./library.js";
+import { bumpTest, openSnap } from "./library.js";
+import { researchState, startResearch } from "./data.js";
 import { ensurePlan, isRest, setRest } from "./plan.js";
 import { streak, streakInfo, MILESTONES } from "./streaks.js";
 import { followCard, wireFollow } from "./followups.js";
@@ -139,7 +140,15 @@ function theme() {
   );
 }
 
+// Research runs in the background; when it lands, re-plan the days around what it found.
+window.addEventListener("gyst:research", async (e) => {
+  if (!document.querySelector("#view")) return; // still onboarding
+  if (e.detail?.done) await ensurePlan({ force: true });
+  if (tab === "today" || tab === "calendar") rerender();
+});
+
 async function ensureDeal() {
+  startResearch();
   if (await ensurePlan()) if (tab === "today" || tab === "calendar") rerender();
 }
 
@@ -199,7 +208,7 @@ function renderToday(v) {
   ${rest ? restCard() : ""}
   ${
     rest
-      ? followCard() + wrappedCard() + `<div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button><button class="pill" id="libBtn">${icon("compass")} All channels</button></div>`
+      ? followCard() + wrappedCard() + `<div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button></div>`
       : `
   ${followCard()}
   <div class="segTabs"><button class="on">Today</button><button data-go="calendar">${icon("calendar")} Calendar</button></div>
@@ -208,9 +217,9 @@ function renderToday(v) {
     <div class="dealDots">${cards.map((c) => `<i class="${c.status === "done" ? "on" : ""} d-${c.diff}"></i>`).join("")}</div>
   </section>
   ${wrappedCard()}
-  <div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button><button class="pill" id="libBtn">${icon("compass")} All channels</button></div>
+  <div class="todayTools"><button class="pill strong logTodayBtn" id="logTodayBtn">${icon("camera")} Log what I did today</button><button class="pill" id="snapBtn">${icon("ticket")} Snap a flyer</button></div>
   <section class="hand" aria-label="Today's quest cards">
-    ${cards.length ? cards.map((c, k) => questCard(c, k)).join("") : `<div class="dealing"><div class="deck"><i></i><i></i><i></i></div><p>Dealing your cards…</p></div>`}
+    ${cards.length ? cards.map((c, k) => questCard(c, k)).join("") : emptyDeal()}
   </section>`
   }
 
@@ -237,6 +246,21 @@ function renderToday(v) {
   <div class="spacer"></div>`;
 
   wireToday(v, cards);
+}
+
+// No cards yet: say exactly why, and what fixes it.
+function emptyDeal() {
+  const st = researchState();
+  const goal = esc(get().profile.goal || "your goal");
+  const msg =
+    st === "running"
+      ? `Clover is researching real grants, events, groups and people for “${goal}”. This takes about a minute.`
+      : st === "no-ai"
+        ? `Clover needs a Gemini or Claude key on the server to research “${goal}”. Until then, add people you know in People, or snap a flyer.`
+        : st === "empty"
+          ? `Clover couldn't find anything it could confirm for “${goal}” yet. Try adding your city or a more specific goal in Settings.`
+          : `Getting your cards ready for “${goal}”.`;
+  return `<div class="dealing"><div class="deck"><i></i><i></i><i></i></div><p>${msg}</p>${st === "empty" || st === "error" ? `<button class="pill" id="reResearch">${icon("refresh")} Research again</button>` : ""}</div>`;
 }
 
 // Rest day: no quests. Streak-safe, and the only job is manifesting.
@@ -312,7 +336,7 @@ function wireToday(v, cards) {
   $("#wrapOpen", v) && ($("#wrapOpen", v).onclick = () => openWrapped(today()));
   $("#logTodayBtn", v) && ($("#logTodayBtn", v).onclick = () => openLogDay(today(), () => rerender()));
   $("#snapBtn", v) && ($("#snapBtn", v).onclick = () => openSnap());
-  $("#libBtn", v) && ($("#libBtn", v).onclick = () => openLibrary());
+  $("#reResearch", v) && ($("#reResearch", v).onclick = () => startResearch({ force: true }));
   $("[data-go=calendar]", v) &&
     ($("[data-go=calendar]", v).onclick = () => go("calendar"));
   $(".avatar", v).onclick = () => openProfile();
@@ -355,12 +379,14 @@ function wireToday(v, cards) {
         text: a,
         kind: "answer",
       });
-      s.quests[nq.id] = nq;
-      (s.deals[today()] ||= []).push(nq.id);
+      if (nq) {
+        s.quests[nq.id] = nq;
+        (s.deals[today()] ||= []).push(nq.id);
+      }
       addXP(s, XP.question);
     });
     buzz("success");
-    toast(`+${XP.question} XP · New quest: ${esc(nq.title)}`, "good");
+    toast(nq ? `+${XP.question} XP · New quest: ${esc(nq.title)}` : `+${XP.question} XP`, "good");
     rerender();
   };
   $$(".question .chip", v).forEach(

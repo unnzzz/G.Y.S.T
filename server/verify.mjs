@@ -173,3 +173,24 @@ export async function verifyScout(result, fetchText = fetchPage, emailOpts) {
   const draft = result.draft && keep.has(result.draft.to) ? result.draft : null;
   return { ...result, people, places, events, draft, verifiedAt: Date.now() };
 }
+
+// Research items: open each cited page; keep the item only if its name (or title) is there.
+// Pages that can't be opened stay, marked unchecked, with any email removed.
+export async function verifyItems(items, fetchText = fetchPage) {
+  const urls = [...new Set(items.map((x) => x.sourceUrl))].slice(0, 40);
+  const pages = new Map();
+  await Promise.all(urls.map(async (u) => pages.set(u, await fetchText(u))));
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  const out = [];
+  for (const x of items) {
+    const t = pages.get(x.sourceUrl);
+    if (t === undefined) continue;
+    if (t == null) { out.push({ ...x, email: null, verified: false }); continue; }
+    if (!(hasTitle(t, x.name) || hasName(t, x.name))) continue;
+    const checked = ["name"];
+    if (x.deadline && hasDate(t, x.deadline)) checked.push("deadline");
+    if (x.date && hasDate(t, x.date)) checked.push("date");
+    out.push({ ...x, email: hasEmail(t, x.email) ? x.email : null, verified: host(x.sourceUrl), checked });
+  }
+  return out;
+}

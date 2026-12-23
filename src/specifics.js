@@ -2,6 +2,7 @@
 // Event data comes from the live feeds. Named people and places come from Clover's
 // scout (web search, server side); every card keeps the page it came from.
 // Without AI, the quest still gets precise search links built from the quest and city.
+import { testQuest } from "./library.js";
 import { get, set } from "./store.js";
 import {
   esc,
@@ -169,17 +170,45 @@ function searchLinks(q) {
   return `<div class="acts wrap">${links.map(([l, u]) => link(u, "link", l)).join("")}</div>`;
 }
 
+// The researched item itself: its name, the deadline, and the exact page to act on.
+function researchedCard(q) {
+  const r = q.researched;
+  if (!r) return "";
+  const due = q.deadline ? new Date(q.deadline + "T12:00:00") : null;
+  return `<section class="spec">
+    <h4 class="mini">The exact thing</h4>
+    <dl class="facts">
+      <div><dt>${icon("target")} What</dt><dd>${esc(r.name)}${r.org && r.org !== r.name ? ` · ${esc(r.org)}` : ""}</dd></div>
+      ${q.date ? `<div><dt>${icon("calendar")} When</dt><dd>${esc(when(q.date, q.time))}</dd></div>` : ""}
+      ${q.address ? `<div><dt>${icon("pin")} Where</dt><dd>${esc(q.address)}</dd></div>` : ""}
+      ${q.priceText ? `<div><dt>${icon("ticket")} Price</dt><dd>${esc(q.priceText)}</dd></div>` : ""}
+      ${due ? `<div><dt>${icon("calendar")} Deadline</dt><dd>${esc(due.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</dd></div>` : ""}
+      ${q.organizer?.email ? `<div><dt>${icon("mail")} Contact</dt><dd><span class="em">${esc(q.organizer.email)}</span></dd></div>` : ""}
+    </dl>
+    <div class="acts">
+      ${link(q.url, "link", r.kind === "event" ? (/free/i.test(q.priceText || "") ? "RSVP" : q.priceText ? "Get tickets" : "Event page") : r.kind === "community" ? "Join" : r.kind === "person" ? "Their page" : "Open the application")}
+      ${q.date ? cal(r.name, q.date, q.address || "") : ""}
+      ${q.address ? link(mapUrl(q.address), "pin", "Directions") : ""}
+      ${due ? cal(`Deadline: ${r.name}`, q.deadline, "") : ""}
+      ${q.organizer?.email ? mail(q.organizer.email, r.name, q.draft || "", "Email them") : ""}
+      ${q.channelId ? `<button class="pill" data-test3>${icon("target")} Try it for 3 weeks</button>` : ""}
+    </div>
+    ${src(q.url, { verified: q.verified, checked: [] })}
+  </section>`;
+}
+
 export function renderSpecifics(q, person) {
   const sc = q.scout;
   return `<div class="specifics">
-    ${eventCard(q)}
+    ${researchedCard(q)}
+    ${q.researched ? "" : eventCard(q)}
     ${personCard(person, q)}
     <section class="spec scout" id="scout">
       ${
         sc
           ? scoutCards(sc, q)
           : `${q.sample ? `<p class="sampleNote"><b>Sample</b> Example people and venues to show how a quest looks. Real quests use live listings and Clover's sourced search.</p>${scoutCards(q.sample, q)}` : ""}<div class="scouting" hidden><div class="dots"><i></i><i></i><i></i></div><span>Clover is finding real people, places and tickets${get().profile.city ? " in " + esc(get().profile.city) : ""}…</span></div>
-      <div class="scoutOff" hidden><h4 class="mini">Search shortcuts</h4><p class="tiny">Clover can't look this up live right now, so these buttons open ready-made searches for this quest${get().profile.city ? " in " + esc(get().profile.city) : ""}. Add anyone you find in People and Clover will write the note.</p>${searchLinks(q)}</div>`
+      <div class="scoutOff" hidden></div>`
       }
     </section>
   </div>`;
@@ -208,6 +237,7 @@ export function wireSpecifics(el, id) {
       }),
     );
   });
+  $$("[data-test3]", el).forEach((b) => (b.onclick = () => (testQuest(get().quests[id]), (b.disabled = true))));
   if (q.scout) return;
   const box = $$("#scout", el)[0];
   if (!box) return;

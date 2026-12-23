@@ -65,7 +65,6 @@ export function testsCard(s = get()) {
     <p class="sub">${live.length ? "Three weeks each, then keep, tweak or drop it." : "Test a channel for three weeks and let the numbers decide."}</p>
     ${live.map(row).join("")}
     ${ended.length ? `<h4 class="mini">Finished</h4><ul class="tDone">${ended.map((t) => `<li><b>${esc(t.name)}</b><small>${t.attempts || 0} tries · ${t.convos || 0} conversations · ${esc(t.result || "")}</small></li>`).join("")}</ul>` : ""}
-    <button class="btn ghost wide" data-lib>${icon("compass")} Open the channel library</button>
   </section>`;
 }
 export function wireTests(v, redraw) {
@@ -284,4 +283,16 @@ export function exportRolodex() {
   a.download = "gyst-rolodex.csv";
   a.click();
   toast(`Exported ${rows.length - 1} people`, "good");
+}
+
+// Test a researched group, event series or place for three weeks.
+export function testQuest(q) {
+  if (!q?.channelId) return;
+  if (activeTests().some((t) => t.chId === q.channelId)) return toast("Already testing this one");
+  if (activeTests().length >= 3) return toast("Three tests at a time keeps them honest. Finish one first.");
+  set((st) => {
+    (st.tests ||= []).push({ id: uid(), chId: q.channelId, name: q.researched?.name || q.title, start: Date.now(), attempts: 0, convos: 0 });
+  });
+  buzz("success");
+  toast(`Testing “${q.researched?.name || q.title}” for 3 weeks. Results show on Progress.`, "good");
 }

@@ -31,7 +31,7 @@ import {
   countUp,
   openLink,
 } from "./ui.js";
-import { loadOpportunities, scheduleReminders } from "./data.js";
+import { loadOpportunities, scheduleReminders, startResearch, researchState } from "./data.js";
 import { networkRows, wireNetworks } from "./networks.js";
 
 const STEPS = [
@@ -61,6 +61,7 @@ let xp = 0;
 let root;
 let onDone;
 let oppsPromise = null;
+let researchPromise = null;
 let dealt = [];
 
 const guessCity = () => {
@@ -824,6 +825,8 @@ const WIRE = {
         domain: d.domain,
         city: d.city,
       }).catch(() => []);
+      // Start researching now, while the last questions are answered.
+      researchPromise = startResearch({ profile: { ...get().profile, ...d }, force: true }).catch(() => {});
       gain(5);
       go(1);
     };
@@ -839,6 +842,11 @@ const WIRE = {
       s.profile = { ...s.profile, ...profile };
       s.targets = targets;
     });
+    say("Researching real grants, events, groups and people for your goal…", "think");
+    const table0 = $(".table", w);
+    table0.insertAdjacentHTML("beforeend", `<p class="sub center researchNote">This takes about a minute. Every card will name the exact thing and link to it.</p>`);
+    await (researchPromise || startResearch({ profile: { ...get().profile, ...d } }));
+    $(".researchNote", w)?.remove();
     say("Shuffling…", "think");
     const opps =
       (await Promise.race([
@@ -849,7 +857,12 @@ const WIRE = {
     const table = $(".table", w);
     await new Promise((r) => setTimeout(r, reduced() ? 0 : 700));
     table.innerHTML = dealt.map((q, k) => cardBack(q, k)).join("");
-    say(`${d.name}, your 3 cards are in. The wild card is spicy.`, "wow");
+    if (!dealt.length) {
+      table.innerHTML = `<p class="sub center">${researchState(d.goal) === "no-ai" ? "Clover needs a Gemini or Claude key on the server to research your goal. Your first cards will come from people you add and flyers you snap." : "Clover couldn't confirm anything specific yet. It will keep looking and deal your cards on Today."}</p>`;
+      $(".tapHint", w) && ($(".tapHint", w).hidden = true);
+      $(".commit", w).hidden = false;
+      $(".next", w).disabled = false;
+    } else say(`${d.name}, your ${dealt.length} cards are in. Each one names the exact place to go.`, "wow");
     let flipped = 0;
     $$(".flip", table).forEach(
       (c) =>

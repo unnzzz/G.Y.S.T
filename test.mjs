@@ -17,7 +17,7 @@ const page = await browser.newPage({
   reducedMotion: process.env.MOTION ? "no-preference" : "reduce",
 });
 const errors = [];
-page.on("pageerror", (e) => errors.push(e.message));
+page.on("pageerror", (e) => (errors.push(e.message), console.log("PAGEERR", e.message, e.stack?.split("\n")[1])));
 let n = 0;
 const EMOJI_RX = /(?![\u2713\u2605\u2726])[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
 const emojiHits = [];
@@ -211,10 +211,10 @@ if (ai) {
     "unsourced person must be dropped",
   );
   assert.ok(!/Old event/.test(scoutText), "past events must be dropped");
-} else {
-  await page.waitForSelector(".scoutOff:not([hidden])");
-  assert.ok((await page.locator(".scoutOff [data-href]").count()) >= 3);
 }
+// Every card names the exact thing and links to it; no generic search links.
+assert.equal(await page.locator(".scoutOff [data-href]").count(), 0, "no generic search shortcuts");
+if (await page.locator(".spec .facts").count()) assert.ok((await page.locator(".specifics [data-href]").count()) >= 1, "exact link shown");
 await page.locator("#scout").scrollIntoViewIfNeeded();
 await shot("quest-specifics");
 // Notes tab: how I'll do it, a person I met, what I found out. Posting channels show on "show" quests.
@@ -357,26 +357,7 @@ assert.ok(await page.locator(".surfCard .surfBars .sb").count() === 4, "luck sur
 await shot("progress");
 assert.ok((await page.locator(".hist .win").count()) >= 1);
 assert.equal(await page.locator(".pStat b").nth(1).textContent(), "1");
-// Channel library and a 3-week test
-await page.click(".testsCard [data-lib]");
-await wait(700);
-assert.ok((await page.locator(".libSheet .chCard").count()) > 5, "library lists channels for the goal");
-await shot("library");
-await page.click('.libTypes [data-f="all"]');
-await wait(300);
-assert.ok((await page.locator(".libSheet .chCard").count()) >= 100, "all playbook channels listed");
-await page.fill("#libQ", "screening");
-await wait(300);
-await shot("library-search");
-await page.fill("#libQ", "");
-await page.locator(".libSheet [data-t]").first().click();
-await wait(500);
-await page.keyboard.press("Escape");
-await wait(700);
-assert.equal(await page.locator(".testsCard .tRow").count(), 1, "test started");
-await page.click(".testsCard [data-tc]");
-await wait(300);
-await shot("channel-test");
+assert.equal(await page.locator(".libSheet, #libBtn").count(), 0, "no channel library");
 // Snap a flyer (no AI here: falls back to saving the link)
 await page.click('[data-tab="today"]');
 await wait(500);

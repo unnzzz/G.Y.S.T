@@ -332,7 +332,7 @@ export function renderProgress(v) {
   </section>
   <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
   ${surfaceCard(s)}
-  ${testsCard(s)}
+  ${(s.tests || []).length ? testsCard(s) : ""}
   ${(s.profile.goals || []).length ? goalsCard(s) : ""}
   <section class="card">
     <h3>Which kinds of quests pay off</h3>
@@ -358,12 +358,8 @@ export function renderProgress(v) {
   if ($("#newDoor", v))
     $("#newDoor", v).onclick = async () => {
       const opps = await loadOpportunities().catch(() => []);
-      const live = fromOppsShowUp(opps);
-      const q = live || questFromText("Show up somewhere you've never been this week", "show_up");
-      if (!live) {
-        q.why = "Luck needs somewhere to land. Each new room, event or group puts you in front of people who can't find you at home.";
-        q.steps = ["Pick one event, class or meetup near you that's new to you", "Go, and say hello to two people", "Log who you met"];
-      }
+      const q = fromOppsShowUp(opps);
+      if (!q) return toast("Clover is still researching events for your goal. Check back in a minute.");
       set((st) => {
         st.quests[q.id] = q;
         (st.deals[today()] ||= []).push(q.id);

@@ -56,7 +56,7 @@ const BY_DOMAIN = {
 const POST_WORDS = /\b(post|posting|share|publish|upload|reel|story|caption|thread|newsletter|tweet|put your work|show your work|show your|screening of your|feed)\b/i;
 
 // Quests of the "show" kind, or whose words say to post something, get a "Where to post" section.
-export const isPosting = (q) => q.kind === "show" || POST_WORDS.test(q.title) || POST_WORDS.test((q.steps || []).join(" "));
+export const isPosting = (q) => q.kind === "show" || (q.kind !== "show_up" && q.kind !== "apply" && POST_WORDS.test(q.title));
 
 // If the quest already names a channel ("post a reel on Instagram"), start with that one.
 function namedFirst(q, list) {
@@ -90,28 +90,16 @@ export function postHTML(q) {
   const keys = namedFirst(q, BY_DOMAIN[p.domain] || BY_DOMAIN.general).filter((k) => C[k]).slice(0, 5);
   const posted = q.posted || {};
   return `<section class="spec postBox" id="postBox"><h4 class="mini"><span>${icon("share")} Where to post it</span></h4>
-    <p class="tiny">Pick one or two channels. Copy the caption, open the channel, post, then tick it.</p>
+    <p class="tiny">Open a channel and the caption is copied for you. Post it, then tick it.</p>
     <ul class="postList">${keys
       .map((k) => `<li class="${posted[k] ? "on" : ""}"><button class="pCk" data-pk="${k}" aria-pressed="${!!posted[k]}" aria-label="Posted on ${esc(C[k][0])}">${icon("check")}</button><span class="pT"><b>${esc(C[k][0])}</b><small>${esc(C[k][1])}</small></span><button class="pill sm" data-po="${k}">${icon("link")} Open</button></li>`)
-      .join("")}</ul>
-    <label class="field"><span>Caption</span><textarea id="capTxt" rows="4" maxlength="600">${esc(captionFor(q))}</textarea></label>
-    <div class="dActs"><button class="pill" id="capCopy">${icon("copy")} Copy caption</button></div></section>`;
+      .join("")}</ul></section>`;
 }
 
 export function wirePost(el, id) {
   const box = $("#postBox", el);
   if (!box) return;
-  const cap = () => $("#capTxt", box).value;
-  $("#capTxt", box).onchange = () => set((s) => void (s.quests[id].caption = cap()));
-  $("#capCopy", box).onclick = async () => {
-    set((s) => void (s.quests[id].caption = cap()));
-    try {
-      await navigator.clipboard.writeText(cap());
-      toast("Caption copied", "good");
-    } catch {
-      toast("Select the caption and copy it", "info");
-    }
-  };
+  const cap = () => get().quests[id].caption || captionFor(get().quests[id]);
   $$("[data-po]", box).forEach(
     (b) =>
       (b.onclick = async () => {

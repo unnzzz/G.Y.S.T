@@ -31,6 +31,7 @@ const signature = (s) =>
     s.profile.freeOnly,
     (s.profile.restDays ?? [0]).join(),
     JSON.stringify(s.restDates || {}),
+    Object.values(s.research || {}).map((r) => r.at).join(),
   ].join("|");
 const hash = (str) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
 
@@ -46,7 +47,9 @@ export async function ensurePlan({ force = false } = {}) {
     const isAuto = (q) => q && q.auto && q.status === "open" && !q.manual;
     // Which templates each day uses. A template can come back after a week, so 30 days never run dry.
     const byDay = Array.from({ length: 30 }, () => new Set());
-    const keepDay = (i, qs) => (i === 0 ? qs.length > 0 : qs.some((q) => !isAuto(q)));
+    // Today keeps the cards you've seen, unless every one is an untouched generic card from before research.
+    const generic = (q) => isAuto(q) && !q.researched && !q.source && !q.personId;
+    const keepDay = (i, qs) => (i === 0 ? qs.length > 0 && !qs.every(generic) : qs.some((q) => !isAuto(q)));
     for (let i = 0; i < 30; i++) {
       const qs = (s.deals[dayKey(i)] || []).map((id) => s.quests[id]).filter(Boolean);
       if (keepDay(i, qs)) qs.forEach((q) => q.template && byDay[i].add(q.template));

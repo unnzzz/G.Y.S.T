@@ -2,7 +2,7 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
@@ -169,6 +169,7 @@ setInterval(() => {
   remaining = CAP;
 }, 3600000).unref();
 const counts = new Map();
+const researchCache = new Map();
 setInterval(() => counts.clear(), 60000).unref();
 http
   .createServer(async (req, res) => {
@@ -270,6 +271,19 @@ http
         const image = body.image && typeof body.image.data === "string" ? { data: body.image.data, mime: String(body.image.mime || "") } : null;
         if (!image && !text) return json({ items: [], error: "Couldn’t open that page. Try a screenshot instead." });
         return json({ items: await readFlyer({ image, text, url: link, city: String(body.city || "") }) });
+      }
+      // Research a goal into exact, named, checked opportunities. Cached a day per goal and city.
+      if (pathname === "/api/research" && req.method === "POST") {
+        const body = JSON.parse((await readBody(req)) || "{}");
+        const key = `${String(body.goal || "").toLowerCase().trim()}|${String(body.city || "").toLowerCase().trim()}`;
+        const hit = researchCache.get(key);
+        if (hit && Date.now() - hit.at < 864e5) return json({ items: hit.items, at: hit.at, cached: true });
+        if (!ai) return json({ items: [], error: "no-ai" });
+        if (remaining < 3) return json({ items: [], error: "busy" });
+        remaining -= 3;
+        const items = (await research({ goal: body.goal, city: body.city, profile: body.profile || {} })) || [];
+        if (items.length) researchCache.set(key, { at: Date.now(), items });
+        return json({ items, at: Date.now() });
       }
       if (pathname === "/api/ecosystem" && req.method === "POST") {
         if (!ai || remaining <= 0) return json({ rows: [] });

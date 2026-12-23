@@ -1,6 +1,8 @@
 import { followNotifications } from "./followups.js";
 // Live opportunities and reminders.
-import { get } from "./store.js";
+import { get, set } from "./store.js";
+import { researchKey } from "./engine.js";
+import { seedItems } from "./exact.js";
 import { apiBase } from "./clover.js";
 import { native } from "./ui.js";
 
@@ -64,3 +66,53 @@ export async function scheduleReminders() {
 }
 
 export const clearOpportunityCache = () => (cache = null);
+
+// ---------- Research: real, named opportunities for each goal ----------
+// Runs in the background (about a minute), saves to state, then re-plans the days.
+const running = new Set();
+const goalsOf = (p) => {
+  const gs = (p.goals || []).filter((g) => g.on !== false).map((g) => g.text);
+  return [...new Set([p.goal, ...gs].filter(Boolean))].slice(0, 4);
+};
+export function researchState(goal = get().profile.goal) {
+  const key = researchKey(goal || "");
+  if (running.has(key)) return "running";
+  const r = get().research?.[key];
+  if (!r) return "none";
+  if (r.error === "no-ai") return "no-ai";
+  if (r.error) return "error";
+  return r.items.length ? "ready" : "empty";
+}
+export async function startResearch({ force = false, profile = null } = {}) {
+  const p = profile || get().profile;
+  const jobs = goalsOf(p).map(async (goal) => {
+    const key = researchKey(goal, p.city || "");
+    const have = get().research?.[key];
+    if (running.has(key) || (!force && have && Date.now() - have.at < (have.error ? 600000 : 7 * 864e5))) return;
+    running.add(key);
+    window.dispatchEvent(new CustomEvent("gyst:research"));
+    const seeds = seedItems(goal, p.city || "");
+    let items = [], error = null;
+    try {
+      const r = await fetch(apiBase() + "/api/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel } }),
+        signal: AbortSignal.timeout(240000),
+      });
+      const j = await r.json();
+      items = j.items || [];
+      error = j.error || null;
+    } catch {
+      error = "offline";
+    }
+    const names = new Set(items.map((x) => x.name.toLowerCase()));
+    const all = [...items, ...seeds.filter((x) => !names.has(x.name.toLowerCase()))];
+    set((s) => {
+      (s.research ||= {})[key] = { at: Date.now(), items: all, error: all.length ? null : error };
+    });
+    running.delete(key);
+    window.dispatchEvent(new CustomEvent("gyst:research", { detail: { done: true } }));
+  });
+  await Promise.all(jobs);
+}

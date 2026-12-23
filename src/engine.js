@@ -656,6 +656,10 @@ export function build(t, extra = {}) {
     priceText: t.priceText || null,
     organizer: t.organizer || null,
     sample: t.sample ? t.sample(c) : null,
+    deadline: t.deadline || null,
+    verified: t.verified ?? null,
+    researched: t.researched || null,
+    channelId: t.channelId || null,
     personId: extra.personId || null,
     status: "open",
     createdAt: Date.now(),
@@ -805,29 +809,22 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   // A planned day only takes dated listings that happen on that day, and skips what other days already use.
   const ok = (t) =>
     (!avoid || !avoid.has(t.id)) && (!day || !t.date || today(new Date(t.date)) === day);
-  // Goal first: when the goal has its own library, the deal draws from it, live listings
-  // and people follow-ups. Generic templates only fill a difficulty the library lacks.
+  // No generic quests: every card is a researched opportunity, a live listing or a real person.
   const gd = goal?.domain || s.profile.domain;
-  const own = questsForDomain(gd);
   const pool = [
-    ...(own.length >= 4 ? own : [...own, ...TEMPLATES]),
-    ...fromOpportunities(opps),
+    ...fromResearch(researchFor(goal?.text || s.profile.goal)),
+    ...fromOpportunities(opps.filter((o) => o.type !== "research")),
     ...peopleCandidates(),
     ...networkCandidates(),
-  ];
+  ].filter(ok);
   const picked = [];
+  const rank = (list) => list.map((t) => [score(t, { seed, domain: gd }), t]).sort((a, b) => b[0] - a[0]);
   for (const diff of ["easy", "stretch", "wild"]) {
     if (reroll && reroll !== diff) continue;
-    const base = pool.some((t) => t.diff === diff)
-      ? pool
-      : [...pool, ...TEMPLATES];
-    const ranked = base
-      .filter((t) => t.diff === diff && ok(t) && !picked.some((p) => p.kind === t.kind))
-      .map((t) => [score(t, { seed, domain: gd }), t])
-      .sort((a, b) => b[0] - a[0]);
-    if (ranked[0]) picked.push(ranked[0][1]);
+    const fresh = pool.filter((t) => !picked.includes(t) && !picked.some((p) => p.kind === t.kind));
+    const best = rank(fresh.filter((t) => t.diff === diff))[0] || rank(fresh)[0];
+    if (best) picked.push({ ...best[1], diff });
   }
-  // With several goals, each card says which goal it is for and speaks in that goal's terms.
   const extra = goal
     ? {
         goal: goal.text,
@@ -843,12 +840,61 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   });
 }
 
+// Researched, named opportunities saved for a goal (see data.js research()).
+export const researchKey = (goal = "", city = get().profile.city || "") => `${goal.toLowerCase().trim()}|${city.toLowerCase().trim()}`;
+export function researchFor(goal = "") {
+  const r = get().research?.[researchKey(goal)];
+  return r?.items || [];
+}
+const R_KIND = { grant: "apply", open_call: "apply", festival: "apply", program: "apply", job: "apply", event: "show_up", community: "show_up", place: "explore", person: "ask" };
+const R_DIFF = { community: "easy", place: "easy", event: "easy", person: "stretch", job: "stretch", open_call: "stretch", festival: "wild", grant: "wild", program: "wild" };
+const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const fmt = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+export function fromResearch(items = []) {
+  const now = today();
+  return items
+    .filter((x) => x.url && !(x.deadline && x.deadline < now) && !(x.date && x.date < now))
+    .map((x) => {
+      const kind = R_KIND[x.kind] || "explore";
+      const due = x.deadline ? `Deadline ${fmt(x.deadline)}.` : "";
+      const when = x.date ? `${fmt(x.date)}${x.place ? `, ${x.place}` : ""}.` : x.place && x.place !== "Online" ? `${x.place}.` : "";
+      return {
+        id: "r:" + x.url + ":" + x.name,
+        kind,
+        diff: R_DIFF[x.kind] || "stretch",
+        min: kind === "apply" ? 45 : kind === "show_up" ? 60 : 15,
+        title: x.action || x.name,
+        why: [x.what, due, when].filter(Boolean).join(" "),
+        steps: x.steps?.length ? [...x.steps, x.deadline ? `Put the ${fmt(x.deadline)} deadline in your calendar` : null].filter(Boolean) : [
+          x.action || `Open ${x.name}`,
+          x.deadline ? `Put the ${fmt(x.deadline)} deadline in your calendar` : x.date ? `Add ${fmt(x.date)} to your calendar` : `Save ${x.name} so you can find it again`,
+          x.kind === "person" ? "Send a three-sentence note, then log it" : x.kind === "event" || x.kind === "community" ? "Say hello to two people and log who you met" : "Log it here when it's done",
+        ],
+        url: x.url,
+        date: x.date || null,
+        time: x.time || null,
+        priceText: x.price || null,
+        ticketUrl: x.date ? x.url : null,
+        price: /^free$/i.test(x.price || "") ? "Free" : x.price ? "Paid" : null,
+        deadline: x.deadline || null,
+        address: x.place && x.place !== "Online" ? x.place : null,
+        organizer: x.email ? { name: x.org || x.name, email: x.email } : null,
+        source: `Checked on ${host(x.sourceUrl) || host(x.url)}`,
+        verified: x.verified,
+        researched: { name: x.name, org: x.org, kind: x.kind },
+        channelId: ["community", "event", "place"].includes(x.kind) ? "r:" + x.url : null,
+        domains: null,
+      };
+    });
+}
+
 // Spawn a quest from a daily-question answer.
 export function spawnFromAnswer(spawn) {
-  const t =
-    TEMPLATES.find((x) => x.id === spawn) ||
-    TEMPLATES.find((x) => x.id === "study");
-  return build(t);
+  // The answer leads to a real, researched item when there is one; otherwise no quest.
+  const want = { credit: "person", workshop: "event", update: "person", thanks: "person", revisit: "event", show: "open_call", study: "person" }[spawn];
+  const pool = fromResearch(researchFor(get().profile.goal));
+  const t = pool.find((x) => x.researched.kind === want) || pool[0];
+  return t ? build(t) : null;
 }
 
 export function questFromText(title, kind = "explore") {
