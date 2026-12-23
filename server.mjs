@@ -329,8 +329,14 @@ const srv = http
         if (!ai || !key) return json({ calendars: [], error: ai ? "no-city" : "no-ai" });
         if (remaining < 2) return json({ calendars: [], error: "busy" });
         remaining -= 2;
-        const list = await discoverCalendars({ city: body.city, check: icalFeed });
-        if (list.length) calCache.set(key, { at: Date.now(), list });
+        let list = [];
+        try {
+          list = await discoverCalendars({ city: body.city, check: icalFeed });
+        } catch (e) {
+          return json({ calendars: [], error: "ai", detail: String(e?.message || e).slice(0, 200) });
+        }
+        // Remember an empty answer too, so the app doesn't ask again on every screen.
+        calCache.set(key, { at: list.length ? Date.now() : Date.now() - 6 * 864e5, list });
         return json({ calendars: list });
       }
       // City suggestions while typing (Photon, OpenStreetMap data, no key).
@@ -422,7 +428,9 @@ const srv = http
       const content = await readFile(file);
       res.setHeader("Content-Type", mime);
       res.end(content);
-    } catch {
+    } catch (e) {
+      // Say what broke in the terminal (API routes only; missing static files are normal).
+      if (req.url.startsWith("/api/") && e?.message) console.error("[GYST] " + req.url.split("?")[0] + ": " + e.message);
       res.writeHead(400);
       res.end("Request unavailable");
     }

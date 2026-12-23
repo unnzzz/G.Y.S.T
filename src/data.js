@@ -161,7 +161,10 @@ async function discoverCalendars({ force = false, profile } = {}) {
       s.profile.calFound = { city: city.toLowerCase(), at: Date.now(), n: calendars.length };
     });
     if (calendars.length) window.dispatchEvent(new CustomEvent("gyst:research", { detail: { done: true } }));
-  } catch {}
+  } catch {
+    // Failed: try again in an hour, not on every redraw.
+    set((s) => void (s.profile.calFound = { city: city.toLowerCase(), at: Date.now() - 864e5 + 3600e3, n: 0 }));
+  }
 }
 
 // ---------- Clover's daily question, written for this goal ----------
