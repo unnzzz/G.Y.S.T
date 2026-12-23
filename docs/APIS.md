@@ -140,7 +140,7 @@ LinkedIn has no public connections or messages API; sign-in only returns your ow
 |---|---|---|
 | `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default `gemini-3.5-flash`; `GYST_AI=gemini` to prefer it over Claude) | Clover's brain, the quest scout with Google Search grounding, Snap a flyer, and city ecosystem maps | Free tier, then paid |
 | `GOOGLE_PLACES_KEY` | Studios, rental houses, run clubs and cafés with website and phone | Monthly free credit |
-| `APIFY_TOKEN` (optional `APIFY_EVENTS_ACTOR`) | Eventbrite, Meetup and Luma listings for your city | Free monthly credit |
+| `APIFY_TOKEN` (optional `APIFY_EVENTS_ACTOR`, `APIFY_FACEBOOK=off`) | Eventbrite, Meetup and Luma listings, plus public Facebook events, for your city. One token runs both scrapers. | $5 free monthly credit, then pay per event |
 | `VIMEO_TOKEN` | People who just posted a short or a reel | Free |
 | `TAVILY_KEY` | Niche conferences, Discords and open calls no feed lists | Free tier |
 | `APOLLO_KEY` | Licensed people search with work emails | Paid |

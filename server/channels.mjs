@@ -673,7 +673,7 @@ const apify = {
     const items = await getJSON(f, `https://api.apify.com/v2/acts/${encodeURIComponent(actor)}/run-sync-get-dataset-items?token=${encodeURIComponent(process.env.APIFY_TOKEN)}&timeout=120&maxItems=30`, {
       method: "POST",
       headers: { ...UA, "Content-Type": "application/json" },
-      body: JSON.stringify({ location: q.city, city: q.city, keyword: q1(q), query: q1(q), sources: ["eventbrite", "luma", "meetup"], platforms: ["eventbrite", "luma", "meetup"], maxItems: 30 }),
+      body: JSON.stringify({ location: q.city, city: q.city, keyword: q1(q), query: q1(q), sources: ["eventbrite", "luma", "meetup"], platforms: ["eventbrite", "luma", "meetup"], maxResultsPerSource: 30, maxItems: 30 }),
       signal: T(130000),
     });
     return (items || []).map((e) => ({
@@ -686,6 +686,36 @@ const apify = {
       sourceName: e.source || e.platform || "Apify",
       domains: [q.domain],
     }));
+  },
+};
+// Public Facebook events (Apify's own actor). Uses the same APIFY_TOKEN.
+const apifyFacebook = {
+  id: "apify_facebook",
+  label: "Facebook events (via Apify)",
+  kind: "events",
+  key: "APIFY_TOKEN",
+  about: "Public Facebook events for your field and city, with date, venue, host and ticket link.",
+  async run(q, f) {
+    if (!q.city || process.env.APIFY_FACEBOOK === "off") return [];
+    const items = await getJSON(f, `https://api.apify.com/v2/acts/apify~facebook-events-scraper/run-sync-get-dataset-items?token=${encodeURIComponent(process.env.APIFY_TOKEN)}&timeout=120`, {
+      method: "POST",
+      headers: { ...UA, "Content-Type": "application/json" },
+      body: JSON.stringify({ searchQueries: [`${q1(q)} ${q.city}`], maxEvents: 20 }),
+      signal: T(130000),
+    });
+    return (items || [])
+      .filter((e) => !e.isPast && !e.isCanceled && e.utcStartDate)
+      .map((e) => ({
+        type: "event",
+        title: e.name,
+        url: https(e.url),
+        date: e.utcStartDate,
+        place: e.isOnline ? "Online" : [e.location?.name, e.location?.streetAddress, e.location?.city].filter(Boolean).join(", ") || q.city,
+        ticketUrl: https(e.ticketsInfo?.buyUrl) || null,
+        priceText: e.paidContent ? "Paid" : null,
+        sourceName: "Facebook",
+        domains: [q.domain],
+      }));
   },
 };
 const legistar = {
@@ -829,7 +859,7 @@ const tavily = {
   },
 };
 
-export const CHANNELS = [osm, places, github, bluesky, mastodon, orcid, openalex, crossref, arxiv, wikidata, stackoverflow, devto, openlibrary, musicbrainz, tmdbPeople, vimeo, hnPeople, youtube, apollo, pdl, devpost, hnJobs, reddit, tavily, seatgeek, predicthq, apify, legistar];
+export const CHANNELS = [osm, places, github, bluesky, mastodon, orcid, openalex, crossref, arxiv, wikidata, stackoverflow, devto, openlibrary, musicbrainz, tmdbPeople, vimeo, hnPeople, youtube, apollo, pdl, devpost, hnJobs, reddit, tavily, seatgeek, predicthq, apify, apifyFacebook, legistar];
 
 // Channels covered elsewhere, listed so the app can show the full picture.
 export const OTHER_CHANNELS = [
