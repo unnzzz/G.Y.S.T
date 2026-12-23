@@ -15,7 +15,7 @@ async function hunterDomain(domain) {
   const key = process.env.HUNTER_KEY;
   if (!key || !domain) return [];
   const u = new URL("https://api.hunter.io/v2/domain-search");
-  u.search = new URLSearchParams({ domain, type: "personal", limit: "10", api_key: key });
+  u.search = new URLSearchParams({ domain, type: "personal", limit: "3", api_key: key });
   try {
     const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
     const j = await r.json();
@@ -35,6 +35,7 @@ export async function contactsFor({ domain = "general", city = "", goal = "" }) 
   const places = (await search("places", { domain, city, radius: 15 }).catch(() => ({ items: [] }))).items || [];
   const orgs = places.filter((p) => p.site || p.email).slice(0, 8);
   const out = [];
+  let hunterBudget = 4;
   await Promise.all(
     orgs.map(async (o) => {
       const found = [];
@@ -44,7 +45,9 @@ export async function contactsFor({ domain = "general", city = "", goal = "" }) 
           // Named people first; shared inboxes only if they're for programs, events or artists.
           if (c.name || SHARED_OK.test(c.email)) found.push({ email: c.email, name: c.name || "", role: c.role || "", page: c.sourceUrl || o.site, source: "their website" });
         }
-        found.push(...(await hunterDomain(host(o.site))));
+        // Hunter only when the site itself names nobody, and for at most 4 places a run: each email
+        // Hunter returns costs a credit, and the free plan has 50 a month.
+        if (!found.some((c) => c.name) && hunterBudget-- > 0) found.push(...(await hunterDomain(host(o.site))));
       }
       if (!found.length && o.email && SHARED_OK.test(o.email)) found.push({ email: o.email, name: "", role: "", page: o.sourceUrl, source: "OpenStreetMap" });
       const seen = new Set();
