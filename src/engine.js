@@ -903,7 +903,15 @@ const fmt = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, {
 const daysTo = (iso) => Math.round((new Date(iso + "T12:00:00") - new Date(today() + "T12:00:00")) / 86400000);
 const t12 = (t) => (t ? String(t).replace(/:00(?=\s*[ap]m)/i, "") : "");
 // Steps for going to an event: get in, get there, meet two people and save them.
-export function goSteps({ name, date, time, address, organizer, ticket = true, priceText }) {
+export function goSteps({ name, date, time, address, organizer, ticket = true, priceText, online = false }) {
+  // Virtual events: join on time, camera on, say something in the chat, follow up with one person.
+  if (online)
+    return [
+      ticket ? `${/^free$/i.test(priceText || "") || !priceText ? "Register" : "Get your ticket (" + priceText + ")"} if you haven't yet` : null,
+      `Join ${time ? "at " + t12(time) + " (check the time zone)" : "on time"}, camera on if you can`,
+      "Ask one question or say something real in the chat, with your name and what you do",
+      organizer ? `Afterwards, send ${organizer} a two-line thank-you` : "Afterwards, connect with one person from the chat and save them in People",
+    ].filter(Boolean);
   return [
     ticket ? `${/^free$/i.test(priceText || "") ? "RSVP" : "Get your ticket"}${priceText && !/^free$/i.test(priceText) ? " (" + priceText + ")" : ""} if you haven't yet` : null,
     `Be there ${time ? "by " + t12(time) : "on time"}${address ? "" : " (address on the event page)"}`,
@@ -912,9 +920,9 @@ export function goSteps({ name, date, time, address, organizer, ticket = true, p
   ].filter(Boolean);
 }
 // An event more than two days out is two quests: register today, go on the day.
-function eventPair(base, { name, date, time, priceText, organizer, address }) {
+function eventPair(base, { name, date, time, priceText, organizer, address, online = false }) {
   const n = daysTo(date);
-  const go = { ...base, title: `Go to ${name}`, steps: goSteps({ name, date, time, address, organizer, priceText, ticket: n <= 2 }), date, diff: base.diff };
+  const go = { ...base, title: `${online ? "Join" : "Go to"} ${name}${online ? " (online)" : ""}`, steps: goSteps({ name, date, time, address, organizer, priceText, ticket: n <= 2, online }), date, diff: base.diff };
   if (n <= 2) return [go];
   const reg = {
     ...base,
@@ -926,7 +934,7 @@ function eventPair(base, { name, date, time, priceText, organizer, address }) {
     steps: [
       `${/^free$/i.test(priceText || "") || !priceText ? "RSVP" : "Buy a ticket" + (priceText ? " (" + priceText + ")" : "")} on the event page`,
       `Add ${fmt(date)}${time ? " " + t12(time) : ""} to your calendar (button below)`,
-      "Ask one friend or classmate to come with you",
+      online ? "Note one question you'd like to ask" : "Ask one friend or classmate to come with you",
     ],
     date: null,
     eventDate: date,
@@ -993,7 +1001,7 @@ export function fromResearch(items = []) {
         channelId: ["community", "event", "place"].includes(x.kind) ? "r:" + x.url : null,
         domains: null,
       };
-      if (x.date && x.kind === "event") return eventPair(base, { name: x.name, date: x.date, time: x.time, priceText: x.price, organizer: x.org, address: base.address });
+      if (x.date && x.kind === "event") return eventPair(base, { name: x.name, date: x.date, time: x.time, priceText: x.price, organizer: x.org, address: base.address, online: /online|virtual|zoom|webinar|livestream/i.test(x.place || "") });
       if (x.date) base.date = x.date;
       return [base];
     });

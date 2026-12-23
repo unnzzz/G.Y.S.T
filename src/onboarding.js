@@ -457,7 +457,7 @@ const VIEWS = {
   <div class="ob dealStep">
     <div class="obSay"><div class="obClover">${cloverSVG("wow", 58)}</div><p class="bubble" aria-live="polite"></p></div>
     <h2 class="dealH">Your first <em>deal</em></h2>
-    <div class="table" aria-live="polite"><div class="deck">${[0, 1, 2].map(() => `<i></i>`).join("")}</div></div>
+    <div class="table" aria-live="polite"><div class="deck">${[0, 1, 2, 3, 4].map(() => `<i></i>`).join("")}</div></div>
     <p class="sub center tapHint">Tap each card to flip it.</p>
     <div class="commit" hidden>
       <h3 class="mini">When should I deal tomorrow's cards?</h3>
@@ -968,9 +968,9 @@ const WIRE = {
           const r = c.getBoundingClientRect();
           if (c.dataset.diff === "wild")
             confetti(r.left + r.width / 2, r.top + 40, 18);
-          if (flipped === 3) {
+          if (flipped === dealt.length) {
             $(".tapHint", w).textContent =
-              "Easy, stretch, wild. Do one and it counts.";
+              `${dealt.length} quests across your goals. Do any one and it counts.`;
             $(".commit", w).hidden = false;
             $(".next", w).disabled = false;
             say(
@@ -1000,7 +1000,7 @@ function cardBack(q, k) {
   ];
   return `<div class="flip d-${q.diff}" data-diff="${q.diff}" style="--k:${k}" role="button" tabindex="0" aria-label="Flip ${label} card"><span class="flipIn">
     <span class="face back"><span class="logoMark">${cloverSVG("happy", 40)}</span><span class="bk">${label}</span></span>
-    <span class="face front"><span class="rar">${label} · ${q.min} min</span><img src="./${["pearl", "loop", "twist"][k]}.webp" alt="" class="orb"><b>${esc(q.title)}</b></span>
+    <span class="face front"><span class="rar">${label} · ${q.min} min</span><img src="./${{ easy: "pearl", stretch: "loop", wild: "twist" }[q.diff] || "pearl"}.webp" alt="" class="orb"><b>${esc(q.title)}</b></span>
   </span></div>`;
 }
 

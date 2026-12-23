@@ -5966,3 +5966,8 @@ body.night .chCard, body.night .fCard, body.night .chan { background: #2a1e45; }
 
 /* Offline */
 body.offline::before { content: "You're offline. Your quests still work; new ones arrive when you're back."; position: fixed; inset: 0 0 auto 0; z-index: 999; padding: calc(env(safe-area-inset-top) + 6px) 14px 6px; background: var(--ink); color: #fff; font-size: 13px; text-align: center; }
+
+/* First deal: up to five cards, wrapping to a second row */
+.table:has(.flip:nth-child(4)) { flex-wrap: wrap; row-gap: 14px; }
+.table .flip:nth-child(4) { --tilt: -2deg; }
+.table .flip:nth-child(5) { --tilt: 3deg; }

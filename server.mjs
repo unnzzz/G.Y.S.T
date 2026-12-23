@@ -188,6 +188,8 @@ const cityCache = new Map();
 const STATES = { alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co", connecticut: "ct", delaware: "de", florida: "fl", georgia: "ga", hawaii: "hi", idaho: "id", illinois: "il", indiana: "in", iowa: "ia", kansas: "ks", kentucky: "ky", louisiana: "la", maine: "me", maryland: "md", massachusetts: "ma", michigan: "mi", minnesota: "mn", mississippi: "ms", missouri: "mo", montana: "mt", nebraska: "ne", nevada: "nv", "new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny", "north carolina": "nc", "north dakota": "nd", ohio: "oh", oklahoma: "ok", oregon: "or", pennsylvania: "pa", "rhode island": "ri", "south carolina": "sc", "south dakota": "sd", tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va", washington: "wa", "west virginia": "wv", wisconsin: "wi", wyoming: "wy" };
 function nearby(x, city = "") {
   const where = [x.address, x.place, x.city, x.location].filter(Boolean).join(" ");
+  // Virtual events are fine from anywhere: only in-person things have to be near you.
+  if (/\b(online|virtual|webinar|livestream|live stream|zoom|remote|discord stage|twitch)\b/i.test(`${x.title || ""} ${x.description || ""} ${x.type || ""}`)) return true;
   if (!where || /online|virtual|remote|zoom|anywhere/i.test(where) || x.type === "online" || x.type === "job" || x.type === "grant") return true;
   const c = city.toLowerCase();
   if (!c) return true;
