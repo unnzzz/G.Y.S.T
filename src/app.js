@@ -278,6 +278,8 @@ function emptyDeal() {
       ? `Clover is researching real grants, events, groups and people for “${goal}”. This takes about a minute.`
       : st === "no-ai"
         ? `Clover needs a Gemini or Claude key on the server to research “${goal}”. Until then, add people you know in People, or snap a flyer.`
+        : /quota|limit/i.test(researchError())
+          ? `Clover's Gemini key has hit Google's usage limit, so it can't research “${goal}” right now. The free tier allows very few requests a day and doesn't include web search for newer models: turn on billing in Google AI Studio to fix it.`
         : st === "ai-error"
           ? `Clover's AI returned an error while researching “${goal}”: ${esc(researchError().replace(/^ai:\s*/, "").slice(0, 160))}. Check Settings → Connections → Test Clover's AI.`
         : st === "error"

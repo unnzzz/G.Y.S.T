@@ -117,15 +117,18 @@ const clean = (o) =>
   );
 
 // The last AI error, so the app can say exactly what's wrong instead of failing quietly.
-export const aiHealth = { ok: null, error: "", at: 0 };
+export const aiHealth = { ok: null, error: "", at: 0, quotaUntil: 0 };
+const isQuota = (m) => /quota|RESOURCE_EXHAUSTED|rate limit|\b429\b/i.test(m);
 export async function structured(args) {
+  // Out of Gemini quota: fail at once for a few minutes instead of waiting on every call.
+  if (aiHealth.quotaUntil > Date.now()) throw Error("quota: Gemini's usage limit is used up. Turn on billing in Google AI Studio, or wait for it to reset.");
   try {
     const out = await structuredRaw(args);
     Object.assign(aiHealth, { ok: true, error: "", at: Date.now() });
     return out;
   } catch (e) {
-    const msg = String(e?.message || e).slice(0, 300);
-    Object.assign(aiHealth, { ok: false, error: msg, at: Date.now() });
+    const msg = String(e?.message || e).slice(0, 600);
+    Object.assign(aiHealth, { ok: false, error: msg, at: Date.now(), ...(isQuota(msg) ? { quotaUntil: Date.now() + 5 * 60e3 } : {}) });
     console.error("[GYST AI error]", msg);
     throw e;
   }
@@ -605,6 +608,7 @@ export async function ecosystem({ goal = "", city = "" }) {
 // search results, and the page is then opened to confirm the name (and date) are on it.
 // The app deals quests only from these, plus live feeds and the user's own people.
 async function webResearch(system, prompt, city, maxUses = 20, parts = null) {
+  if (aiHealth.quotaUntil > Date.now()) throw Error("quota: Gemini's usage limit is used up.");
   if (useGemini()) {
     // One huge grounded search often runs past the time limit, so Gemini gets three focused
     // searches in parallel; whatever comes back is used even if one of them fails.
@@ -613,6 +617,7 @@ async function webResearch(system, prompt, city, maxUses = 20, parts = null) {
     const ok = res.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
     if (!ok.length) {
       const err = res.find((r) => r.status === "rejected");
+      if (err && isQuota(String(err.reason?.message || ""))) Object.assign(aiHealth, { ok: false, error: String(err.reason.message).slice(0, 600), at: Date.now(), quotaUntil: Date.now() + 5 * 60e3 });
       if (err) throw err.reason;
       return null;
     }

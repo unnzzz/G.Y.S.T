@@ -62,6 +62,7 @@ export async function geminiStructured({ system, messages, schema, maxTokens = 2
 
 // Google Search grounding. Returns the notes and the real page URLs behind them.
 export async function geminiSearch({ system, prompt, timeoutMs = 150000 }) {
+  // Search grounding counts against the same quota; skip it while the quota is used up.
   const j = await call({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: `${prompt}\n\nFor every specific you report, write the exact https URL of the page it came from.` }] }],
