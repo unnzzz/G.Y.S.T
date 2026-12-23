@@ -824,9 +824,12 @@ export function deal(opps = [], { reroll = null, day = null, seed: seedIn = null
   const picked = [];
   const rank = (list) => list.map((t) => [score(t, { seed, domain: gd }), t]).sort((a, b) => b[0] - a[0]);
   // Every day: one niche find (easy), one real person to write to (stretch), one opportunity (wild).
+  // Love goals: exposure only. The "person" slot becomes a social plan (bring a friend, say yes to an invite).
+  const love = gd === "love";
+  if (love) for (let i = pool.length - 1; i >= 0; i--) if (pool[i].person || pool[i].personId || pool[i].kind === "ask") pool.splice(i, 1);
   const want = {
     easy: (t) => t.niche || t.kind === "show_up" || t.kind === "explore",
-    stretch: (t) => !!(t.person?.email || t.personId || t.organizer?.email),
+    stretch: love ? (t) => t.kind === "show_up" || t.researched?.kind === "community" : (t) => !!(t.person?.email || t.personId || t.organizer?.email),
     wild: (t) => t.kind === "apply" || !!t.date,
   };
   for (const diff of ["easy", "stretch", "wild"]) {

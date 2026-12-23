@@ -122,7 +122,8 @@ export async function syncGoogle(onStep = () => {}) {
   set((s) => {
     for (const f of found.values()) {
       const text = [f.role, f.org, ...f.events].join(" ");
-      const inField = !!text.trim() && detect(text).domain === domain;
+      // Love isn't a field: nobody you know gets tagged or suggested because of a love goal.
+      const inField = domain !== "love" && !!text.trim() && detect(text).domain === domain;
       const where = f.events[0] ? `Met at “${f.events[0].slice(0, 60)}”` : [...f.sources][0];
       const p = s.people.find((x) => x.email && x.email.toLowerCase() === f.email);
       if (p) {
