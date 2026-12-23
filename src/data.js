@@ -140,6 +140,40 @@ export function researchState(goal = get().profile.goal) {
   if (r.error) return "error";
   return r.items.length ? "ready" : "empty";
 }
+// A person (or a programs inbox) from a local place's website, shaped like a research item so it
+// becomes an "Email …" quest with a ready draft.
+function contactItem(c, goal, p) {
+  const first = c.name ? c.name.split(" ")[0] : "";
+  const role = c.role && c.role !== "Shared inbox" ? c.role : c.name ? "" : "programs team";
+  const kind = String(c.orgKind || "").toLowerCase();
+  const ask = /(gallery|museum|arts|studio)/.test(kind) || /curat|gallery|artistic/i.test(c.role || "")
+    ? "how you find local people to show or work with, and whether there's a way for me to get involved"
+    : /(school|college|university|education)/.test(kind) || /education/i.test(c.role || "")
+      ? "which classes, workshops or programs you'd point someone like me to"
+      : /event|program|community|volunteer/i.test(c.role || "") || !c.name
+        ? "whether you need help at upcoming events, and how people like me usually get involved"
+        : "what you'd suggest for someone at my stage, and whether there's a way to help out";
+  const goalLc = goal.replace(/^./, (x) => x.toLowerCase());
+  return {
+    kind: "person",
+    name: c.name || c.org,
+    org: c.org,
+    role: role ? `${role}${c.name ? ` at ${c.org}` : ""}` : `at ${c.org}`,
+    what: `${c.name ? `${c.name} works at ${c.org}` : `${c.org}'s ${role}`}${c.address ? ` (${c.address.split(",")[0]})` : ""}, a ${(c.orgKind || "place").replace(/_/g, " ")} near you. Email from ${c.source}.`,
+    outcome: "a local contact who can point you to the right people and rooms",
+    url: c.page || c.orgUrl,
+    sourceUrl: c.page || c.orgUrl,
+    email: c.email,
+    place: c.address || "",
+    draft: `Hi${first ? " " + first : ""},\n\nI'm {name}, based in ${p.city || "the area"}. I'm working on ${goalLc} and came across ${c.org}. I'd love to know ${ask}.\n\nThank you,\n{name}`,
+    niche: true,
+    relevance: 8,
+    because: "",
+    verified: true,
+    local: true,
+  };
+}
+
 export async function startResearch({ force = false, profile = null, only = null } = {}) {
   const p = profile || get().profile;
   const jobs = goalsOf(p).filter((g) => !only || g === only).map(async (goal) => {
@@ -149,6 +183,12 @@ export async function startResearch({ force = false, profile = null, only = null
     running.add(key);
     window.dispatchEvent(new CustomEvent("gyst:research"));
     const seeds = seedItems(goal, p.city || "");
+    const dom = (p.goals || []).find((x) => x.text === goal)?.domain || p.domain || "general";
+    // Real people to write to from local places' own websites. Works without the AI.
+    const nearP = fetch(apiBase() + `/api/people-near?domain=${encodeURIComponent(dom)}&city=${encodeURIComponent(p.city || "")}&goal=${encodeURIComponent(goal)}`, { signal: AbortSignal.timeout(90000) })
+      .then((r) => r.json())
+      .then((j) => (j.items || []).map((c) => contactItem(c, goal, p)))
+      .catch(() => []);
     let items = [], error = null;
     try {
       const r = await fetch(apiBase() + "/api/research", {
@@ -163,8 +203,10 @@ export async function startResearch({ force = false, profile = null, only = null
     } catch {
       error = "offline";
     }
+    const near = await nearP;
     const names = new Set(items.map((x) => x.name.toLowerCase()));
-    const all = [...items, ...seeds.filter((x) => !names.has(x.name.toLowerCase()))];
+    const emails = new Set(items.map((x) => x.email).filter(Boolean));
+    const all = [...items, ...near.filter((x) => !emails.has(x.email) && !names.has(x.name.toLowerCase())), ...seeds.filter((x) => !names.has(x.name.toLowerCase()))];
     set((s) => {
       (s.research ||= {})[key] = { at: Date.now(), items: all, error: all.length ? null : error };
     });

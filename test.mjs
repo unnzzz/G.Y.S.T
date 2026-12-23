@@ -54,6 +54,8 @@ await page.route("**/api/images*", (r) =>
   }),
 );
 // Clover's AI isn't reachable here, so its manifestation statements are stubbed.
+// A local film place's website lists its programs director: that becomes an email quest.
+await page.route("**/api/people-near*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ type: "contact", email: "rosa@examplefilmhouse.org", name: "Rosa Lin", role: "Programs Director", page: "https://examplefilmhouse.org/staff", source: "their website", org: "Example Film House", orgKind: "cinema", orgUrl: "https://examplefilmhouse.org", address: "1 Main St, Ann Arbor", domains: ["film"] }] }) }));
 await page.route("**/api/manifest", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ goals: [{ goal: "Become a film director", statements: ["I am a director whose stories make strangers feel seen.", "I finish what I start, one scene at a time.", "I walk into rooms full of filmmakers and feel at home."] }], words: ["Seen", "Brave work", "Home"] }) }));
 await page.goto(BASE + "/");
 await page.evaluate(() => localStorage.clear());
@@ -149,6 +151,9 @@ if (errors.length) console.log(errors);
 const nCards = await page.locator(".qcard").count();
 assert.equal(await page.locator(".qcard", { hasText: /pick one person to write to|Letterboxd/i }).count(), 0, "no quests that lead nowhere");
 assert.ok(nCards >= 4 && nCards <= 5, "4 or 5 quests a day: " + nCards);
+// Every day has a contact quest with a real email and a draft.
+const allQuests = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("gyst.v2")); return (s.deals[Object.keys(s.deals).sort().find((d) => d >= new Date().toISOString().slice(0, 10))] || []).map((id) => s.quests[id]); });
+assert.ok(allQuests.some((q) => (q.person?.email || q.organizer?.email) && q.draft), "a contact quest with an email: " + allQuests.map((q) => q.title).join(" | "));
 await shot("today");
 if (SHOTS)
   await page.screenshot({

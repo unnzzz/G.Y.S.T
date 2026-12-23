@@ -1,6 +1,7 @@
 import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
+import { contactsFor } from "./server/contacts.mjs";
 import { imageSearch } from "./server/images.mjs";
 import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou, relevantItems, selfTest, aiHealth, manifestations } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
@@ -305,6 +306,11 @@ const srv = http
         counts.set("i" + ip, n);
         if (n > 60) return json({ items: [], error: "slow down" });
         return json(await imageSearch(url.searchParams.get("q") || ""));
+      }
+      // People to write to near you, from the websites of local places in your field (no AI needed).
+      if (pathname === "/api/people-near") {
+        const q = { domain: (url.searchParams.get("domain") || "general").slice(0, 20), city: (url.searchParams.get("city") || "").slice(0, 80), goal: (url.searchParams.get("goal") || "").slice(0, 200) };
+        return json({ items: await contactsFor(q).catch(() => []) });
       }
       if (pathname === "/api/contacts") {
         const ip = req.socket.remoteAddress;
