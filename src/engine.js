@@ -909,7 +909,7 @@ function eventPair(base, { name, date, time, priceText, organizer, address }) {
 export function fromResearch(items = []) {
   const now = today();
   return items
-    .filter((x) => x.url && !(x.deadline && x.deadline < now) && !(x.date && x.date < now && x.kind !== "wanted") && (x.relevance ?? 10) >= 6)
+    .filter((x) => x.url && !(x.deadline && x.deadline < now) && !(x.date && x.date < now && x.kind !== "wanted") && (x.relevance ?? 10) >= 7)
     .flatMap((x) => {
       const kind = R_KIND[x.kind] || "explore";
       const due = x.deadline ? `Deadline ${fmt(x.deadline)}.` : "";

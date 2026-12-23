@@ -2,7 +2,7 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou, relevantItems } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
 import { setupMatch, matchRoute } from "./server/match.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
@@ -211,7 +211,11 @@ http
         // Library, museum and university calendars: on-goal listings rank as fit, the rest as novelty ("explore").
         const kws = keywordsFor(q.domain).map((k) => k.toLowerCase());
         const local = cals.flat().map(({ text, tags, ...e }) => ({ ...e, domains: kws.some((k) => (e.title + " " + tags + " " + text).toLowerCase().includes(k)) ? [q.domain] : ["explore"] }));
-        const items = [...campusFor(events(), q), ...jobsFor(Date.now() - received < 86400000 ? jobs : [], q), ...tm, ...more, ...gr, ...online, ...local.filter((e) => e.domains[0] !== "explore"), ...local.filter((e) => e.domains[0] === "explore").slice(0, 8)];
+        const all = [...campusFor(events(), q), ...jobsFor(Date.now() - received < 86400000 ? jobs : [], q), ...tm, ...more, ...gr, ...online, ...local.filter((e) => e.domains[0] !== "explore")];
+        // Only items that really fit the goal become quests. With AI: scored against the goals.
+        // Without AI (or if scoring fails): only items whose title names the field.
+        let items = ai && q.goal ? await relevantItems(all, q.goal) : null;
+        if (!items) items = all.filter((x) => kws.some((k) => String(x.title || "").toLowerCase().includes(k)) && x.domains?.[0] !== "explore");
         return json({ items });
       }
       if (pathname === "/api/channels") return json({ channels: channelStatus() });

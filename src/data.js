@@ -18,14 +18,16 @@ export async function loadOpportunities(
   }));
   const key = [goal, domain, city, JSON.stringify(feeds)].join("|");
   if (cache?.key === key && Date.now() - cache.at < 3600000) return cache.items;
+  // Every active goal, so items are judged against what the person actually wants.
+  const allGoals = [...new Set([goal, ...(p.goals || []).filter((g) => g.on !== false).map((g) => g.text)].filter(Boolean))].slice(0, 4).join(" | ");
   const q = new URLSearchParams({
-    goal: goal || "",
+    goal: allGoals,
     domain: domain || "",
     city: city || "",
     feeds: JSON.stringify(feeds),
   });
   const r = await fetch(apiBase() + "/api/opportunities?" + q, {
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(40000),
   });
   if (!r.ok) return [];
   const items = (await r.json()).items || [];

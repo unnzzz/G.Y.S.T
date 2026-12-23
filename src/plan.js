@@ -19,6 +19,7 @@ export function isRest(day, s = get()) {
 
 const signature = (s) =>
   [
+    "relevance-v2", // bump to re-check every planned day after a rules change
     s.ledger.length,
     s.people.length,
     Object.values(s.quests).filter((q) => q.status !== "open").length,
@@ -45,6 +46,25 @@ export async function ensurePlan({ force = false } = {}) {
   const opps = await loadOpportunities().catch(() => []);
   set((s) => {
     const isAuto = (q) => q && q.auto && q.status === "open" && !q.manual;
+    // A feed quest that no longer passes the relevance check is taken off every day it's on,
+    // as long as you haven't started it. Wrong quests are worse than fewer quests.
+    const live = new Set(opps.map((o) => o.url).filter(Boolean));
+    const fromFeed = (q) => q?.source && !q.researched && !q.match && !q.personId && q.url;
+    // Only when the feed answered: an empty answer (offline) must not wipe anything.
+    if (opps.length)
+      for (let i = 0; i < 30; i++) {
+        const key = dayKey(i);
+        const ids = s.deals[key] || [];
+        const drop = ids.filter((id) => isAuto(s.quests[id]) && fromFeed(s.quests[id]) && !live.has(s.quests[id].url));
+        if (!drop.length) continue;
+        s.deals[key] = ids.filter((id) => !drop.includes(id));
+        drop.forEach((id) => delete s.quests[id]);
+        if (i === 0 && s.deals[key].length) {
+          const have = new Set(s.deals[key].map((id) => s.quests[id]?.template));
+          const extra = deal(opps, { day: key, seed: hash(key + "refill"), avoid: have, goal: goalForDay(s.profile, 0) }).filter((q) => !have.has(q.template)).slice(0, Math.max(0, 5 - s.deals[key].length));
+          for (const q of extra) ((q.auto = true), (s.quests[q.id] = q), s.deals[key].push(q.id));
+        }
+      }
     // Which templates each day uses. A template can come back after a week, so 30 days never run dry.
     const byDay = Array.from({ length: 30 }, () => new Set());
     // Today keeps the cards you've seen, unless every one is an untouched generic card from before research.
