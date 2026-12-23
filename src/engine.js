@@ -706,7 +706,7 @@ export function fromOpportunities(items = []) {
         (o.type === "event"
           ? `${o.domains?.[0] === "explore" ? "Something outside your field, which is where unexpected luck lives. " : ""}${o.place ? o.place + ", " : ""}${fmtDate(o.date)}${o.price ? " · " + o.price : ""}. From ${o.sourceName || "a public calendar"}; verify details with the organiser.`
           : o.type === "online"
-            ? `${o.place || "Online"}${o.when ? " · " + o.when : ""}${o.price ? " · prizes " + o.price : ""}. From ${o.sourceName}. Teams form in the first days, which is how you meet people.`
+            ? `${o.place || "Online"}${o.when ? " · " + o.when : ""}${o.price ? " · prizes " + o.price : ""}. From ${o.sourceName}.${/hack|jam|sprint/i.test(o.title || "") ? " Teams form in the first days, which is how you meet people." : ""}`
             : `Live listing from ${o.sourceName || "a public feed"}${o.close ? ", closes " + fmtDate(o.close) : ""}.`),
       steps:
         o.type === "event"

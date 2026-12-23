@@ -104,6 +104,7 @@ export function researchState(goal = get().profile.goal) {
   const r = get().research?.[key];
   if (!r) return "none";
   if (r.error === "no-ai") return "no-ai";
+  if (/^ai:/.test(r.error || "")) return "ai-error";
   if (r.error) return "error";
   return r.items.length ? "ready" : "empty";
 }
@@ -121,12 +122,12 @@ export async function startResearch({ force = false, profile = null } = {}) {
       const r = await fetch(apiBase() + "/api/research", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: (p.answers || []).slice(0, 10), about: aboutForAI(), domain: (p.goals || []).find((x) => x.text === goal)?.domain || p.domain, desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 6) } }),
+        body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: answersFor(p, goal), about: aboutForAI(), domain: (p.goals || []).find((x) => x.text === goal)?.domain || p.domain, desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 6) } }),
         signal: AbortSignal.timeout(240000),
       });
       const j = await r.json();
       items = j.items || [];
-      error = j.error || null;
+      error = j.error ? (j.detail ? `${j.error}: ${j.detail}` : j.error) : null;
     } catch {
       error = "offline";
     }
@@ -203,4 +204,14 @@ export async function loadMeditation() {
     }
   } catch {}
   return null;
+}
+
+export const researchError = (goal = get().profile.goal) => get().research?.[researchKey(goal || "")]?.error || "";
+
+// The answers about this goal first (the follow-up questions are asked per goal), then the rest.
+function answersFor(p, goal) {
+  const words = new Set(String(goal).toLowerCase().match(/[a-z]{4,}/g) || []);
+  const fit = (a) => (String(a.goal || "").toLowerCase().match(/[a-z]{4,}/g) || []).some((w) => words.has(w));
+  const all = p.answers || [];
+  return [...all.filter(fit), ...all.filter((a) => !fit(a))].slice(0, 14);
 }

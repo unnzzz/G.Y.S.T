@@ -35,6 +35,8 @@ export function splitText(text = "") {
     .join("\n")
     .split(/(?<=[.!?])\s+|\n+|;\s*/)
     .flatMap((s) => s.split(SPLIT_AND))
+    // "…compatible with me, I want to start making art" is two goals.
+    .flatMap((s) => s.split(/,\s+(?=(?:and\s+)?(?:i\s+(?:also\s+|really\s+)?(?:want|wanna|need|hope|would like|'d like|would love|'d love|plan)\b|i'm\s+(?:trying|going|hoping)\b|my\s+(?:other\s+)?goal\b))/i))
     .map(tidy)
     .filter((s) => s.split(/\s+/).length >= 2 && VERB.test(s));
   const seen = new Set();

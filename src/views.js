@@ -1,3 +1,4 @@
+import { apiBase } from "./clover.js";
 // Garden (ledger), People constellation, Vision board, Profile, Weekly luck letter.
 import { scenarioChips, scenarioText, exportRolodex } from "./library.js";
 import { streak } from "./streaks.js";
@@ -427,6 +428,9 @@ export function openProfile(pane = "about") {
       <h3 class="setH">Every channel Clover searches</h3>
       <p class="setP">Where people, events and opportunities come from. Channels marked "Needs" switch on when that API key is added to the server.</p>
       ${channelsBlock()}
+      <h3 class="setH">Clover's AI</h3>
+      <p class="setP">Research, follow-up questions, goal splitting and relevance checks all use it. If quests look generic, test it here.</p>
+      <div class="gRow"><span class="gT"><b>Test Clover's AI</b><small id="aiTestMsg">Makes one tiny call and shows what comes back</small></span><button class="btn ghost" id="aiTest">Test</button></div>
       <h3 class="setH">Google</h3>
       <p class="setP">Contacts, the people you email (headers only, never the messages) and people from past meetings in your calendar. Clover spots who works in your field and who you've lost touch with. Registered events go straight into your calendar. Your Google sign-in stays on this device.</p>
       ${googleRow()}
@@ -551,6 +555,16 @@ export function openProfile(pane = "about") {
     clearOpportunityCache()
   );
   wireGoogle(el, () => rerender());
+  $("#aiTest", el) && ($("#aiTest", el).onclick = async () => {
+    const m = $("#aiTestMsg", el);
+    m.textContent = "Testing…";
+    try {
+      const r = await (await fetch(apiBase() + "/api/selftest", { signal: AbortSignal.timeout(30000) })).json();
+      m.textContent = r.ok ? `Working (${r.brain}, ${(r.ms / 1000).toFixed(1)}s)` : `Not working: ${r.error || "no answer"}`;
+    } catch {
+      m.textContent = "Couldn't reach GYST's server. Is it running (npm start)?";
+    }
+  });
   wireAboutMe(el, () => (close(), openProfile("about")));
   loadChannels(el);
   $("#trySample", el) &&

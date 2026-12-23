@@ -2,7 +2,7 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou, relevantItems } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou, relevantItems, selfTest, aiHealth } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
@@ -172,6 +172,22 @@ const counts = new Map();
 const researchCache = new Map();
 const calCache = new Map();
 const cityCache = new Map();
+// "Ann Arbor, Michigan, United States" → is this listing in the same city or state (or online)?
+const STATES = { alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co", connecticut: "ct", delaware: "de", florida: "fl", georgia: "ga", hawaii: "hi", idaho: "id", illinois: "il", indiana: "in", iowa: "ia", kansas: "ks", kentucky: "ky", louisiana: "la", maine: "me", maryland: "md", massachusetts: "ma", michigan: "mi", minnesota: "mn", mississippi: "ms", missouri: "mo", montana: "mt", nebraska: "ne", nevada: "nv", "new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny", "north carolina": "nc", "north dakota": "nd", ohio: "oh", oklahoma: "ok", oregon: "or", pennsylvania: "pa", "rhode island": "ri", "south carolina": "sc", "south dakota": "sd", tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va", washington: "wa", "west virginia": "wv", wisconsin: "wi", wyoming: "wy" };
+function nearby(x, city = "") {
+  const where = [x.address, x.place, x.city, x.location].filter(Boolean).join(" ");
+  if (!where || /online|virtual|remote|zoom|anywhere/i.test(where) || x.type === "online" || x.type === "job" || x.type === "grant") return true;
+  const c = city.toLowerCase();
+  if (!c) return true;
+  const town = c.split(",")[0].trim();
+  const stateName = Object.keys(STATES).find((s) => c.includes(s));
+  const abbr = stateName ? STATES[stateName] : (c.match(/,\s*([a-z]{2})\b/) || [])[1];
+  const w = where.toLowerCase();
+  return (town && w.includes(town)) || (stateName && w.includes(stateName)) || (abbr && new RegExp(`(,|\\s)${abbr}(\\b|\\s|,|$)`, "i").test(where));
+}
+// The words that carry a goal: "find someone to marry… make more art" → marry, compatible, art…
+const STOP = new Set("i me my to a an the and or but for of in on at with who is am are be want wanna need would like love find get make more start starting someone something some that this it into from about really just also very can will making doing going getting".split(" "));
+const goalWords = (g = "") => [...new Set(String(g).toLowerCase().match(/[a-z]{3,}/g) || [])].filter((w) => !STOP.has(w)).map((w) => w.replace(/(ing|ers|er|s)$/, "")).filter((w) => w.length >= 3);
 setInterval(() => counts.clear(), 60000).unref();
 http
   .createServer(async (req, res) => {
@@ -192,7 +208,8 @@ http
         res.writeHead(204);
         return res.end();
       }
-      if (pathname === "/api/status") return json({ community: true, ai, brain: aiName(), googleClientId: process.env.GOOGLE_CLIENT_ID || null });
+      if (pathname === "/api/selftest") return json(ai ? await selfTest() : { ok: false, error: "No GEMINI_API_KEY or ANTHROPIC_API_KEY in .env (start with npm start so .env is read)." });
+      if (pathname === "/api/status") return json({ community: true, ai, brain: aiName(), aiHealth, googleClientId: process.env.GOOGLE_CLIENT_ID || null });
       if (pathname === "/api/events") return json(events());
       if (pathname === "/api/jobs")
         return json(Date.now() - received < 86400000 ? jobs : []);
@@ -211,9 +228,15 @@ http
         const all = [...campusFor(events(), q), ...jobsFor(Date.now() - received < 86400000 ? jobs : [], q), ...tm, ...more, ...gr, ...online, ...local.filter((e) => e.domains[0] !== "explore")];
         // Only items that really fit the goal become quests. With AI: scored against the goals.
         // Without AI (or if scoring fails): only items whose title names the field.
-        let items = ai && q.goal ? await relevantItems(all, q.goal) : null;
-        if (!items) items = all.filter((x) => kws.some((k) => String(x.title || "").toLowerCase().includes(k)) && x.domains?.[0] !== "explore");
-        return json({ items });
+        // In-person things must be near you: a Boston course is no use in Ann Arbor.
+        const near = all.filter((x) => nearby(x, q.city));
+        let items = ai && q.goal ? await relevantItems(near, q.goal).catch(() => null) : null;
+        // If items couldn't be scored, keep only those whose title shares a real word with your goals.
+        if (!items) {
+          const words = goalWords(q.goal);
+          items = near.filter((x) => words.some((w) => new RegExp(`\\b${w}`, "i").test(String(x.title || ""))));
+        }
+        return json({ items, scored: !!(ai && q.goal && aiHealth.ok) });
       }
       if (pathname === "/api/channels") return json({ channels: channelStatus() });
       if (pathname === "/api/find") {
@@ -287,7 +310,13 @@ http
         if (!ai) return json({ items: [], error: "no-ai" });
         if (remaining < 3) return json({ items: [], error: "busy" });
         remaining -= 3;
-        const items = (await research({ goal: body.goal, city: body.city, profile: body.profile || {} })) || [];
+        let items = [];
+        try {
+          items = (await research({ goal: body.goal, city: body.city, profile: body.profile || {} })) || [];
+        } catch (e) {
+          remaining += 3;
+          return json({ items: [], error: "ai", detail: String(e?.message || e).slice(0, 300) });
+        }
         if (items.length) researchCache.set(key, { at: Date.now(), items });
         return json({ items, at: Date.now() });
       }

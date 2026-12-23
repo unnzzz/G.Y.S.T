@@ -47,7 +47,7 @@ import {
   reduced,
   native,
 } from "./ui.js";
-import { loadOpportunities, scheduleReminders, eveningNudge, loadDailyQuestion } from "./data.js";
+import { loadOpportunities, scheduleReminders, eveningNudge, loadDailyQuestion, researchError } from "./data.js";
 import { renderSpecifics, wireSpecifics, scoutQuest } from "./specifics.js";
 import { listenForShares } from "./inbox.js";
 import {
@@ -278,10 +278,12 @@ function emptyDeal() {
       ? `Clover is researching real grants, events, groups and people for “${goal}”. This takes about a minute.`
       : st === "no-ai"
         ? `Clover needs a Gemini or Claude key on the server to research “${goal}”. Until then, add people you know in People, or snap a flyer.`
+        : st === "ai-error"
+          ? `Clover's AI returned an error while researching “${goal}”: ${esc(researchError().replace(/^ai:\s*/, "").slice(0, 160))}. Check Settings → Connections → Test Clover's AI.`
         : st === "empty"
           ? `Clover couldn't find anything it could confirm for “${goal}” yet. Try adding your city or a more specific goal in Settings.`
           : `Getting your cards ready for “${goal}”.`;
-  return `<div class="dealing"><div class="deck"><i></i><i></i><i></i></div><p>${msg}</p>${st === "empty" || st === "error" ? `<button class="pill" id="reResearch">${icon("refresh")} Research again</button>` : ""}</div>`;
+  return `<div class="dealing"><div class="deck"><i></i><i></i><i></i></div><p>${msg}</p>${st === "empty" || st === "error" || st === "ai-error" ? `<button class="pill" id="reResearch">${icon("refresh")} Research again</button>` : ""}</div>`;
 }
 
 // Rest day: no quests. Streak-safe, and the only job is manifesting.

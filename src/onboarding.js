@@ -33,6 +33,7 @@ import {
 } from "./ui.js";
 import { loadOpportunities, scheduleReminders, startResearch, researchState } from "./data.js";
 import { readIntoAbout, aboutForAI } from "./about.js";
+import { splitText } from "./goals.js";
 import { networkRows, wireNetworks } from "./networks.js";
 
 const STEPS = ["hello", "name", "city", "goal", "ask", "goals", "deal"];
@@ -173,17 +174,23 @@ function applyGoals(gs, lead) {
   oppsPromise = loadOpportunities({ goal: d.goal, domain: d.domain, city: d.city }).catch(() => []);
 }
 
-// Without AI: questions that still help, worded around the goal.
-function fallbackQuestions(goal = "") {
-  const g = shortGoal(goal).replace(/^i (want|need|would like) to /i, "").toLowerCase();
-  return [
-    { q: `What have you already done toward "${g.slice(0, 50)}"?`, kind: "text", options: [] },
-    { q: "When do you want this by?", kind: "single", options: ["This month", "3 months", "6 months", "A year or more"] },
-    { q: "How much time can you give it each week?", kind: "single", options: ["Under 2 hours", "2 to 5 hours", "5 to 10 hours", "10 or more"] },
-    { q: "Budget for tickets, fees and gear?", kind: "single", options: ["Free only", "Up to $20", "Up to $100", "Flexible"] },
-    { q: "Who do you most want to meet?", kind: "text", options: [] },
-    { q: "What usually stops you?", kind: "multi", options: ["Ideas", "Making the thing", "Reaching out", "Following up", "Time", "Money"] },
-  ];
+// Without AI: the same kind of questions (picture it, where you are, what gets in the way, an
+// if-then plan, how ready you feel), asked about each goal found in what they wrote.
+function fallbackQuestions(text = "") {
+  const found = splitText(text).goals;
+  const goals = (found.length ? found : [shortGoal(text)]).slice(0, 4);
+  const per = goals.length > 2 ? 3 : 5;
+  return goals.flatMap((goal) => {
+    const g = goal.replace(/^i (want|need|would like) to /i, "");
+    const low = g.charAt(0).toLowerCase() + g.slice(1);
+    return [
+      { goal, q: `Imagine this goes really well. What does that look like for you?`, kind: "text", options: [] },
+      { goal, q: "What have you already done toward this, even small things?", kind: "text", options: [] },
+      { goal, q: "What usually gets in the way, if you're honest?", kind: "multi", options: ["Not knowing where to start", "What people might think", "Finding the time", "Waiting until it's perfect", "Losing steam", "Money"] },
+      { goal, q: "When that happens, what's one thing you could do instead?", kind: "text", options: [] },
+      { goal, q: "How ready do you feel right now?", kind: "single", options: ["Just curious", "Thinking about it", "Ready to start", "Already on it"] },
+    ].slice(0, per);
+  });
 }
 
 function render(dir = 1) {
@@ -335,11 +342,11 @@ const VIEWS = {
   ask: () =>
     frame(
       `
-    <h2>A few questions about this</h2>
-    <p class="sub">${d.vague ? "That's a big one. These help me narrow it down." : "Your answers decide which events, people and calls I go looking for."}</p>
+    <h2>${new Set((d.questions || []).map((q) => q.goal)).size > 1 ? "A few questions about each" : "Tell me a bit more"}</h2>
+    <p class="sub">${d.vague ? "That's a big one, so let's make it clearer together." : "Answer what you like and skip what you don't. The more I know, the better I can find things that fit you."}</p>
     <div class="askList">${(d.questions || [])
       .map(
-        (q, k) => `<section class="askQ" data-k="${k}"><h3>${esc(q.q)}</h3>
+        (q, k, all) => `${q.goal && (k === 0 || all[k - 1].goal !== q.goal) && new Set(all.map((x) => x.goal)).size > 1 ? `<h2 class="askGoal">${esc(q.goal)}</h2>` : ""}<section class="askQ" data-k="${k}"><h3>${esc(q.q)}</h3>
         ${q.options?.length ? `<div class="chips" data-kind="${q.kind}">${q.options.map((o) => `<button type="button" class="chip ${((d.answerMap || {})[k] || []).includes(o) ? "on" : ""}" data-o="${esc(o)}" aria-pressed="${((d.answerMap || {})[k] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
         <label class="field"><input data-free="${k}" maxlength="300" placeholder="${q.options?.length ? "Anything else? (optional)" : "Your answer"}" value="${esc((d.freeMap || {})[k] || "")}"></label></section>`,
       )
@@ -546,7 +553,7 @@ const WIRE = {
         try {
           const r = await fetch(apiBase() + "/api/followups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, about: aboutForAI() }), signal: AbortSignal.timeout(25000) });
           const j = await r.json();
-          if (j.questions?.length) ((d.questions = j.questions), (d.vague = j.vague));
+          if (j.questions?.length) ((d.questions = j.questions.slice(0, 24)), (d.vague = j.vague));
         } catch {}
       }
       if (!d.questions) d.questions = fallbackQuestions(d.desire);
@@ -591,7 +598,7 @@ const WIRE = {
         const u = /^https?:/.test(d.reel) ? d.reel : "https://" + d.reel;
         set((s) => void ((s.profile.about ||= { notes: "", summary: "", facts: [], links: [], files: [] }).links.some((l) => l.url === u) || s.profile.about.links.push({ label: "Reel", url: u })));
       }
-      d.answers = d.questions.map((q, k) => ({ q: q.q, a: [...(d.answerMap[k] || []), d.freeMap[k]].filter(Boolean).join("; ") })).filter((x) => x.a);
+      d.answers = d.questions.map((q, k) => ({ goal: q.goal || "", q: q.q, a: [...(d.answerMap[k] || []), d.freeMap[k]].filter(Boolean).join("; ") })).filter((x) => x.a);
       if (d.answers.some((x) => /\bfree only\b/i.test(x.a))) d.budget = "free";
       const btn = $(".next", w);
       btn.disabled = true;

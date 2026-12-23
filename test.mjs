@@ -85,10 +85,12 @@ await shot("goal");
 await next();
 await wait(1200);
 // Follow-up questions about the goal (fallback set without AI).
-assert.ok((await page.locator(".askQ").count()) >= 4);
-assert.match(await page.locator(".askQ").first().textContent(), /film director/i);
-await page.locator(".askQ").nth(3).locator('.chip[data-o="Free only"]').click();
-await page.locator(".askQ").first().locator("input").fill("Made two shorts");
+// Questions come per goal, in plain human words (picture it, where you are, what gets in the way).
+assert.ok((await page.locator(".askGoal").count()) >= 3, "questions grouped under each goal");
+assert.match(await page.locator(".askGoal").first().textContent(), /film director/i);
+assert.match(await page.locator(".askQ").first().textContent(), /goes really well/i);
+await page.locator(".askQ").nth(2).locator('.chip[data-o="Finding the time"]').click();
+await page.locator(".askQ").nth(1).locator("input").fill("Made two shorts");
 await shot("ask");
 await next();
 await wait(1200);
@@ -103,7 +105,7 @@ await page.locator(".goalCard").first().locator(".gLead").click();
 await next();
 await wait(3500);
 const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gyst.v2")).profile);
-assert.equal(saved.budget, "free");
+assert.ok(saved.answers.some((x) => x.goal && /film director/i.test(x.goal)), "answers keep their goal");
 assert.ok(saved.answers.some((x) => /two shorts/i.test(x.a)));
 assert.ok(!saved.questions && !saved.answerMap);
 await shot("deal-backs");
