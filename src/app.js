@@ -280,6 +280,8 @@ function emptyDeal() {
         ? `Clover needs a Gemini or Claude key on the server to research “${goal}”. Until then, add people you know in People, or snap a flyer.`
         : st === "ai-error"
           ? `Clover's AI returned an error while researching “${goal}”: ${esc(researchError().replace(/^ai:\s*/, "").slice(0, 160))}. Check Settings → Connections → Test Clover's AI.`
+        : st === "error"
+          ? `Research for “${goal}” didn't finish (${esc(researchError().slice(0, 80) || "it took too long")}). Clover tries again in 10 minutes, or you can try now.`
         : st === "empty"
           ? `Clover couldn't find anything it could confirm for “${goal}” yet. Try adding your city or a more specific goal in Settings.`
           : `Getting your cards ready for “${goal}”.`;
@@ -462,7 +464,9 @@ async function swap(id, silent = false) {
   const el = $(`.qcard[data-id="${id}"]`);
   el?.classList.add("flyout");
   const opps = await loadOpportunities().catch(() => []);
-  const [nq] = deal(opps, { reroll: q.diff });
+  // A swap stays on the same goal, so every goal keeps its quest.
+  const g = (get().profile.goals || []).find((x) => x.id === q.goalId) || null;
+  const [nq] = deal(opps, { reroll: q.diff, goal: g, avoid: new Set([q.id]) });
   if (!nq) return;
   set((s) => {
     s.quests[id].status = "swapped";

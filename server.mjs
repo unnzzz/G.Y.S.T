@@ -2,7 +2,7 @@ import { search, lookupPerson, channelStatus } from "./server/channels.mjs";
 import { eventFeed } from "./feeds.mjs";
 import { placeContacts } from "./server/placecontacts.mjs";
 import { imageSearch } from "./server/images.mjs";
-import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou, relevantItems, selfTest, aiHealth } from "./server/clover.mjs";
+import { cloverReply, breakdown, splitGoals, scout, aiEnabled, aiName, readFlyer, ecosystem, research, discoverCalendars, followUps, dailyQuestion, meditation, aboutYou, relevantItems, selfTest, aiHealth, manifestations } from "./server/clover.mjs";
 import { pageText } from "./server/verify.mjs";
 import { ticketmaster, grants, jobsFor, campusFor, tmdbSearch, keywordsFor } from "./server/sources.mjs";
 import { icalFeed, configuredFeeds, safeUrl } from "./server/ical.mjs";
@@ -189,7 +189,7 @@ function nearby(x, city = "") {
 const STOP = new Set("i me my to a an the and or but for of in on at with who is am are be want wanna need would like love find get make more start starting someone something some that this it into from about really just also very can will making doing going getting".split(" "));
 const goalWords = (g = "") => [...new Set(String(g).toLowerCase().match(/[a-z]{3,}/g) || [])].filter((w) => !STOP.has(w)).map((w) => w.replace(/(ing|ers|er|s)$/, "")).filter((w) => w.length >= 3);
 setInterval(() => counts.clear(), 60000).unref();
-http
+const srv = http
   .createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -363,12 +363,13 @@ http
         return json((await aboutYou(body)) || { error: "Couldn't read that" });
       }
       // Follow-up questions, the daily question and the guided meditation (small, fast AI calls).
-      if ((pathname === "/api/followups" || pathname === "/api/question" || pathname === "/api/meditation") && req.method === "POST") {
+      if ((pathname === "/api/followups" || pathname === "/api/question" || pathname === "/api/meditation" || pathname === "/api/manifest") && req.method === "POST") {
         if (!ai || remaining <= 0) return json({ error: ai ? "busy" : "no-ai" });
         remaining--;
         const body = JSON.parse((await readBody(req)) || "{}");
         if (pathname === "/api/followups") return json((await followUps(body)) || { questions: [] });
         if (pathname === "/api/question") return json((await dailyQuestion(body)) || {});
+        if (pathname === "/api/manifest") return json((await manifestations(body)) || {});
         return json((await meditation(body)) || {});
       }
       if (pathname === "/api/ecosystem" && req.method === "POST") {
@@ -427,3 +428,6 @@ http
     }
   })
   .listen(Number(process.env.PORT || 3000), "0.0.0.0");
+// Research can take a few minutes (three grounded searches, then structuring), so don't cut requests off at Node's 5-minute default.
+srv.requestTimeout = 600000;
+srv.headersTimeout = 610000;

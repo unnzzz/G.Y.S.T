@@ -203,8 +203,14 @@ export function renderSpecifics(q, person) {
   const sc = q.scout;
   // Every quest with a page can be saved for later, straight from the quest.
   const saveBtn = q.url ? `<button class="pill" data-qsave>${icon(isSaved(q.url) ? "check" : "plus")} ${isSaved(q.url) ? "Saved" : "Save for later"}</button>` : "";
+  // Implementation intentions (Gollwitzer): deciding when and where makes people far more likely to follow through.
+  const ii = q.status === "open" ? `<section class="spec iiSpec"><h4 class="mini">When and where will you do it?</h4>
+    <div class="chips">${["This morning", "At lunch", "After work", "Tonight", "This weekend"].map((w) => `<button type="button" class="chip ${q.ii?.when === w ? "on" : ""}" data-iiw="${w}" aria-pressed="${q.ii?.when === w}">${w}</button>`).join("")}</div>
+    <label class="field"><input id="iiWhere" maxlength="80" placeholder="Where? e.g. at my desk, the library, the venue" value="${esc(q.ii?.where || "")}"></label>
+    <p class="tiny">People who decide when and where are much more likely to follow through.</p></section>` : "";
   return `<div class="specifics">
     ${saveBtn ? `<div class="specBtns qSaveRow">${saveBtn}</div>` : ""}
+    ${ii}
     ${researchedCard(q)}
     ${q.researched ? "" : eventCard(q)}
     ${personCard(person, q)}
@@ -221,6 +227,13 @@ export function renderSpecifics(q, person) {
 
 export function wireSpecifics(el, id) {
   const q = get().quests[id];
+  el.querySelectorAll("[data-iiw]").forEach((b) => (b.onclick = () => {
+    set((s) => void (s.quests[id].ii = { ...(s.quests[id].ii || {}), when: b.dataset.iiw }));
+    el.querySelectorAll("[data-iiw]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
+    buzz("light");
+  }));
+  const iw = el.querySelector("#iiWhere");
+  if (iw) iw.onchange = () => set((s) => void (s.quests[id].ii = { ...(s.quests[id].ii || {}), where: iw.value.trim() }));
   const sv = el.querySelector("[data-qsave]");
   if (sv)
     sv.onclick = () => {

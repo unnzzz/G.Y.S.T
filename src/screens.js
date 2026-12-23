@@ -1,7 +1,7 @@
 // Calendar, Progress, People and Manifest board.
 // Each screen says in one line what it is for, works with sample data, and leads to one action.
 import { testsCard, wireTests, exportRolodex } from "./library.js";
-import { get, set, today, award, addXP, XP } from "./store.js";
+import { get, set, today, daysAgo, award, addXP, XP } from "./store.js";
 import { streak, streakInfo } from "./streaks.js";
 import { KINDS, questFromText } from "./engine.js";
 import { discoverBlock, wireDiscover } from "./finder.js";
@@ -250,16 +250,31 @@ function openAddQuest(day, after) {
 
 // ---------------- Progress (was "Garden") ----------------
 // Each goal with the smaller goals under it. Tick them off here, or turn the next one into today's quest.
+// Every goal, side by side: how many quests you've done for it, who you met, a two-week strip of
+// the days you moved it, its smaller goals, and the full list of what you did.
 function goalsCard(s) {
   const gs = s.profile.goals;
+  const doneFor = (g) => Object.values(s.quests).filter((q) => q.status === "done" && (q.goalId === g.id || (!q.goalId && q.goalText === g.text))).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const days = [...Array(14)].map((_, i) => daysAgo(13 - i));
+  const day = (q) => (q.doneAt ? today(new Date(q.doneAt)) : "");
+  const short = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   return `<section class="card goalsCard"><h3>Your goals</h3>
-    <p class="sub">${gs.length > 1 ? "Clover rotates through these, so every goal keeps moving." : "Your goal, in smaller steps."}</p>
+    <p class="sub">${gs.length > 1 ? "Every goal gets a quest each day. Here's how each one is moving." : "How your goal is moving."}</p>
     ${gs
       .map((g) => {
-        const done = (g.done || []).length;
-        return `<div class="gBlock"><div class="gHead"><b>${esc(g.text)}</b>${g.lead ? `<span class="tag">${icon("star")} Start here</span>` : ""}<small>${done} of ${g.steps.length}</small></div>
-        <ul class="gChecks">${g.steps.map((x, k) => `<li><button class="gCk ${(g.done || []).includes(k) ? "on" : ""}" data-gs="${g.id}:${k}" aria-pressed="${(g.done || []).includes(k)}"><span class="box">${icon("check")}</span><span>${esc(x)}</span></button></li>`).join("")}</ul>
-        ${done < g.steps.length ? `<button class="pill strong" data-gq="${g.id}">${icon("spark")} Make today's quest</button>` : `<p class="tiny">All smaller goals done. Time for the big one.</p>`}</div>`;
+        const qs = doneFor(g);
+        const met = qs.reduce((n, q) => n + (q.met || []).length, 0);
+        const active = new Set(qs.map(day));
+        const stepsDone = (g.done || []).length;
+        return `<div class="gBlock">
+          <div class="gHead"><b>${esc(g.text)}</b>${g.lead ? `<small>Start here</small>` : ""}</div>
+          <p class="gStats">${qs.length ? `${qs.length} quest${qs.length > 1 ? "s" : ""} done · ${met} ${met === 1 ? "person" : "people"} met · last ${short(qs[0].doneAt)}` : "No quests done yet"}</p>
+          <div class="gStrip" aria-label="Days you moved this goal in the last two weeks">${days.map((d) => `<i class="${active.has(d) ? "on" : ""}" title="${d}"></i>`).join("")}</div>
+          <details class="gSteps"><summary>Smaller goals · ${stepsDone} of ${g.steps.length}</summary>
+            <ul class="gChecks">${g.steps.map((x, k) => `<li><button class="gCk ${(g.done || []).includes(k) ? "on" : ""}" data-gs="${g.id}:${k}" aria-pressed="${(g.done || []).includes(k)}"><span class="box">${icon("check")}</span><span>${esc(x)}</span></button></li>`).join("")}</ul></details>
+          ${qs.length ? `<details class="gDone"><summary>What you did · ${qs.length}</summary><ul>${qs.slice(0, 30).map((q) => `<li><button class="textBtn" data-oq="${q.id}"><span>${esc(q.title)}</span><small>${short(q.doneAt)}${(q.met || []).length ? ` · met ${q.met.map((m) => esc(m.name)).join(", ")}` : ""}</small></button></li>`).join("")}</ul></details>` : ""}
+          ${stepsDone < g.steps.length ? `<button class="btn ghost" data-gq="${g.id}">${icon("spark")} Another quest for this</button>` : `<p class="tiny">All smaller goals done. Time for the big one.</p>`}
+        </div>`;
       })
       .join("")}</section>`;
 }
@@ -386,6 +401,7 @@ export function renderProgress(v) {
       renderProgress(v);
     };
   });
+  $$("[data-oq]", v).forEach((b) => (b.onclick = () => openQuest(b.dataset.oq)));
   $$("[data-gq]", v).forEach((b) => {
     b.onclick = () => {
       const g = get().profile.goals.find((x) => x.id === b.dataset.gq);

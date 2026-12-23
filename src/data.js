@@ -123,7 +123,7 @@ export async function startResearch({ force = false, profile = null } = {}) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ goal, city: p.city || "", profile: { lane: p.lane, stage: p.stage, budget: p.budget, travel: p.travel, answers: answersFor(p, goal), about: aboutForAI(), domain: (p.goals || []).find((x) => x.text === goal)?.domain || p.domain, desire: (p.desire || "").slice(0, 1500), steps: ((p.goals || []).find((x) => x.text === goal)?.steps || []).slice(0, 6) } }),
-        signal: AbortSignal.timeout(240000),
+        signal: AbortSignal.timeout(480000),
       });
       const j = await r.json();
       items = j.items || [];

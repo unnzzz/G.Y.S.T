@@ -65,7 +65,7 @@ const DOMAINS = [
   ],
   [
     "design",
-    /design|ux|ui|illustrat|artist|art |photograph|brand/i,
+    /design|\bux\b|\bui\b|illustrat|\bart(s|ist|ists|work)?\b|paint|draw|sculpt|ceramic|pottery|photograph|brand/i,
     "creative",
     "designer",
   ],
@@ -101,7 +101,7 @@ const DOMAINS = [
   ],
   [
     "love",
-    /love|date|dating|partner|relationship|someone new/i,
+    /\blove\b(?!\s+to\b)|\bdate\b|dating|(?<!business |co-|creative )partner|relationship|someone new|marry|married|marriage|wife|husband|soulmate|girlfriend|boyfriend/i,
     "love",
     "romantic",
   ],
@@ -1170,3 +1170,51 @@ export const stageFrom = (doneCount, total) =>
       : doneCount / total < 0.8
         ? 2
         : 3;
+
+// Every goal gets quests. Each day deals one card per goal first (up to five goals a day, rotating
+// through the rest on later days), then fills to five with the strongest cards left, and makes sure
+// one card is someone to contact (unless every goal that day is a love goal).
+export function dealAll(opps = [], { day = null, seed = null, avoid = null, dayIndex = 0 } = {}) {
+  const s = get();
+  const goals = (s.profile.goals || []).filter((g) => g.on !== false);
+  if (goals.length < 2) {
+    const one = deal(opps, { day, seed, avoid, goal: goals[0] || null });
+    if (one.length || !goals.length) return one;
+  }
+  const lead = goals.find((g) => g.lead) || goals[0];
+  const rest = goals.filter((g) => g !== lead);
+  const off = rest.length ? dayIndex % rest.length : 0;
+  const today5 = [lead, ...rest.slice(off), ...rest.slice(0, off)].slice(0, 5);
+  const per = today5.map((g) => deal(opps, { day, seed, avoid, goal: g }));
+  const picked = [];
+  const seen = new Set();
+  const take = (q) => {
+    if (!q) return false;
+    const k = (q.url || "") + "|" + q.title;
+    if (seen.has(k) || picked.length >= 5) return false;
+    seen.add(k);
+    picked.push(q);
+    return true;
+  };
+  for (const cards of per) cards.some(take);
+  for (let round = 1; picked.length < 5 && round < 5; round++) for (const cards of per) cards.slice(round).some(take);
+  // Nothing researched yet (or research failed): today still has something real to do, the next
+  // step from each goal's own plan. These are swapped for researched quests as soon as research lands.
+  if (!picked.length)
+    for (const g of today5) {
+      const k = (g.steps || []).findIndex((_, i) => !(g.done || []).includes(i));
+      if (k < 0) continue;
+      const q = questFromText(g.steps[k], "show");
+      q.why = `The next step in your plan for “${g.text}”. Clover is still finding specific events, people and calls for it.`;
+      q.goalId = g.id;
+      q.goalText = g.text;
+      q.stepOf = { goal: g.id, k };
+      picked.push(q);
+    }
+  const contact = (q) => !!(q.wanted || q.person?.email || q.personId || q.organizer?.email);
+  if (!picked.some(contact)) {
+    const c = per.flatMap((cards, i) => (today5[i].domain === "love" ? [] : cards)).find((q) => contact(q) && !picked.includes(q));
+    if (c) picked.length >= 5 ? (picked[picked.length - 1] = c) : picked.push(c);
+  }
+  return picked;
+}

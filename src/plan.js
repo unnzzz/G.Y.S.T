@@ -3,7 +3,7 @@
 // city or rest days, and the days you haven't touched are re-dealt. Days you edited, moved or added to stay as you set them.
 import { goalForDay } from "./goals.js";
 import { get, set, today } from "./store.js";
-import { deal, autoBold } from "./engine.js";
+import { deal, dealAll, autoBold } from "./engine.js";
 import { loadOpportunities } from "./data.js";
 
 const DAY = 86400000;
@@ -61,7 +61,7 @@ export async function ensurePlan({ force = false } = {}) {
         drop.forEach((id) => delete s.quests[id]);
         if (i === 0 && s.deals[key].length) {
           const have = new Set(s.deals[key].map((id) => s.quests[id]?.template));
-          const extra = deal(opps, { day: key, seed: hash(key + "refill"), avoid: have, goal: goalForDay(s.profile, 0) }).filter((q) => !have.has(q.template)).slice(0, Math.max(0, 5 - s.deals[key].length));
+          const extra = dealAll(opps, { day: key, seed: hash(key + "refill"), avoid: have, dayIndex: 0 }).filter((q) => !have.has(q.template)).slice(0, Math.max(0, 5 - s.deals[key].length));
           for (const q of extra) ((q.auto = true), (s.quests[q.id] = q), s.deals[key].push(q.id));
         }
       }
@@ -86,7 +86,7 @@ export async function ensurePlan({ force = false } = {}) {
       }
       const avoid = new Set();
       for (let j = Math.max(0, i - 6); j <= Math.min(29, i + 6); j++) if (j !== i) byDay[j].forEach((t) => avoid.add(t));
-      const cards = deal(opps, { day: key, seed: hash(key + sig), avoid, goal: goalForDay(s.profile, i) });
+      const cards = dealAll(opps, { day: key, seed: hash(key + sig), avoid, dayIndex: i });
       for (const q of cards) {
         q.auto = true;
         q.planned = i > 0;

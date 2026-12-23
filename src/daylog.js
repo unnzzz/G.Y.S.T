@@ -49,7 +49,7 @@ function dayPage(day) {
   <div class="lkForm"><input data-new class="setIn" maxlength="100" placeholder="Something else I did" aria-label="Something else I did"><button class="btn ghost" data-addq>${icon("plus")} Add</button></div>
   <div class="lgDay">${j.photos.map((p) => `<span class="thumb big"><img src="${p}" alt=""></span>`).join("")}
     <label class="addPh">${icon("camera")}<span>Day photos</span><input type="file" accept="image/*" multiple data-dp hidden></label></div>
-  <label class="field"><span>A line about today</span><textarea data-note rows="3" maxlength="400" placeholder="Met two people at the screening. One wants to see my cut.">${esc(j.note || "")}</textarea></label>`;
+  <label class="field"><span>What went well today, and why?</span><textarea data-note rows="3" maxlength="400" placeholder="Met two people at the screening, because I stayed for the Q&A instead of leaving.">${esc(j.note || "")}</textarea></label>`;
 }
 
 export function openLogDay(day = today(), after = () => {}) {

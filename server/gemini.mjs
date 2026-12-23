@@ -38,7 +38,7 @@ function parse(text) {
   return JSON.parse(raw.slice(raw.search(/[[{]/)));
 }
 
-export async function geminiStructured({ system, messages, schema, maxTokens = 2000, fast = false }) {
+export async function geminiStructured({ system, messages, schema, maxTokens = 2000, fast = false, timeoutMs = 90000 }) {
   const base = {
     systemInstruction: { parts: [{ text: system }] },
     contents: contents(messages),
@@ -46,27 +46,27 @@ export async function geminiStructured({ system, messages, schema, maxTokens = 2
   };
   let j;
   try {
-    j = await call({ ...base, generationConfig: { ...base.generationConfig, responseJsonSchema: schema } });
+    j = await call({ ...base, generationConfig: { ...base.generationConfig, responseJsonSchema: schema } }, timeoutMs);
   } catch (e) {
     // Older models reject some JSON Schema keywords: fall back to the schema in the instructions.
-    if (fast && /thinking/i.test(e.message)) return geminiStructured({ system, messages, schema, maxTokens });
+    if (fast && /thinking/i.test(e.message)) return geminiStructured({ system, messages, schema, maxTokens, timeoutMs });
     if (!/schema|Invalid JSON payload|Unknown name/i.test(e.message)) throw e;
     j = await call({
       ...base,
       systemInstruction: { parts: [{ text: `${system}\n\nReply with JSON only, matching this JSON Schema exactly:\n${JSON.stringify(schema)}` }] },
-    });
+    }, timeoutMs);
   }
   if (blocked(j)) return null;
   return parse(textOf(j));
 }
 
 // Google Search grounding. Returns the notes and the real page URLs behind them.
-export async function geminiSearch({ system, prompt }) {
+export async function geminiSearch({ system, prompt, timeoutMs = 150000 }) {
   const j = await call({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: `${prompt}\n\nFor every specific you report, write the exact https URL of the page it came from.` }] }],
     tools: [{ google_search: {} }],
-  });
+  }, timeoutMs);
   if (blocked(j)) return null;
   const text = textOf(j);
   const chunks = (j.candidates?.[0]?.groundingMetadata?.groundingChunks || []).map((c) => c.web?.uri).filter(Boolean);

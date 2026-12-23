@@ -53,6 +53,8 @@ await page.route("**/api/images*", (r) =>
     }),
   }),
 );
+// Clover's AI isn't reachable here, so its manifestation statements are stubbed.
+await page.route("**/api/manifest", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ goals: [{ goal: "Become a film director", statements: ["I am a director whose stories make strangers feel seen.", "I finish what I start, one scene at a time.", "I walk into rooms full of filmmakers and feel at home."] }], words: ["Seen", "Brave work", "Home"] }) }));
 await page.goto(BASE + "/");
 await page.evaluate(() => localStorage.clear());
 await page.reload();
@@ -88,8 +90,9 @@ await wait(1200);
 // Questions come per goal, in plain human words (picture it, where you are, what gets in the way).
 assert.ok((await page.locator(".askGoal").count()) >= 3, "questions grouped under each goal");
 assert.match(await page.locator(".askGoal").first().textContent(), /film director/i);
-assert.match(await page.locator(".askQ").first().textContent(), /goes really well/i);
-await page.locator(".askQ").nth(2).locator('.chip[data-o="Finding the time"]').click();
+assert.match(await page.locator(".askQ").first().textContent(), /filmmaking/i, "first, what the goal really is");
+await page.locator(".askQ").first().locator('.chip[data-o="Directing"]').click();
+await page.locator(".askQ").nth(3).locator('.chip[data-o="Finding the time"]').click();
 await page.locator(".askQ").nth(1).locator("input").fill("Made two shorts");
 await shot("ask");
 await next();
@@ -276,6 +279,14 @@ await shot("progress");
 assert.ok((await page.locator(".hist .win").count()) >= 1);
 assert.equal(await page.locator(".pStat b").nth(1).textContent(), "1");
 assert.equal(await page.locator(".libSheet, #libBtn").count(), 0, "no channel library");
+// Each goal has its own block: quests done, a two-week strip, smaller goals and what you did.
+const nGoals = await page.locator(".goalsCard .gBlock").count();
+assert.ok(nGoals >= 3, "a block per goal: " + nGoals);
+assert.equal(await page.locator(".goalsCard .gStrip").count(), nGoals);
+assert.ok((await page.locator(".goalsCard .gStrip i.on").count()) >= 1, "today shows as a day you moved a goal");
+await page.locator(".goalsCard .gDone summary").first().click();
+await wait(200);
+await page.locator(".goalsCard").screenshot({ path: SHOTS + "/goals-progress.png" }).catch(() => {});
 // Snap a flyer (no AI here: falls back to saving the link)
 await page.click('[data-tab="today"]');
 await wait(500);
@@ -292,6 +303,12 @@ await wait(500);
 // Board
 await page.click('[data-tab="board"]');
 await wait(500);
+// Manifestations written for your goals; tapping one makes it today's calling-in.
+await page.waitForSelector(".manifest .mfLine", { timeout: 8000 });
+await page.locator(".manifest .mfLine").first().click();
+await wait(400);
+assert.match(await page.inputValue("#ciIn"), /director whose stories/);
+await shot("manifestations");
 // Vision board: today's line, a words tile, then a goal with a plan
 await page.fill("#ciIn", "I am a director and my short is selected.");
 await page.click("#ciSave");

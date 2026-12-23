@@ -168,6 +168,15 @@ export function campusListings(data, host) {
   }
   return future(out);
 }
+// Some university calendars block servers (HTTP 403). That's harmless: GYST skips them and
+// uses the others. Say so once per calendar, not on every refresh.
+const warned = new Set();
+function quiet(url, why) {
+  const host = new URL(url).hostname;
+  if (warned.has(host)) return;
+  warned.add(host);
+  console.log(`(skipping ${host} calendar: ${why}; GYST uses the other sources)`);
+}
 export function eventFeed(db) {
   const read = db.prepare("SELECT * FROM feed WHERE id=?"),
     write = db.prepare("INSERT OR REPLACE INTO feed VALUES (?,?,?)");
@@ -187,15 +196,11 @@ export function eventFeed(db) {
     await Promise.all(
       sources.map(async ([id, url, normalize]) => {
         try {
-          const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-          if (r.ok)
-            write.run(
-              id,
-              Date.now(),
-              JSON.stringify(normalize(await r.json())),
-            );
-        } catch {
-          console.warn("Event calendar unavailable", id);
+          const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "GYST/1.0 (event finder)" } });
+          if (r.ok) write.run(id, Date.now(), JSON.stringify(normalize(await r.json())));
+          else quiet(url, `HTTP ${r.status}`);
+        } catch (e) {
+          quiet(url, e?.name === "TimeoutError" ? "timed out" : "unreachable");
         }
       }),
     );

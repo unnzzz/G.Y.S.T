@@ -11,6 +11,7 @@ import { openPin, downscale } from "./views.js";
 import { openPictures, lookFor } from "./pics.js";
 import { apiBase } from "./clover.js";
 import { loadMeditation } from "./data.js";
+import { aboutForAI } from "./about.js";
 import { detect } from "./engine.js";
 
 const COLORS = [
@@ -57,6 +58,22 @@ const tileHTML = (t) => {
 };
 
 // A new board fills itself: pictures for each goal's look and feel, and each goal as words.
+// AI-written manifestation statements (per goal) and feeling words, once a week.
+let writing = false;
+async function loadManifest(force = false) {
+  const s = get();
+  const goals = (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text);
+  if (writing || !goals.length) return null;
+  if (!force && s.manifestations && Date.now() - s.manifestations.at < 7 * 864e5 && s.manifestations.key === goals.join("|")) return s.manifestations;
+  writing = true;
+  try {
+    const r = await fetch(apiBase() + "/api/manifest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: s.profile.name, goals, answers: (s.profile.answers || []).slice(0, 14), about: aboutForAI() }), signal: AbortSignal.timeout(40000) });
+    const j = await r.json();
+    if (j.goals?.length) set((st) => void (st.manifestations = { at: Date.now(), key: goals.join("|"), goals: j.goals, words: j.words || [] }));
+  } catch {}
+  writing = false;
+  return get().manifestations || null;
+}
 let filling = false;
 async function autoFill(after) {
   const s = get();
@@ -64,6 +81,7 @@ async function autoFill(after) {
   const goals = (s.profile.goals || []).filter((g) => g.on !== false).slice(0, 3);
   if (!goals.length && !s.profile.goal) return;
   filling = true;
+  const man = await loadManifest();
   const rows = goals.length ? goals : [{ text: s.profile.goal, domain: s.profile.domain }];
   const tiles = [];
   const sizes = ["l", "m", "s", "m"];
@@ -78,8 +96,10 @@ async function autoFill(after) {
           tiles.push({ id: uid(), at: Date.now(), size: sizes[tiles.length % 4], type: "photo", img: p.thumb, full: p.full, text: "", credit: [p.by && `Photo: ${p.by}`, p.source].filter(Boolean).join(" · "), creditUrl: p.page || "", auto: true });
       } catch {}
     }
-    tiles.push({ id: uid(), at: Date.now(), size: "m", type: "word", color: ["butter", "mint", "peri", "peach", "lilac"][tiles.length % 5], text: present(g.text), auto: true });
+    const line = man?.goals?.find((x) => x.goal.toLowerCase() === g.text.toLowerCase())?.statements?.[0] || man?.goals?.[rows.indexOf(g)]?.statements?.[0];
+    tiles.push({ id: uid(), at: Date.now(), size: "m", type: "word", color: ["butter", "mint", "peri", "peach", "lilac"][tiles.length % 5], text: line || present(g.text), auto: true });
   }
+  for (const [k, w] of (man?.words || []).slice(0, 3).entries()) tiles.push({ id: uid(), at: Date.now(), size: "s", type: "word", color: ["lilac", "sky", "mint"][k % 3], text: w, auto: true });
   filling = false;
   if (!tiles.some((t) => t.type === "photo")) return set((st) => void (st.boardAutoTried = Date.now()));
   // Words between pictures, like a real board.
@@ -102,8 +122,20 @@ const present = (g = "") => {
   return `I'm ${core.charAt(0).toLowerCase() + core.slice(1)}`.replace(/^I'm being /, "I'm ");
 };
 
+function manifestHTML(s) {
+  const m = s.manifestations;
+  if (!m?.goals?.length) return writing ? `<section class="card manifest"><h2>Your manifestations</h2><p class="sub">Writing them for you…</p></section>` : "";
+  return `<section class="card manifest"><h2>Your manifestations</h2>
+    <p class="sub">Read them slowly, out loud if you can. Say each one like it's already true.</p>
+    ${m.goals.map((g) => `<div class="mfGoal"><h3>${esc(g.goal)}</h3><ul>${g.statements.map((t) => `<li><button class="mfLine" data-mf="${esc(t)}">${esc(t)}</button></li>`).join("")}</ul></div>`).join("")}
+    ${m.words?.length ? `<p class="mfWords">${m.words.map(esc).join(" · ")}</p>` : ""}
+    <div class="row"><button class="btn ghost" id="mfNew">${icon("refresh")} Write new ones</button></div>
+    <p class="tiny">Tap a line to make it today's calling-in.</p></section>`;
+}
+
 export function renderVision(v) {
   const s = get();
+  if (!s.manifestations && (s.profile.goals || []).length && !writing) loadManifest().then((m) => m && renderVision(v));
   if (!s.boardAuto && !(s.board || []).some((t) => t.type === "photo") && !(s.boardAutoTried > Date.now() - 3600e3)) autoFill(() => renderVision(v));
   const tiles = tilesOf(s);
   const m = s.manifest || {};
@@ -118,6 +150,7 @@ export function renderVision(v) {
     <div class="ciFoot"><button class="btn coral" id="vizGo">${icon("spark")} Guided meditation · 4 min</button><small>${entries.length ? `${entries.length} day${entries.length === 1 ? "" : "s"} manifested` : "One line a day counts for your streak"}</small></div>
     ${entries.length ? `<ul class="ciList">${entries.slice(0, 4).map(([d, t]) => `<li><b>${esc(t)}</b><small>${ago(d)}</small></li>`).join("")}</ul>` : ""}
   </section>
+  ${manifestHTML(s)}
   <div class="vHead"><h2>Your board</h2><div class="vBtns"><button class="pill" id="vPics">${icon("search")} From Unsplash</button><label class="pill">${icon("camera")} My photos<input type="file" accept="image/*" multiple id="vOwn" hidden></label><button class="pill strong" id="addTile">${icon("plus")} Words or goal</button></div></div>
   ${tiles.some((t) => t.type === "photo") ? "" : `<p class="sub">${filling ? "Filling your board with pictures for your goals…" : ""}</p>`}
   ${
@@ -144,6 +177,18 @@ export function renderVision(v) {
     renderVision(v);
   };
   $("#vizGo", v).onclick = () => openMeditation();
+  $$("[data-mf]", v).forEach((b) => (b.onclick = () => {
+    const t = b.dataset.mf;
+    set((s) => void ((s.manifest ||= {})[today()] = t));
+    buzz("success");
+    toast("Today's calling-in is set", "good");
+    renderVision(v);
+  }));
+  $("#mfNew", v) && ($("#mfNew", v).onclick = async () => {
+    $("#mfNew", v).disabled = true;
+    await loadManifest(true);
+    renderVision(v);
+  });
   $("#addTile", v).onclick = () => openAddTile(sec, () => renderVision(v));
   $("#vPics", v).onclick = () => openPictures(() => renderVision(v));
   $("#vOwn", v).onchange = async (e) => {

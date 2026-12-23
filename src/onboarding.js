@@ -9,6 +9,7 @@ import {
   GOAL_IDEAS,
   STAGES,
   detect,
+  dealAll,
   targetsFor,
   milestonesFor,
   CIRCLE,
@@ -176,17 +177,31 @@ function applyGoals(gs, lead) {
 
 // Without AI: the same kind of questions (picture it, where you are, what gets in the way, an
 // if-then plan, how ready you feel), asked about each goal found in what they wrote.
+// First, what the goal really is (like a good psychologist would ask), then the WOOP questions.
+const CLARIFY = {
+  design: { q: "What kind of art pulls you most?", kind: "multi", options: ["Painting or drawing", "Illustration or digital", "Photography", "Ceramics or sculpture", "Textiles or fashion", "Something else"] },
+  film: { q: "Which part of filmmaking pulls you most?", kind: "multi", options: ["Directing", "Writing", "Cinematography", "Editing", "Producing", "Acting"] },
+  music: { q: "What kind of music do you want to make?", kind: "multi", options: ["Writing songs", "Producing beats", "Playing live", "Composing", "Singing", "DJing"] },
+  writing: { q: "What do you want to write?", kind: "multi", options: ["Fiction", "Essays or articles", "Poetry", "Screenplays", "A book", "Newsletter"] },
+  health: { q: "What kind of movement do you actually enjoy?", kind: "multi", options: ["Walking or hiking", "Gym", "Running", "Dance", "Yoga", "Team sports"] },
+  love: { q: "What do you want your life together to feel like?", kind: "text", options: [] },
+  friends: { q: "What kind of friendships are you hoping for?", kind: "multi", options: ["People to do things with", "Deep one-on-one", "A regular group", "People in my field"] },
+  money: { q: "What is the money for?", kind: "text", options: [] },
+};
+const DRAWS = { design: "What draws you to it, or which artists inspire you?", film: "Which films or filmmakers made you want to do this?", music: "Which artists or songs made you want to do this?", writing: "Which writers or pieces made you want to do this?" };
 function fallbackQuestions(text = "") {
   const found = splitText(text).goals;
   const goals = (found.length ? found : [shortGoal(text)]).slice(0, 4);
-  const per = goals.length > 2 ? 3 : 5;
+  const per = goals.length > 2 ? 4 : 6;
   return goals.flatMap((goal) => {
-    const g = goal.replace(/^i (want|need|would like) to /i, "");
-    const low = g.charAt(0).toLowerCase() + g.slice(1);
+    const dom = detect(goal).domain;
+    const first = CLARIFY[dom] ? { ...CLARIFY[dom] } : { q: "What does this mean to you, in your own words?", kind: "text", options: [] };
+    const second = DRAWS[dom] ? { q: DRAWS[dom], kind: "text", options: [] } : { q: "Imagine this goes really well. What does that look like for you?", kind: "text", options: [] };
     return [
-      { goal, q: `Imagine this goes really well. What does that look like for you?`, kind: "text", options: [] },
-      { goal, q: "What have you already done toward this, even small things?", kind: "text", options: [] },
-      { goal, q: "What usually gets in the way, if you're honest?", kind: "multi", options: ["Not knowing where to start", "What people might think", "Finding the time", "Waiting until it's perfect", "Losing steam", "Money"] },
+      { goal, ...first },
+      { goal, q: dom === "love" ? "How do you like to meet new people, if at all?" : "What do you do now, or what have you done before, even small things?", kind: "text", options: [] },
+      { goal, ...second },
+      { goal, q: "What usually gets in the way, if you're honest?", kind: "multi", options: dom === "love" ? ["Not meeting new people", "Feeling shy", "Past hurt", "No time", "Not sure what I want"] : ["Not knowing where to start", "What people might think", "Finding the time", "Waiting until it's perfect", "Losing steam", "Money"] },
       { goal, q: "When that happens, what's one thing you could do instead?", kind: "text", options: [] },
       { goal, q: "How ready do you feel right now?", kind: "single", options: ["Just curious", "Thinking about it", "Ready to start", "Already on it"] },
     ].slice(0, per);
@@ -551,7 +566,7 @@ const WIRE = {
       d.questions = null;
       if (await aiStatus()) {
         try {
-          const r = await fetch(apiBase() + "/api/followups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, about: aboutForAI() }), signal: AbortSignal.timeout(25000) });
+          const r = await fetch(apiBase() + "/api/followups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, about: aboutForAI() }), signal: AbortSignal.timeout(60000) });
           const j = await r.json();
           if (j.questions?.length) ((d.questions = j.questions.slice(0, 24)), (d.vague = j.vague));
         } catch {}
@@ -609,7 +624,7 @@ const WIRE = {
       d.obstacle = local.obstacle;
       if (await aiStatus()) {
         try {
-          const r = await fetch(apiBase() + "/api/goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, answers: d.answers }), signal: AbortSignal.timeout(25000) });
+          const r = await fetch(apiBase() + "/api/goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ desire: d.desire, city: d.city, answers: d.answers }), signal: AbortSignal.timeout(75000) });
           const j = await r.json();
           if (j.goals?.length) list = j.goals.filter((g) => g.text).map((g) => goalFrom(g.text, { domain: g.domain, steps: g.steps?.length ? g.steps : undefined }));
         } catch {}
@@ -875,7 +890,7 @@ const WIRE = {
         oppsPromise || Promise.resolve([]),
         new Promise((r) => setTimeout(() => r([]), 2500)),
       ])) || [];
-    dealt = deal(opps);
+    dealt = dealAll(opps, { dayIndex: 0 });
     const table = $(".table", w);
     await new Promise((r) => setTimeout(r, reduced() ? 0 : 700));
     table.innerHTML = dealt.map((q, k) => cardBack(q, k)).join("");
