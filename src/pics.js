@@ -21,7 +21,7 @@ const LOOK = {
   health: ["sunrise run trail", "yoga mat morning light", "mountain climbing summit", "healthy colourful food"],
   general: ["sunrise over mountains", "open road adventure", "person smiling at sunrise", "colourful abstract inspiration"],
 };
-const lookFor = (domain) => LOOK[domain] || LOOK.general;
+export const lookFor = (domain) => LOOK[domain] || LOOK.general;
 
 // One row per goal, each with a few search ideas.
 export function pictureIdeas(s) {

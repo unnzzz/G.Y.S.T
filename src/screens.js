@@ -10,7 +10,8 @@ import { renderVision } from "./vision.js";
 import { peopleMapHTML, wirePeopleMap } from "./netmap.js";
 import { esc, icon, glyph, $, $$, buzz, toast, openLink, mailLink, sendMail, sheet } from "./ui.js";
 import { openQuest, openWin, go, rerender } from "./app.js";
-import { openAddPerson, openPerson, openPin, openProfile } from "./views.js";
+import { openAddPerson, openPerson, openPin, openProfile, googleRow, wireGoogle } from "./views.js";
+import { researchFor } from "./engine.js";
 import { loadSample } from "./sample.js";
 import { isRest, setRest, moveQuest, addQuestOn, dayKey, ensurePlan } from "./plan.js";
 import { deal } from "./engine.js";
@@ -333,7 +334,7 @@ export function renderProgress(v) {
   </section>
   <button class="btn primary wide" id="came">${icon("spark")} Something came back</button>
   ${surfaceCard(s)}
-  ${(s.tests || []).length ? testsCard(s) : ""}
+  ${channelDashboard(s)}
   ${(s.profile.goals || []).length ? goalsCard(s) : ""}
   <section class="card">
     <h3>Which kinds of quests pay off</h3>
@@ -460,9 +461,9 @@ export function renderPeople(v) {
   <header class="pageHead"><h1>People</h1><p class="sub">Tap someone for a ready-written note.</p></header>
   <div class="peopleBar">
     <label class="search">${icon("people")}<input id="pq" placeholder="Search name, role, where you met" value="${esc(renderPeople.q || "")}"></label>
-    <button class="btn primary" id="addP">${icon("plus")} Add</button>
-    <button class="pill" id="impP">${icon("link")} Import</button>
   </div>
+  ${get().profile.google ? "" : `<section class="card gCard">${googleRow()}</section>`}
+  ${reachOut(s)}
   <div class="viewSwitch" role="group" aria-label="How to view people"><button data-view="map" class="${view === "map" ? "on" : ""}" aria-pressed="${view === "map"}">${icon("people")} Map</button><button data-view="list" class="${view === "list" ? "on" : ""}" aria-pressed="${view === "list"}">${icon("board")} List</button></div>
   <div class="chips filt">${FILTERS.map(([k, l]) => `<button class="chip ${k === f ? "on" : ""}" data-f="${k}" aria-pressed="${k === f}">${l} <span>${counts[k]}</span></button>`).join("")}</div>
   ${
@@ -482,12 +483,12 @@ export function renderPeople(v) {
           .join("")}</ul>`
       : s.people.length
         ? `<p class="tiny center">No one matches. Try another filter.</p>`
-        : `<div class="emptyCta"><p>No one here yet. Import your LinkedIn connections or contacts, add someone you met, or see it with sample people.</p><div class="row">${sampleBtn()}<button class="pill" id="impP2">${icon("link")} Import contacts</button></div></div>`
+        : `<div class="emptyCta"><p>No one here yet. Connect Google to bring in people you know, and everyone you meet on quests is saved here from your day log.</p><div class="row">${sampleBtn()}</div></div>`
   }
   ${contextBanner()}
-  ${discoverBlock()}
   <p class="tiny center">Public work contacts only. One note per person; a follow-up only after a reply or one polite nudge.</p><div class="spacer"></div>`;
-  wireDiscover(v);
+  wireGoogle(v, () => renderPeople(v));
+  wireReach(v);
   wirePeopleMap(v);
   $$("[data-view]", v).forEach((b) => (b.onclick = () => ((renderPeople.view = b.dataset.view), buzz("light"), renderPeople(v))));
   wireContextBanner(v, () => renderPeople(v));
@@ -541,11 +542,68 @@ export function renderPeople(v) {
       openQuest(qq.id);
     };
   });
-  $("#addP", v).onclick = () => openAddPerson();
-  [$("#impP", v), $("#impP2", v)].forEach(
-    (b) => b && (b.onclick = () => openProfile()),
-  );
   wireSample(v);
+}
+
+// What's working: worked out from what you did, no tapping. Per channel over the last 30 days:
+// quests done, people met, replies and wins traced back to them.
+const CH_LABEL = { event: "Events", community: "Groups and communities", person: "Emailing people", grant: "Grants", open_call: "Open calls", festival: "Festivals", program: "Programs", job: "Jobs", place: "Places", ask: "Asking people", show_up: "Showing up", show: "Showing your work", apply: "Applying", give: "Giving", explore: "Exploring", follow: "Following up" };
+function channelDashboard(s) {
+  const since = Date.now() - 30 * 864e5;
+  const done = Object.values(s.quests).filter((q) => q.status === "done" && (q.doneAt || 0) > since);
+  if (!done.length) return "";
+  const wins = s.ledger.filter((e) => e.type === "win" && e.at > since);
+  const rows = {};
+  for (const q of done) {
+    const k = q.researched?.kind || q.kind;
+    const r = (rows[k] ||= { k, done: 0, met: 0, wins: 0, feel: [] });
+    r.done++;
+    r.met += (q.met || []).length;
+    if (q.debrief?.feel) r.feel.push(q.debrief.feel);
+    r.wins += wins.filter((w) => (w.seedIds || [w.seedId]).includes(q.seedId)).length;
+  }
+  const list = Object.values(rows).map((r) => ({ ...r, score: r.met * 2 + r.wins * 5 + r.done })).sort((a, b) => b.score - a.score);
+  const max = Math.max(...list.map((r) => r.score), 1);
+  const best = list[0];
+  return `<section class="card chDash"><h3>What's working</h3>
+    <p class="sub">${best.met || best.wins ? `${CH_LABEL[best.k] || best.k} brings you the most people and luck. Clover deals more of it.` : "Last 30 days, from what you've done and logged."}</p>
+    <ul>${list.slice(0, 6).map((r) => `<li><span class="cdL">${esc(CH_LABEL[r.k] || r.k)}</span><span class="cdBar"><i style="width:${Math.max(6, (r.score / max) * 100)}%"></i></span><span class="cdN">${r.done} done · ${r.met} met${r.wins ? ` · ${r.wins} win${r.wins > 1 ? "s" : ""}` : ""}${r.feel.length ? ` · felt ${["rough", "meh", "okay", "good", "amazing"][Math.round(r.feel.reduce((a, b) => a + b, 0) / r.feel.length) - 1]}` : ""}</span></li>`).join("")}</ul>
+  </section>`;
+}
+
+// Who to write to now: people you know in your field you've lost touch with, and named people
+// Clover found for your goals (with a public work email and a drafted note).
+function reachOut(s) {
+  const stale = s.people.filter((p) => p.inField && p.email && p.lastContact && Date.now() - p.lastContact > 90 * 864e5).sort((a, b) => (b.threads || 0) - (a.threads || 0)).slice(0, 4);
+  const known = new Set(s.people.map((p) => (p.email || "").toLowerCase()).filter(Boolean));
+  const goals = (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text);
+  const found = [...new Map(goals.flatMap((g) => researchFor(g)).filter((x) => x.kind === "person" && x.email && !known.has(x.email.toLowerCase())).map((x) => [x.email, x])).values()].slice(0, 6);
+  if (!stale.length && !found.length) return "";
+  return `<section class="reach"><h2>Reach out this week</h2>
+    ${stale.map((p) => `<button class="reachRow" data-p="${p.id}"><span class="pAv field">${esc(p.name[0])}</span><span><b>${esc(p.name)}</b><small>${esc(p.role || p.where || "")} · last talked ${ago(p.lastContact)}</small></span><span class="pill sm">Reconnect</span></button>`).join("")}
+    ${found.map((x, k) => `<button class="reachRow" data-rf="${k}"><span class="pAv">${esc(x.name[0])}</span><span><b>${esc(x.name)}</b><small>${esc(x.role || x.org || "")}${x.outcome ? " · " + esc(x.outcome) : ""}</small></span><span class="pill sm">Email</span></button>`).join("")}
+  </section>`;
+}
+function wireReach(v) {
+  const s = get();
+  const known = new Set(s.people.map((p) => (p.email || "").toLowerCase()).filter(Boolean));
+  const goals = (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text);
+  const found = [...new Map(goals.flatMap((g) => researchFor(g)).filter((x) => x.kind === "person" && x.email && !known.has(x.email.toLowerCase())).map((x) => [x.email, x])).values()].slice(0, 6);
+  $$("[data-rf]", v).forEach((b) => (b.onclick = () => {
+    const x = found[+b.dataset.rf];
+    const qq = questFromText(`Email ${x.name}${x.role ? ", " + x.role : ""}`, "ask");
+    qq.why = [x.what, x.outcome ? "What you get: " + x.outcome + "." : ""].filter(Boolean).join(" ");
+    qq.steps = [`Read ${x.name.split(" ")[0]}'s page and pick one thing they made or ran`, `Send the note below to ${x.email}`, "Log it; Clover reminds you to follow up in 5 days"];
+    qq.draft = (x.draft || `Hi ${x.name.split(" ")[0]},\n\n`).replaceAll("{name}", s.profile.name || "");
+    qq.organizer = { name: x.name, email: x.email };
+    qq.url = qq.link = x.url;
+    qq.researched = { name: x.name, org: x.org, kind: "person" };
+    set((st) => {
+      st.quests[qq.id] = qq;
+      (st.deals[today()] ||= []).push(qq.id);
+    });
+    openQuest(qq.id);
+  }));
 }
 
 // ---------------- Manifest board ----------------

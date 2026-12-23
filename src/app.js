@@ -47,7 +47,7 @@ import {
   reduced,
   native,
 } from "./ui.js";
-import { loadOpportunities, scheduleReminders, eveningNudge } from "./data.js";
+import { loadOpportunities, scheduleReminders, eveningNudge, loadDailyQuestion } from "./data.js";
 import { renderSpecifics, wireSpecifics, scoutQuest } from "./specifics.js";
 import { listenForShares } from "./inbox.js";
 import {
@@ -90,6 +90,8 @@ export function startApp(el) {
   document.addEventListener("visibilitychange", () => !document.hidden && recheck());
   setInterval(recheck, 5 * 60e3);
   scheduleReminders();
+  loadDailyQuestion();
+  window.addEventListener("gyst:question", () => tab === "today" && !document.querySelector(".sheet, dialog[open]") && rerender());
   window.addEventListener("gyst:log", () => openLogDay(today(), () => rerender()));
   if (location.hash === "#log") setTimeout(() => window.dispatchEvent(new Event("gyst:log")), 400);
   if (native)
@@ -392,6 +394,9 @@ function wireToday(v, cards) {
     const nq = spawnFromAnswer(qq.spawn);
     set((s) => {
       s.answers[today()] = { q: qq.q, a };
+      // What you say feeds back into research and the next questions.
+      if (qq.ai) (s.profile.answers ||= []).unshift({ q: qq.q, a });
+      if (s.profile.answers?.length > 20) s.profile.answers.length = 20;
       s.ledger.push({
         id: uid(),
         type: "answer",

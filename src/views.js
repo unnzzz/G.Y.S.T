@@ -423,9 +423,9 @@ export function openProfile(pane = "goal") {
       <h3 class="setH">Every channel Clover searches</h3>
       <p class="setP">Where people, events and opportunities come from. Channels marked "Needs" switch on when that API key is added to the server.</p>
       ${channelsBlock()}
-      <h3 class="setH">Your networks</h3>
-      <p class="setP">Bring in people you already know. Clover spots who works in your field and suggests warm intros first.</p>
-      ${networkRows()}
+      <h3 class="setH">Google</h3>
+      <p class="setP">Contacts, the people you email (headers only, never the messages) and people from past meetings in your calendar. Clover spots who works in your field and who you've lost touch with. Registered events go straight into your calendar. Your Google sign-in stays on this device.</p>
+      ${googleRow()}
       <h3 class="setH">Events near you</h3>
       <p class="setP">Clover already looks at events around ${esc(p.city || "your city")} (libraries, museums, universities, venues, ticket sites) and plans the good ones into your days. You don't need to add anything. If you have a calendar of your own, such as a venue, a school or a group, add it here and Clover will include it.</p>
       ${(p.calFeeds || []).length ? `<p class="setP">Found for ${esc(p.city || "your city")} and read directly: ${p.calFeeds.map((f) => esc(f.name)).join(", ")}.</p>` : p.city ? `<p class="setP">Clover looks up the university, library, museum and city calendars for ${esc(p.city)} in the background.</p>` : ""}
@@ -546,7 +546,7 @@ export function openProfile(pane = "goal") {
     set((st) => void (st.profile.freeOnly = e.target.checked)),
     clearOpportunityCache()
   );
-  wireNetworks(el, () => rerender(), openLink);
+  wireGoogle(el, () => rerender());
   loadChannels(el);
   $("#trySample", el) &&
     ($("#trySample", el).onclick = () => {
@@ -617,4 +617,26 @@ export function openLetter() {
     { tall: true },
   );
   $("#shareL", el).onclick = () => shareText(text);
+}
+
+// ---------- Google connect row (Settings and People) ----------
+export function googleRow() {
+  const g = get().profile.google;
+  return `<div class="gRow"><span class="gIc">${icon("link")}</span><span class="gT"><b>${g ? "Google connected" : "Connect Google"}</b><small>${g ? `${g.people} people found · synced ${new Date(g.at).toLocaleDateString()}` : "Contacts, Gmail and Calendar"}</small></span><button class="btn ${g ? "ghost" : "primary"}" data-google>${g ? "Sync again" : "Connect"}</button></div><p class="tiny gMsg" aria-live="polite"></p>`;
+}
+export function wireGoogle(el, after = () => {}) {
+  $$("[data-google]", el).forEach((b) => (b.onclick = async () => {
+    const msg = b.closest(".gRow").nextElementSibling;
+    b.disabled = true;
+    try {
+      const { syncGoogle } = await import("./google.js");
+      const r = await syncGoogle((t) => (msg.textContent = t));
+      msg.textContent = `${r.added} new people, ${r.updated} updated.`;
+      toast(`${r.added} people added from Google`, "good");
+      after();
+    } catch (e) {
+      msg.textContent = String(e.message || e);
+    }
+    b.disabled = false;
+  }));
 }

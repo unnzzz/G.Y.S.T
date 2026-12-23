@@ -43,6 +43,16 @@ const typeIn = async (sel, text) => {
   if (!v.includes(text.slice(0, 5)))
     throw new Error(`typing failed in ${sel}: "${v}"`);
 };
+const svg = (c) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="${c}"/></svg>`);
+await page.route("**/api/images*", (r) =>
+  r.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      source: "Openverse",
+      items: ["#FFAD87", "#A9B8FF", "#8EDDB8", "#D4B8FF"].map((c, k) => ({ id: "t" + k, thumb: svg(c), full: svg(c), title: "Film set " + k, by: "Test Person", page: "https://example.org/p" + k, source: "Openverse · CC BY" })),
+    }),
+  }),
+);
 await page.goto(BASE + "/");
 await page.evaluate(() => localStorage.clear());
 await page.reload();
@@ -219,16 +229,9 @@ await wait(600);
 assert.equal(await page.locator("#checkin").count(), 0);
 await page.click('[data-tab="people"]');
 await wait(600);
-await page.click("#addP");
-await wait(700);
-await typeIn("#pn", "Maya Chen");
-await typeIn("#pr", "Editor");
-await typeIn("#pw", "AAFF screening");
-await typeIn("#ph", "Loves long takes");
-await page.click('#pc [data-c="mentor"]');
-await shot("add-person");
-await page.click("#saveP");
-await wait(1200);
+// No manual imports or finder; Google connects people you know.
+assert.equal(await page.locator("#addP, #impP, #discover").count(), 0);
+assert.equal(await page.locator(".gCard [data-google]").count(), 1);
 await shot("people");
 // Clover chat
 await page.click(".tabClover");
@@ -290,35 +293,33 @@ await page.fill("#vtW", "My work finds the right room");
 await page.click('[data-c="mint"]');
 await page.click("#vtAdd");
 await wait(600);
-assert.equal(await page.locator(".vTile.word.k-mint").count(), 1);
+assert.ok((await page.locator(".vTile.word.k-mint", { hasText: "right room" }).count()) === 1);
 await shot("vision-tiles");
-// Pictures for the goals: search, tap two, they join the board and play in the visualization.
-const svg = (c) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="${c}"/></svg>`);
-await page.route("**/api/images*", (r) =>
-  r.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify({
-      source: "Openverse",
-      items: ["#FFAD87", "#A9B8FF", "#8EDDB8", "#D4B8FF"].map((c, k) => ({ id: "t" + k, thumb: svg(c), full: svg(c), title: "Film set " + k, by: "Test Person", page: "https://example.org/p" + k, source: "Openverse · CC BY" })),
-    }),
-  }),
-);
-assert.ok(await page.locator(".picPrompt").isVisible(), "board without pictures invites you to add some");
+// A new board fills itself with pictures and words for each goal.
+await page.waitForSelector(".vTile.photo", { timeout: 15000 });
+await wait(600);
+const auto = await page.locator(".vTile.photo").count();
+assert.ok(auto >= 2, "board auto-filled with pictures");
+assert.ok((await page.locator(".vTile.word").count()) >= 2, "goals as words on the board");
+await shot("board-auto");
 await page.click("#vPics");
 await page.waitForSelector(".picTile");
-assert.ok((await page.locator(".picRow").count()) >= 1, "ideas per goal");
-await shot("pictures");
-await page.locator(".picTile").nth(0).click();
-await page.locator(".picTile").nth(1).click();
+await page.locator(".picTile").nth(3).click();
 await page.click("#picDone");
 await wait(600);
-assert.equal(await page.locator(".vTile.photo").count(), 2);
-assert.equal(await page.locator(".picPrompt").count(), 0);
+assert.equal(await page.locator(".vTile.photo").count(), auto + 1);
 await page.click("#vizGo");
-await wait(800);
-await shot("visualize");
-await page.click("#vSkip");
-await wait(400);
+await page.waitForSelector(".medText.in");
+await wait(600);
+assert.ok((await page.locator("#mdP").textContent()).length > 60, "meditation has real text");
+await shot("meditation");
+for (let i = 0; i < 12 && !/felt/.test(await page.locator("#mdNext").textContent()); i++) {
+  await page.click("#mdNext");
+  await wait(250);
+}
+await page.click("#mdNext");
+await wait(500);
+
 await page.click("#addTile");
 await wait(500);
 await page.click('[data-tab="goal"]');
@@ -372,37 +373,32 @@ await page.keyboard.press("Escape");
 await wait(400);
 await page.keyboard.press("Escape");
 await wait(400);
-assert.ok(await page.locator("#discover").isVisible());
-// Contacts for this place: a website's published emails become an email quest with a draft.
-await page.route("**/api/contacts*", (r) =>
-  r.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify({
-      site: "michtheater.org",
-      pages: ["https://michtheater.org/", "https://michtheater.org/about"],
-      items: [
-        { name: "Jordan Lee", role: "Programming Director", email: "jordan@michtheater.org", emailCheck: { status: "mail_server", note: "Mail server checked" }, sourceUrl: "https://michtheater.org/about" },
-        { name: "", role: "Shared inbox", email: "info@michtheater.org", emailCheck: { status: "mail_server", note: "Shared inbox" }, sourceUrl: "https://michtheater.org/" },
-      ],
-    }),
-  }),
-);
-await page.fill("#siteIn", "michtheater.org");
-await page.click("#siteGo");
-await page.waitForSelector("#siteOut .fCard");
-assert.equal(await page.locator("#siteOut .fCard").count(), 2);
-await shot("site-contacts");
-await page.click('#siteOut [data-cq="0"]');
-await wait(400);
+// Named people Clover researched for your goal show up to reach out to, with a drafted email.
+await page.evaluate(() => {
+  const st = JSON.parse(localStorage.getItem("gyst.v2"));
+  const g = (st.profile.goals || []).find((x) => x.lead) || { text: st.profile.goal };
+  const key = `${g.text.toLowerCase().trim()}|${(st.profile.city || "").toLowerCase().trim()}`;
+  st.research = st.research || {};
+  const prev = st.research[key]?.items || [];
+  st.research[key] = { at: Date.now(), items: [...prev, { kind: "person", name: "Jordan Lee", role: "Programming Director, Michigan Theater", org: "Michigan Theater", what: "Programs the indie and local film nights.", url: "https://michtheater.org/about", sourceUrl: "https://michtheater.org/about", email: "jordan@michtheater.org", draft: "Hi Jordan,\n\nI loved the local shorts night you programmed. I'm a director in Ann Arbor with a 9-minute short. Would you have 15 minutes to tell me what makes a short right for that night?\n\n{name}", outcome: "A path to a local screening", relevance: 9, niche: true, steps: [] }] };
+  localStorage.setItem("gyst.v2", JSON.stringify(st));
+});
+await page.reload();
+await wait(1200);
+await page.click('[data-tab="people"]');
+await wait(600);
+assert.ok((await page.locator(".reach .reachRow", { hasText: "Jordan Lee" }).count()) === 1, "researched person to reach out to");
+await shot("people-reach");
+await page.locator(".reach .reachRow", { hasText: "Jordan Lee" }).click();
+await wait(700);
 const sq = await page.evaluate(() => {
   const st = JSON.parse(localStorage.getItem("gyst.v2"));
   const q = Object.values(st.quests).find((x) => /^Email Jordan Lee/.test(x.title));
-  const p = st.people.find((x) => x.email === "jordan@michtheater.org");
-  return { q: q && { title: q.title, draft: q.draft, link: q.link, person: q.personId === p?.id }, p: !!p };
+  return q && { draft: q.draft, email: q.organizer?.email };
 });
-assert.ok(sq.q && sq.p && sq.q.person && /Jordan/.test(sq.q.draft) && sq.q.link.includes("michtheater.org"), JSON.stringify(sq));
-await page.click("#dsPl");
-await page.waitForFunction(() => !document.querySelector("#dsOut .scouting") && document.querySelector("#dsOut").textContent.trim().length > 0, null, { timeout: 90000 });
+assert.ok(sq && /15 minutes/.test(sq.draft) && sq.email === "jordan@michtheater.org", JSON.stringify(sq));
+await page.keyboard.press("Escape");
+await wait(400);
 // Daily log: tick a quest, add a picture to it and one to the day, see them on the calendar views.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC", "base64");
 await page.click('[data-tab="today"]');

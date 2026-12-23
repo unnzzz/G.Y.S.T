@@ -229,6 +229,12 @@ export function wireSpecifics(el, id) {
         t.dataset.body,
       );
     const c = JSON.parse(t.dataset.cal);
+    // Connected to Google: put it straight into the calendar.
+    if (get().profile.google)
+      return import("./google.js")
+        .then((m) => m.addToGoogleCalendar({ title: c.title, date: String(c.start).slice(0, 10), time: q?.time, place: c.place, url: q?.url }))
+        .then(() => toast("Added to your Google Calendar", "good"))
+        .catch(() => openLink(calendarLink({ title: c.title, details: "From GYST", start: c.start, place: c.place })));
     openLink(
       calendarLink({
         title: c.title,

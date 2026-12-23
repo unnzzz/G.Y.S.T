@@ -8,7 +8,10 @@ import { questFromText } from "./engine.js";
 import { esc, icon, glyph, $, $$, buzz, toast, sheet } from "./ui.js";
 import { openQuest, go, logManifest } from "./app.js";
 import { openPin, downscale } from "./views.js";
-import { openPictures } from "./pics.js";
+import { openPictures, lookFor } from "./pics.js";
+import { apiBase } from "./clover.js";
+import { loadMeditation } from "./data.js";
+import { detect } from "./engine.js";
 
 const COLORS = [
   ["butter", "#FFD966"],
@@ -53,8 +56,55 @@ const tileHTML = (t) => {
   return `<article class="vTile goal ${t.size}" data-t="${t.id}" tabindex="0" role="button"><span>${icon("star")}</span><b>${esc(t.text)}</b><small>Goal with a plan</small>${mark}</article>`;
 };
 
+// A new board fills itself: pictures for each goal's look and feel, and each goal as words.
+let filling = false;
+async function autoFill(after) {
+  const s = get();
+  if (filling || s.boardAuto || (s.board || []).some((t) => t.type === "photo")) return;
+  const goals = (s.profile.goals || []).filter((g) => g.on !== false).slice(0, 3);
+  if (!goals.length && !s.profile.goal) return;
+  filling = true;
+  const rows = goals.length ? goals : [{ text: s.profile.goal, domain: s.profile.domain }];
+  const tiles = [];
+  const sizes = ["l", "m", "s", "m"];
+  for (const g of rows) {
+    const dom = g.domain && g.domain !== "general" ? g.domain : detect(g.text).domain;
+    const qs = lookFor(dom).slice(0, 2);
+    for (const q of qs) {
+      try {
+        const r = await fetch(`${apiBase()}/api/images?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15000) });
+        const j = r.ok ? await r.json() : null;
+        for (const p of (j?.items || []).slice(0, 2))
+          tiles.push({ id: uid(), at: Date.now(), size: sizes[tiles.length % 4], type: "photo", img: p.thumb, full: p.full, text: "", credit: [p.by && `Photo: ${p.by}`, p.source].filter(Boolean).join(" · "), creditUrl: p.page || "", auto: true });
+      } catch {}
+    }
+    tiles.push({ id: uid(), at: Date.now(), size: "m", type: "word", color: ["butter", "mint", "peri", "peach", "lilac"][tiles.length % 5], text: present(g.text), auto: true });
+  }
+  filling = false;
+  if (!tiles.some((t) => t.type === "photo")) return set((st) => void (st.boardAutoTried = Date.now()));
+  // Words between pictures, like a real board.
+  const photos = tiles.filter((t) => t.type === "photo"), words = tiles.filter((t) => t.type === "word");
+  const mixed = [];
+  while (photos.length || words.length) {
+    mixed.push(...photos.splice(0, 2));
+    if (words.length) mixed.push(words.shift());
+  }
+  set((st) => {
+    (st.board ||= []).push(...mixed);
+    st.boardAuto = true;
+  });
+  after();
+}
+const present = (g = "") => {
+  const t = g.trim().replace(/[.!]+$/, "");
+  const m = t.match(/^(?:i\s+)?(?:want|need|would like|hope|plan)\s+to\s+(.+)$/i);
+  const core = (m ? m[1] : t).replace(/^become\s+/i, "being ").replace(/^be\s+/i, "being ");
+  return `I'm ${core.charAt(0).toLowerCase() + core.slice(1)}`.replace(/^I'm being /, "I'm ");
+};
+
 export function renderVision(v) {
   const s = get();
+  if (!s.boardAuto && !(s.board || []).some((t) => t.type === "photo") && !(s.boardAutoTried > Date.now() - 3600e3)) autoFill(() => renderVision(v));
   const tiles = tilesOf(s);
   const m = s.manifest || {};
   const entries = Object.entries(m).sort(([a], [b]) => b.localeCompare(a));
@@ -65,11 +115,11 @@ export function renderVision(v) {
   <section class="card callIn">
     <p class="eyebrow">Today I'm calling in…</p>
     <div class="ciRow"><input id="ciIn" maxlength="140" value="${esc(m[today()] || "")}" placeholder="${esc(starters(s)[0])}" aria-label="What I'm calling in today"><button class="btn primary" id="ciSave">${m[today()] ? "Update" : "Save"}</button></div>
-    <div class="ciFoot"><button class="btn coral" id="vizGo">${icon("spark")} Visualize · 30 sec</button><small>${entries.length ? `${entries.length} day${entries.length === 1 ? "" : "s"} manifested` : "One line a day counts for your streak"}</small></div>
+    <div class="ciFoot"><button class="btn coral" id="vizGo">${icon("spark")} Guided meditation · 4 min</button><small>${entries.length ? `${entries.length} day${entries.length === 1 ? "" : "s"} manifested` : "One line a day counts for your streak"}</small></div>
     ${entries.length ? `<ul class="ciList">${entries.slice(0, 4).map(([d, t]) => `<li><b>${esc(t)}</b><small>${ago(d)}</small></li>`).join("")}</ul>` : ""}
   </section>
-  <div class="vHead"><h2>Your board</h2><div class="vBtns"><button class="pill" id="vPics">${icon("camera")} Find pictures</button><button class="pill strong" id="addTile">${icon("plus")} Add to board</button></div></div>
-  ${tiles.some((t) => t.type === "photo") ? "" : `<section class="card picPrompt"><div><b>Put your goals in pictures</b><p class="sub">Clover finds photos for the look and feel of each goal. Pick the ones that make you feel it, and they play in your 30-second visualization.</p></div><button class="btn coral" id="vPics2">${icon("camera")} Find pictures</button></section>`}
+  <div class="vHead"><h2>Your board</h2><div class="vBtns"><button class="pill" id="vPics">${icon("search")} From Unsplash</button><label class="pill">${icon("camera")} My photos<input type="file" accept="image/*" multiple id="vOwn" hidden></label><button class="pill strong" id="addTile">${icon("plus")} Words or goal</button></div></div>
+  ${tiles.some((t) => t.type === "photo") ? "" : `<p class="sub">${filling ? "Filling your board with pictures for your goals…" : ""}</p>`}
   ${
     tiles.length
       ? `<div class="vBoard">${tiles.map(tileHTML).join("")}</div>`
@@ -93,10 +143,15 @@ export function renderVision(v) {
     toast("Counted for your streak +5 XP", "good");
     renderVision(v);
   };
-  $("#vizGo", v).onclick = () => openVisualize();
+  $("#vizGo", v).onclick = () => openMeditation();
   $("#addTile", v).onclick = () => openAddTile(sec, () => renderVision(v));
   $("#vPics", v).onclick = () => openPictures(() => renderVision(v));
-  if ($("#vPics2", v)) $("#vPics2", v).onclick = () => openPictures(() => renderVision(v));
+  $("#vOwn", v).onchange = async (e) => {
+    const imgs = (await Promise.all([...e.target.files].slice(0, 12).map((f) => downscale(f)))).filter(Boolean);
+    imgs.forEach((img, k) => addTile({ type: "photo", img, text: "", size: ["m", "l", "s"][k % 3] }));
+    buzz("success");
+    renderVision(v);
+  };
   $$("[data-st]", v).forEach((b) => (b.onclick = () => (addTile({ type: "word", text: starters(get())[+b.dataset.st], color: "butter", size: "m" }), renderVision(v))));
   $$(".vTile", v).forEach((el) => {
     const open = () => {
@@ -272,4 +327,78 @@ function openVisualize() {
     close();
     go("board");
   };
+}
+
+// A guided meditation written for this person: their goals, their field, their city, lived as already true.
+// Read at your own pace, or have it read aloud; the board's pictures drift behind the words.
+const fallbackMeditation = (s) => {
+  const g = (s.profile.goals || []).filter((x) => x.on !== false).map((x) => x.text);
+  const city = s.profile.city ? s.profile.city.split(",")[0] : "your city";
+  const main = present(g[0] || s.profile.goal || "living the life I want").replace(/^I'm /, "");
+  return {
+    title: "A day in the life you're building",
+    paragraphs: [
+      "Close your eyes if you can. Breathe in for four, hold for a moment, and let it go slowly. Again. One more time, and let your shoulders drop.",
+      `It's morning in ${city}, some time from now. You wake up and, before you check anything, you remember: you're ${main}. Not someday. Now. Notice how that sits in your chest.`,
+      "You get ready without rushing. The work ahead of you today is work you chose, and the people you'll see are people who know what you do and want you there.",
+      g[1] ? `On the way you think about the other things that came together too: ${g.slice(1).map((x) => present(x).replace(/^I'm /, "")).join(", and ")}. They happened the same way, one small step and one conversation at a time.` : "You think back to the small steps that got you here: the emails you almost didn't send, the rooms you almost didn't walk into. Each one mattered.",
+      "Later, someone you admire shakes your hand and says your name like they already know it. You feel steady, not surprised. You were ready for this.",
+      "In the evening you look back on the day. Hear the sounds around you, feel the light changing, and let yourself be proud. This is ordinary now, and it is exactly what you wanted.",
+      "Carry one thing into today: the next small step is enough. Breathe in. Breathe out. Once more. When you're ready, open your eyes.",
+    ],
+    mantra: "The next small step is enough.",
+  };
+};
+
+async function openMeditation() {
+  const s = get();
+  const pics = tilesOf(s).filter((t) => t.type === "photo").map((t) => t.full || t.img);
+  const { el, close } = sheet(`<div class="medSheet"><div class="medBg"></div><div class="medIn"><p class="medTop" id="mdTop">Writing today's meditation for you…</p><h2 id="mdT"></h2><div class="medText" id="mdP"></div>
+    <div class="medBar"><i id="mdBar"></i></div>
+    <div class="medBtns"><button class="btn ghost" id="mdVoice">${icon("chat")} Read it to me</button><button class="btn primary" id="mdNext">Next</button></div></div></div>`, { tall: true, cls: "medWrap", onClose: () => (speechSynthesis?.cancel?.(), clearInterval(bgT)) });
+  let bgK = 0;
+  const bg = $(".medBg", el);
+  const nextBg = () => pics.length && (bg.style.backgroundImage = `url("${pics[bgK++ % pics.length]}")`);
+  nextBg();
+  const bgT = setInterval(nextBg, 9000);
+  const m = (await loadMeditation()) || fallbackMeditation(s);
+  let k = 0;
+  let voice = false;
+  const speak = () => {
+    if (!voice || !("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(m.paragraphs[k]);
+    u.rate = 0.86;
+    u.pitch = 0.95;
+    u.onend = () => voice && k < m.paragraphs.length - 1 && setTimeout(() => (k++, draw()), 1800);
+    speechSynthesis.speak(u);
+  };
+  const draw = () => {
+    $("#mdTop", el).textContent = `${k + 1} of ${m.paragraphs.length}`;
+    $("#mdT", el).textContent = k === 0 ? m.title : "";
+    const p = $("#mdP", el);
+    p.classList.remove("in");
+    void p.offsetWidth;
+    p.textContent = m.paragraphs[k];
+    p.classList.add("in");
+    $("#mdBar", el).style.width = `${((k + 1) / m.paragraphs.length) * 100}%`;
+    $("#mdNext", el).textContent = k < m.paragraphs.length - 1 ? "Next" : "I felt it";
+    speak();
+  };
+  $("#mdVoice", el).hidden = !("speechSynthesis" in window);
+  $("#mdVoice", el).onclick = () => {
+    voice = !voice;
+    $("#mdVoice", el).textContent = voice ? "Stop reading" : "Read it to me";
+    voice ? speak() : speechSynthesis.cancel();
+  };
+  $("#mdNext", el).onclick = () => {
+    if (k < m.paragraphs.length - 1) return (k++, draw());
+    voice = false;
+    logManifest(m.mantra || "my vision");
+    buzz("success");
+    toast("Counted for your streak +5 XP", "good");
+    close();
+    go("board");
+  };
+  draw();
 }

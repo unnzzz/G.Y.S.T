@@ -159,3 +159,45 @@ async function discoverCalendars({ force = false, profile } = {}) {
     if (calendars.length) window.dispatchEvent(new CustomEvent("gyst:research", { detail: { done: true } }));
   } catch {}
 }
+
+// ---------- Clover's daily question, written for this goal ----------
+export async function loadDailyQuestion() {
+  const s = get();
+  const day = today();
+  if (s.aiQ?.[day] || !s.profile.goal) return;
+  try {
+    const r = await fetch(apiBase() + "/api/question", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goal: s.profile.goal, answers: (s.profile.answers || []).slice(0, 10), recent: Object.values(s.answers || {}).slice(-10) }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const j = await r.json();
+    if (j.q) {
+      set((st) => void ((st.aiQ ||= {})[day] = { q: j.q, chips: j.chips || [] }));
+      window.dispatchEvent(new Event("gyst:question"));
+    }
+  } catch {}
+}
+
+// ---------- A guided meditation, written for this person, once a day ----------
+export async function loadMeditation() {
+  const s = get();
+  const day = today();
+  if (s.meditation?.day === day) return s.meditation;
+  try {
+    const r = await fetch(apiBase() + "/api/meditation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: s.profile.name, city: s.profile.city, goals: (s.profile.goals || []).filter((g) => g.on !== false).map((g) => g.text), answers: (s.profile.answers || []).slice(0, 10) }),
+      signal: AbortSignal.timeout(40000),
+    });
+    const j = await r.json();
+    if (j.paragraphs?.length) {
+      const m = { day, title: j.title, paragraphs: j.paragraphs, mantra: j.mantra };
+      set((st) => void (st.meditation = m));
+      return m;
+    }
+  } catch {}
+  return null;
+}
